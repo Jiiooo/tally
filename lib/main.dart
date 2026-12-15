@@ -1,0 +1,72 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'auth/auth_provider.dart';
+import 'auth/login_screen.dart';
+import 'core/app_shell.dart';
+import 'core/env.dart';
+import 'core/theme.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('id_ID');
+  if (Env.isConfigured) {
+    // ignore: deprecated_member_use -- anon key legacy tetap valid; ganti ke publishableKey nanti.
+    await Supabase.initialize(url: Env.supabaseUrl, anonKey: Env.supabaseAnonKey);
+  }
+  runApp(const ExpenseTrackerApp());
+}
+
+class ExpenseTrackerApp extends StatelessWidget {
+  const ExpenseTrackerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Buku Kas',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ThemeMode.system,
+      locale: const Locale('id', 'ID'),
+      supportedLocales: const [Locale('id', 'ID')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: Env.isConfigured
+          ? ChangeNotifierProvider(create: (_) => AuthProvider(), child: const _Gate())
+          : const _MissingConfig(),
+    );
+  }
+}
+
+class _Gate extends StatelessWidget {
+  const _Gate();
+
+  @override
+  Widget build(BuildContext context) {
+    final signedIn = context.watch<AuthProvider>().isSignedIn;
+    return signedIn ? const AppShell() : const LoginScreen();
+  }
+}
+
+class _MissingConfig extends StatelessWidget {
+  const _MissingConfig();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'Konfigurasi belum diisi. Jalankan dengan --dart-define SUPABASE_URL, '
+            'SUPABASE_ANON_KEY, GOOGLE_WEB_CLIENT_ID (lihat README.md).',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
+    );
+  }
+}
