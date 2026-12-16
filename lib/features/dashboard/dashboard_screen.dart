@@ -5,6 +5,7 @@ import '../../core/bank_style.dart';
 import '../../core/category_style.dart';
 import '../../core/empty_state.dart';
 import '../../core/formatters.dart';
+import '../../core/hide_on_scroll.dart';
 import '../../core/motion.dart';
 import '../../core/state_views.dart';
 import '../../core/tally_logo.dart';
@@ -56,26 +57,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ? ledger.transactions
         : ledger.transactions.where((t) => t.bank == b).toList();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(mainAxisSize: MainAxisSize.min, children: [
-          TallyLogo(size: 32),
-          SizedBox(width: 10),
-          Text('Tally'),
-        ]),
-        actions: [
-          IconButton(
-            tooltip: 'Sinkronkan Gmail',
-            onPressed: sync.canSync ? () => sync.sync(interactive: true) : null,
-            icon: const Icon(Icons.sync_rounded),
-          ),
-        ],
-        bottom: sync.busy
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2))
-            : null,
-      ),
-      floatingActionButton: PressableScale(
+    return HideFabOnScroll(
+      fab: PressableScale(
         child: FloatingActionButton(
           heroTag: 'add-dashboard',
           tooltip: 'Tambah manual',
@@ -83,101 +66,122 @@ class _DashboardScreenState extends State<DashboardScreen> {
           child: const Icon(Icons.add_rounded),
         ),
       ),
-      body: LedgerBody(
-        ledger: ledger,
-        builder: (context) {
-          final theme = Theme.of(context);
-          if (ledger.transactions.isEmpty) {
-            return const CustomScrollView(slivers: [
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: EmptyState(
-                  icon: Icons.credit_card_rounded,
-                  title: 'Belum ada transaksi',
-                  message: 'Sinkronkan Gmail atau catat sendiri. Ringkasan bulan ini muncul di sini.',
-                ),
-              ),
-            ]);
-          }
-          final mine = of(bank);
-          final stats = MonthStats.of(mine, month, today: now);
-          final items = mine.where((t) => sameMonth(t.occurredAt, month)).toList();
-          final accent = bank == null
-              ? theme.colorScheme.primary
-              : theme.brightness == Brightness.light && bank == Bank.bni
-                  ? theme.colorScheme.secondary
-                  : bankCardColors(bank, theme.brightness).fill;
-          return ListView(
-            padding: const EdgeInsets.only(bottom: 96),
-            children: [
-              _MonthSwitcher(
-                month: month,
-                onPrevious: month.isAfter(oldest) ? () => shift(-1) : null,
-                onNext: month.isBefore(current) ? () => shift(1) : null,
-              ),
-              Padding(
-                padding: const EdgeInsets.only(left: 16),
-                child: CardStack(
-                  height: 140 + MediaQuery.textScalerOf(context).scale(72),
-                  count: banks.length,
-                  index: banks.indexOf(bank),
-                  onChanged: (i) => setState(() => _bank = banks[i]),
-                  builder: (context, i, detail) => _BankCard(
-                    bank: banks[i],
-                    stats: detail ? MonthStats.of(of(banks[i]), month, today: now) : null,
-                    count: detail
-                        ? of(banks[i]).where((t) => sameMonth(t.occurredAt, month)).length
-                        : 0,
-                  ),
-                ),
-              ),
-              _BankTabs(
-                banks: banks,
-                selected: bank,
-                onSelected: (b) => setState(() => _bank = b),
-              ),
-              if (items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 16),
+      builder: (context, fab) => Scaffold(
+        appBar: AppBar(
+          title: const Row(mainAxisSize: MainAxisSize.min, children: [
+            TallyLogo(size: 32),
+            SizedBox(width: 10),
+            Text('Tally'),
+          ]),
+          actions: [
+            IconButton(
+              tooltip: 'Sinkronkan Gmail',
+              onPressed: sync.canSync ? () => sync.sync(interactive: true) : null,
+              icon: const Icon(Icons.sync_rounded),
+            ),
+          ],
+          bottom: sync.busy
+              ? const PreferredSize(
+                  preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2))
+              : null,
+        ),
+        floatingActionButton: fab,
+        body: LedgerBody(
+          ledger: ledger,
+          builder: (context) {
+            final theme = Theme.of(context);
+            if (ledger.transactions.isEmpty) {
+              return const CustomScrollView(slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
                   child: EmptyState(
                     icon: Icons.credit_card_rounded,
                     title: 'Belum ada transaksi',
-                    message: 'Tidak ada catatan untuk kartu dan bulan ini.',
-                  ),
-                )
-              else ...[
-                const _Heading('Pengeluaran harian'),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: DailyBars(
-                    values: stats.daily,
-                    color: accent,
-                    today: sameMonth(stats.month, now) ? now.day : null,
+                    message: 'Sinkronkan Gmail atau catat sendiri. Ringkasan bulan ini muncul di sini.',
                   ),
                 ),
-                if (stats.categories.isNotEmpty) ...[
-                  const _Heading('Kategori teratas'),
-                  for (final c in stats.categories.take(4))
-                    _CategoryRow(ledger: ledger, id: c.id, amount: c.amount, total: stats.total),
+              ]);
+            }
+            final mine = of(bank);
+            final stats = MonthStats.of(mine, month, today: now);
+            final items = mine.where((t) => sameMonth(t.occurredAt, month)).toList();
+            final accent = bank == null
+                ? theme.colorScheme.primary
+                : theme.brightness == Brightness.light && bank == Bank.bni
+                    ? theme.colorScheme.secondary
+                    : bankCardColors(bank, theme.brightness).fill;
+            return ListView(
+              padding: const EdgeInsets.only(bottom: 96),
+              children: [
+                _MonthSwitcher(
+                  month: month,
+                  onPrevious: month.isAfter(oldest) ? () => shift(-1) : null,
+                  onNext: month.isBefore(current) ? () => shift(1) : null,
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 16),
+                  child: CardStack(
+                    height: 140 + MediaQuery.textScalerOf(context).scale(72),
+                    count: banks.length,
+                    index: banks.indexOf(bank),
+                    onChanged: (i) => setState(() => _bank = banks[i]),
+                    builder: (context, i, detail) => _BankCard(
+                      bank: banks[i],
+                      stats: detail ? MonthStats.of(of(banks[i]), month, today: now) : null,
+                      count: detail
+                          ? of(banks[i]).where((t) => sameMonth(t.occurredAt, month)).length
+                          : 0,
+                    ),
+                  ),
+                ),
+                _BankTabs(
+                  banks: banks,
+                  selected: bank,
+                  onSelected: (b) => setState(() => _bank = b),
+                ),
+                if (items.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 16),
+                    child: EmptyState(
+                      icon: Icons.credit_card_rounded,
+                      title: 'Belum ada transaksi',
+                      message: 'Tidak ada catatan untuk kartu dan bulan ini.',
+                    ),
+                  )
+                else ...[
+                  const _Heading('Pengeluaran harian'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: DailyBars(
+                      values: stats.daily,
+                      color: accent,
+                      today: sameMonth(stats.month, now) ? now.day : null,
+                    ),
+                  ),
+                  if (stats.categories.isNotEmpty) ...[
+                    const _Heading('Kategori teratas'),
+                    for (final c in stats.categories.take(4))
+                      _CategoryRow(ledger: ledger, id: c.id, amount: c.amount, total: stats.total),
+                  ],
+                  const _Heading('Transaksi terbaru'),
+                  for (final (i, t) in items.take(5).indexed)
+                    Entrance(
+                      key: ValueKey(t.id),
+                      delay: i * 50,
+                      child: TransactionTile(ledger: ledger, txn: t, showDate: true),
+                    ),
+                  if (widget.onSeeAll != null)
+                    Align(
+                      child: TextButton(
+                          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                          onPressed: widget.onSeeAll,
+                          child: const Text('Lihat semua transaksi')),
+                    ),
                 ],
-                const _Heading('Transaksi terbaru'),
-                for (final (i, t) in items.take(5).indexed)
-                  Entrance(
-                    key: ValueKey(t.id),
-                    delay: i * 50,
-                    child: TransactionTile(ledger: ledger, txn: t, showDate: true),
-                  ),
-                if (widget.onSeeAll != null)
-                  Align(
-                    child: TextButton(
-                        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                        onPressed: widget.onSeeAll,
-                        child: const Text('Lihat semua transaksi')),
-                  ),
               ],
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

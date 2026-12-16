@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/category_style.dart';
 import '../../core/empty_state.dart';
 import '../../core/formatters.dart';
+import '../../core/hide_on_scroll.dart';
 import '../../core/motion.dart';
 import '../../core/state_views.dart';
 import '../../data/dashboard_stats.dart';
@@ -38,9 +39,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   @override
   Widget build(BuildContext context) {
     final ledger = context.watch<LedgerController>();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Transaksi')),
-      floatingActionButton: PressableScale(
+    return HideFabOnScroll(
+      fab: PressableScale(
         child: FloatingActionButton(
           heroTag: 'add-transactions',
           tooltip: 'Tambah manual',
@@ -48,7 +48,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           child: const Icon(Icons.add_rounded),
         ),
       ),
-      body: LedgerBody(ledger: ledger, builder: (context) => _list(context, ledger)),
+      builder: (context, fab) => Scaffold(
+        appBar: AppBar(title: const Text('Transaksi')),
+        floatingActionButton: fab,
+        body: LedgerBody(ledger: ledger, builder: (context) => _list(context, ledger)),
+      ),
     );
   }
 

@@ -122,4 +122,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Kios Fiktif'), findsOneWidget);
   });
+
+  testWidgets('FAB menyusut saat gulir turun, muncul saat naik dan di ujung', (tester) async {
+    repo.items = [
+      for (var i = 0; i < 30; i++)
+        txn('$i', 1000, DateTime(2026, 12, 15, 10), merchant: 'Toko Rekaan $i'),
+    ];
+    await pump(tester, const TransactionsScreen());
+    tester.view.physicalSize = const Size(400, 700);
+    await tester.pumpAndSettle();
+    double scale() => tester
+        .widgetList<AnimatedScale>(find.ancestor(
+            of: find.byType(FloatingActionButton), matching: find.byType(AnimatedScale)))
+        .last
+        .scale;
+    final list = find.byType(ListView);
+
+    expect(scale(), 1);
+    await tester.drag(list, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(scale(), 0);
+
+    await tester.drag(list, const Offset(0, 100));
+    await tester.pumpAndSettle();
+    expect(scale(), 1);
+
+    for (var i = 0; i < 2; i++) {
+      await tester.drag(list, const Offset(0, -5000));
+      await tester.pumpAndSettle();
+    }
+    expect(scale(), 1, reason: 'berhenti di ujung bawah');
+    // Baris terakhir tidak tertutup tombol.
+    expect(tester.getBottomLeft(find.text('Toko Rekaan 29')).dy,
+        lessThan(tester.getTopLeft(find.byType(FloatingActionButton)).dy));
+  });
 }

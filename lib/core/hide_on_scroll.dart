@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
+
+/// FAB yang menyusut saat daftar digulir ke bawah dan muncul lagi saat digulir
+/// ke atas atau berhenti di ujung, agar nominal tidak tertutup.
+class HideFabOnScroll extends StatefulWidget {
+  const HideFabOnScroll({super.key, required this.fab, required this.builder});
+
+  final Widget fab;
+  final Widget Function(BuildContext context, Widget fab) builder;
+
+  @override
+  State<HideFabOnScroll> createState() => _HideFabOnScrollState();
+}
+
+class _HideFabOnScrollState extends State<HideFabOnScroll> {
+  final _visible = ValueNotifier(true);
+
+  @override
+  void dispose() {
+    _visible.dispose();
+    super.dispose();
+  }
+
+  void _update(int depth, ScrollMetrics m, {bool? visible}) {
+    // Hanya daftar utama; baris chip horizontal tidak dihitung.
+    if (depth == 0 && m.axis == Axis.vertical && visible != null) _visible.value = visible;
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<ScrollMetricsNotification>(
+        // Isi berubah jadi pendek (ganti filter): tidak ada lagi yang bisa digulir.
+        onNotification: (n) {
+          _update(n.depth, n.metrics, visible: n.metrics.maxScrollExtent <= 0 ? true : null);
+          return false;
+        },
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (n) {
+            final m = n.metrics;
+            final visible = switch (n) {
+              UserScrollNotification(direction: ScrollDirection.reverse) when m.extentAfter > 0 =>
+                false,
+              UserScrollNotification(direction: ScrollDirection.forward) => true,
+              ScrollEndNotification() when m.extentAfter <= 0 || m.extentBefore <= 0 => true,
+              _ => null,
+            };
+            _update(n.depth, m, visible: visible);
+            return false;
+          },
+          child: widget.builder(
+            context,
+            ValueListenableBuilder<bool>(
+              valueListenable: _visible,
+              child: widget.fab,
+              builder: (context, visible, child) => IgnorePointer(
+                ignoring: !visible,
+                child: ExcludeSemantics(
+                  excluding: !visible,
+                  child: AnimatedScale(
+                    scale: visible ? 1 : 0,
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
