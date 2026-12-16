@@ -45,7 +45,8 @@ class ParsedTransaction {
   final Bank bank;
   final TxType type;
 
-  /// Mandiri: nominal tanpa biaya. BNI: `Total` (sudah termasuk biaya).
+  /// Total uang keluar dari rekening, termasuk biaya (semua bank).
+  /// [fee] hanya info; jangan dijumlahkan lagi.
   final double amount;
   final double fee;
   final String? merchant;

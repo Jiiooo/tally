@@ -87,7 +87,7 @@ class _GmailDebugSectionState extends State<GmailDebugSection> {
   static String _line(EmailMessage email, ParserResult result) => switch (result) {
         Parsed(transaction: final t) =>
           '• ${t.bank.name} ${t.type.name} ${Fmt.rupiah(t.amount)}'
-              '${t.fee > 0 ? ' (biaya ${Fmt.rupiah(t.fee)})' : ''}'
+              '${t.fee > 0 ? ' (termasuk biaya ${Fmt.rupiah(t.fee)})' : ''}'
               ' · ${t.merchant ?? '?'} · ${Fmt.date(t.occurredAt.toLocal())}'
               ' · ref ${t.referenceNo == null ? 'tidak ada' : 'ada'}',
         Ignored(:final reason) => '• diabaikan: ${email.subject} ($reason)',
