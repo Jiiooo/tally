@@ -153,7 +153,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(scale(), 0);
 
-    await tester.drag(list, const Offset(0, 100));
+    // Gestur naik yang berakhir dengan geseran 0 px tetap memunculkan tombol.
+    final gesture = await tester.startGesture(tester.getCenter(list));
+    await gesture.moveBy(const Offset(0, 40));
+    await gesture.moveBy(const Offset(0, 60));
+    await gesture.moveBy(Offset.zero);
+    await gesture.up();
     await tester.pumpAndSettle();
     expect(scale(), 1);
 

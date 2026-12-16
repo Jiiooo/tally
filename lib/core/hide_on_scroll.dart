@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollDirection;
 
 /// FAB yang menyusut saat daftar digulir ke bawah dan muncul lagi saat digulir
 /// ke atas atau berhenti di ujung, agar nominal tidak tertutup.
@@ -37,10 +36,12 @@ class _HideFabOnScrollState extends State<HideFabOnScroll> {
         child: NotificationListener<ScrollNotification>(
           onNotification: (n) {
             final m = n.metrics;
+            // Pakai besar geseran, bukan UserScrollNotification: itu melaporkan
+            // "reverse" juga untuk geseran 0 px di akhir gestur.
             final visible = switch (n) {
-              UserScrollNotification(direction: ScrollDirection.reverse) when m.extentAfter > 0 =>
+              ScrollUpdateNotification(scrollDelta: final d?) when d > 0 && m.extentAfter > 0 =>
                 false,
-              UserScrollNotification(direction: ScrollDirection.forward) => true,
+              ScrollUpdateNotification(scrollDelta: final d?) when d < 0 => true,
               ScrollEndNotification() when m.extentAfter <= 0 || m.extentBefore <= 0 => true,
               _ => null,
             };
