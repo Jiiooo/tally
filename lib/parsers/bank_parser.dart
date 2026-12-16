@@ -3,7 +3,16 @@ library;
 
 enum Bank { mandiri, bni, blu, jago }
 
-enum TxType { qris, transfer, bifast, topup, card, other }
+enum TxType { qris, transfer, bifast, topup, card, other, refund }
+
+/// `inbound` = uang kembali (refund), disimpan sebagai `in`.
+enum Direction {
+  out('out'),
+  inbound('in');
+
+  const Direction(this.db);
+  final String db;
+}
 
 class EmailMessage {
   const EmailMessage({
@@ -70,6 +79,7 @@ class ParsedTransaction {
     required this.amount,
     required this.occurredAt,
     this.fee = 0,
+    this.direction = Direction.out,
     this.merchant,
     this.referenceNo,
     this.foreignAmount,
@@ -82,6 +92,7 @@ class ParsedTransaction {
   /// [fee] hanya info; jangan dijumlahkan lagi.
   final double amount;
   final double fee;
+  final Direction direction;
   final String? merchant;
 
   /// Selalu UTC.

@@ -2,13 +2,13 @@
 
 Aplikasi Android (Flutter) pencatat pengeluaran non-tunai otomatis dari email notifikasi m-banking di Gmail. Rencana lengkap: [PLAN.md](PLAN.md). Desain: [DESIGN.md](DESIGN.md).
 
-Status: M1–M3 selesai (desain, scaffold, login, migrasi, Gmail client, parser). Sync dan UI transaksi belum ada (M4–M5). Fixture parser di `test/fixtures/` berasal dari email asli dengan PII disamarkan.
+Status: M1–M4 selesai (desain, scaffold, login, migrasi, Gmail client, parser, sync saat app dibuka + manual). UI transaksi belum ada (M5). Fixture parser di `test/fixtures/` berasal dari email asli dengan PII disamarkan.
 
 ## Setup manual
 
 ### 1. Supabase (project BARU)
 1. Buat project baru di supabase.com (jangan pakai project Pod Tracker).
-2. SQL editor → jalankan `supabase/migrations/20261216000000_init_schema.sql` (atau `supabase db push`). Migrasi membuat tabel, RLS, dan trigger seed 8 kategori default untuk user baru.
+2. SQL editor → jalankan semua file di `supabase/migrations/` berurutan (atau `supabase db push`). Migrasi membuat tabel, RLS, dan trigger seed 8 kategori default untuk user baru.
 3. Authentication → Providers → **Google**: aktifkan, isi Web Client ID & secret (langkah 2), dan centang *Skip nonce check* bila `signInWithIdToken` menolak nonce.
 4. Salin **Project URL** dan **anon key** (Settings → API).
 

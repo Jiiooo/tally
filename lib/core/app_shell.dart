@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/review/review_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/transactions/transactions_screen.dart';
+import '../sync/sync_controller.dart';
 
 /// Shell navigasi bawah: Ringkasan, Transaksi, Perlu dicek, Pengaturan.
 class AppShell extends StatefulWidget {
@@ -15,6 +17,25 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _index = 0;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Sync otomatis saat aplikasi dibuka dan setiap kembali ke depan.
+    final sync = context.read<SyncController>();
+    _lifecycle = AppLifecycleListener(onResume: sync.sync);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await sync.load();
+      await sync.sync();
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   static const _pages = <Widget>[
     DashboardScreen(),

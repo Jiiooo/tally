@@ -1,0 +1,106 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../parsers/bank_parser.dart';
+
+typedef MerchantRule = ({String pattern, String categoryId});
+
+/// Akses tabel milik user (RLS). Semua tulis dari sync bersifat
+/// ignore-duplicates: edit user tidak pernah ditimpa.
+class TransactionRepository {
+  TransactionRepository(this._db, this.userId);
+
+  final SupabaseClient _db;
+  final String userId;
+
+  /// false bila email ini sudah pernah disimpan.
+  Future<bool> insertTransaction(
+    ParsedTransaction t, {
+    required String gmailMessageId,
+    required String? categoryId,
+    required bool isInternal,
+  }) async {
+    final rows = await _db.from('transactions').upsert({
+      'user_id': userId,
+      'bank': t.bank.name,
+      'type': t.type.name,
+      'amount': t.amount,
+      'fee': t.fee,
+      'direction': t.direction.db,
+      'is_internal': isInternal,
+      'merchant': t.merchant,
+      'occurred_at': t.occurredAt.toIso8601String(),
+      'reference_no': t.referenceNo,
+      'foreign_amount': t.foreignAmount,
+      'category_id': categoryId,
+      'source': 'email',
+      'gmail_message_id': gmailMessageId,
+    }, onConflict: 'user_id,gmail_message_id', ignoreDuplicates: true).select('id');
+    return rows.isNotEmpty;
+  }
+
+  /// Hanya metadata, tanpa isi email.
+  Future<void> insertParseFailure({
+    required String gmailMessageId,
+    required String sender,
+    required String subject,
+    DateTime? receivedAt,
+  }) =>
+      _db.from('parse_failures').upsert({
+        'user_id': userId,
+        'gmail_message_id': gmailMessageId,
+        'sender': sender,
+        'subject': subject,
+        'received_at': receivedAt?.toUtc().toIso8601String(),
+      }, onConflict: 'user_id,gmail_message_id', ignoreDuplicates: true);
+
+  Future<DateTime?> lastSyncedAt() async {
+    final row = await _db
+        .from('sync_state')
+        .select('last_synced_at')
+        .eq('user_id', userId)
+        .maybeSingle();
+    final value = row?['last_synced_at'] as String?;
+    return value == null ? null : DateTime.parse(value).toUtc();
+  }
+
+  Future<void> saveLastSyncedAt(DateTime at) => _db.from('sync_state').upsert(
+      {'user_id': userId, 'last_synced_at': at.toUtc().toIso8601String()},
+      onConflict: 'user_id');
+
+  Future<List<MerchantRule>> merchantRules() async {
+    final rows = await _db.from('merchant_rules').select('pattern, category_id').eq('user_id', userId);
+    return [
+      for (final r in rows)
+        (pattern: r['pattern'] as String, categoryId: r['category_id'] as String)
+    ];
+  }
+
+  Future<String?> categoryId(String name) async {
+    final row = await _db
+        .from('categories')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('name', name)
+        .maybeSingle();
+    return row?['id'] as String?;
+  }
+
+  Future<List<String>> aliases() async {
+    final rows = await _db.from('own_aliases').select('alias').eq('user_id', userId).order('alias');
+    return [for (final r in rows) r['alias'] as String];
+  }
+
+  Future<void> addAlias(String alias) => _db.from('own_aliases').upsert(
+      {'user_id': userId, 'alias': alias},
+      onConflict: 'user_id,alias', ignoreDuplicates: true);
+
+  Future<void> removeAlias(String alias) =>
+      _db.from('own_aliases').delete().eq('user_id', userId).eq('alias', alias);
+
+  /// Koreksi user per transaksi (dipakai layar transaksi di M5).
+  Future<void> setInternal(String transactionId, bool value) => _db
+      .from('transactions')
+      .update({'is_internal': value})
+      .eq('id', transactionId)
+      .eq('user_id', userId);
+}

@@ -5,6 +5,26 @@ import 'dart:convert';
 
 import 'package:googleapis/gmail/v1.dart';
 
+/// Body teks yang besar dikirim Gmail sebagai `attachmentId`: ambil datanya dan
+/// taruh di `body.data` agar [extractPlainText] bisa membacanya.
+Future<void> inlineAttachmentBodies(
+  MessagePart? part,
+  Future<String?> Function(String attachmentId) load,
+) async {
+  if (part == null) return;
+  final mime = part.mimeType?.toLowerCase();
+  final id = part.body?.attachmentId;
+  if ((part.filename ?? '').isEmpty &&
+      (mime == 'text/plain' || mime == 'text/html') &&
+      part.body?.data == null &&
+      id != null) {
+    part.body!.data = await load(id);
+  }
+  for (final child in part.parts ?? const <MessagePart>[]) {
+    await inlineAttachmentBodies(child, load);
+  }
+}
+
 /// Utamakan `text/plain`; bila tidak ada/kosong, strip `text/html`.
 String extractPlainText(MessagePart? payload) {
   if (payload == null) return '';

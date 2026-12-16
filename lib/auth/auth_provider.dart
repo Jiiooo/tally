@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../gmail/gmail_client.dart';
 import 'google_sign_in_init.dart';
 
 /// Pola sama dengan Pod Tracker (google_sign_in v7 + signInWithIdToken),
@@ -58,6 +59,7 @@ class AuthProvider extends ChangeNotifier {
       await _supabase.auth.signOut();
       await ensureGoogleSignInInitialized();
       await GoogleSignIn.instance.signOut();
+      GmailClient.forgetAccount();
     } catch (e) {
       debugPrint('Error sign out: $e');
     } finally {

@@ -59,6 +59,23 @@ WIB</td></tr>
         throwsA(isA<DetailedApiRequestError>()));
   });
 
+  test('body attachmentId diambil lewat loader, lampiran berkas tidak', () async {
+    final payload = MessagePart(mimeType: 'multipart/mixed', parts: [
+      MessagePart(mimeType: 'text/plain', body: MessagePartBody(attachmentId: 'besar')),
+      MessagePart(
+          mimeType: 'text/plain',
+          filename: 'a.txt',
+          body: MessagePartBody(attachmentId: 'berkas')),
+    ]);
+    final loaded = <String>[];
+    await inlineAttachmentBodies(payload, (id) async {
+      loaded.add(id);
+      return base64Url.encode(utf8.encode('isi besar'));
+    });
+    expect(loaded, ['besar']);
+    expect(extractPlainText(payload), 'isi besar');
+  });
+
   test('kueri Gmail', () {
     expect(GmailClient.bankQuery(['a@x', 'b@y'], DateTime.utc(1970, 1, 1, 0, 1)),
         'from:(a@x OR b@y) after:60');

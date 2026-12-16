@@ -124,6 +124,20 @@ void main() {
       ref: '100000000001',
       foreign: 'USD22,20');
 
+  expectTx('blu_refund',
+      bank: Bank.blu,
+      type: TxType.refund,
+      amount: 18319.2,
+      merchant: 'GOOGLE*CHROME TEMP',
+      at: DateTime.utc(2026, 10, 16, 14, 45, 38),
+      ref: '100000000002',
+      foreign: 'USD1,00');
+
+  test('refund blu = uang masuk, lainnya keluar', () {
+    expect(parsed('blu_refund').direction, Direction.inbound);
+    expect(parsed('blu_kartu_usd').direction, Direction.out);
+  });
+
   test('Livin tidak berhasil & blu transaksi masuk diabaikan', () {
     for (final name in ['livin_gagal', 'blu_masuk']) {
       expect(const ParserRegistry().parse(fixture(name)), isA<Ignored>(), reason: name);
@@ -134,15 +148,18 @@ void main() {
       .parse(EmailMessage(
           id: 'x', sender: sender, subject: subject, body: body, authResults: auth(sender)));
 
-  test('promo blu, notifikasi akun Livin, dan pengembalian dana diabaikan', () {
+  test('promo blu, dan notifikasi akun Livin diabaikan', () {
     expect(run('announcement@info.blubybcadigital.id', 'Promo'), isA<Ignored>());
     expect(run('noreply.livin@bankmandiri.co.id', 'DANA Berhasil Dihubungkan'), isA<Ignored>());
-    expect(run('receipts@blubybcadigital.id', 'Pengembalian Dana Berhasil'), isA<Ignored>());
   });
 
   test('isi tak terbaca = gagal parse, bukan diabaikan', () {
     expect(run('noreply.livin@bankmandiri.co.id', 'Transfer Berhasil'), isA<ParseFailed>());
     expect(run('wondr <wondr@bni.co.id>', 'Transaksi berhasil!'), isA<ParseFailed>());
+  });
+
+  test('refund blu tanpa nominal = gagal parse', () {
+    expect(run('receipts@blubybcadigital.id', 'Pengembalian Dana Berhasil'), isA<ParseFailed>());
   });
 
   test('Jago diabaikan sampai formatnya diketahui', () {

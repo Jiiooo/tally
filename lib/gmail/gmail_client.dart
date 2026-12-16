@@ -18,15 +18,41 @@ class GmailClient {
   final String _accessToken;
   final GmailApi _api;
 
-  /// Minta scope Gmail (terpisah dari login). Dialog izin hanya muncul bila
-  /// belum pernah diberikan.
-  static Future<GmailClient> connect() async {
+  /// Akun yang dipilih lewat [switchAccount]; null = biarkan platform memilih.
+  static GoogleSignInAccount? _account;
+
+  static GoogleSignInAuthorizationClient get _authorization =>
+      _account?.authorizationClient ?? GoogleSignIn.instance.authorizationClient;
+
+  /// Minta scope Gmail (terpisah dari login). Dengan [interactive] false tidak
+  /// pernah memunculkan dialog: mengembalikan null bila izin belum ada.
+  static Future<GmailClient?> connect({bool interactive = true}) async {
     await ensureGoogleSignInInitialized();
     const scopes = [gmailReadonlyScope];
-    final auth = GoogleSignIn.instance.authorizationClient;
-    final authz =
-        await auth.authorizationForScopes(scopes) ?? await auth.authorizeScopes(scopes);
+    final auth = _authorization;
+    var authz = await auth.authorizationForScopes(scopes);
+    if (authz == null && interactive) authz = await auth.authorizeScopes(scopes);
+    if (authz == null) return null;
     return GmailClient._(authz.authClient(scopes: scopes), authz.accessToken);
+  }
+
+  /// Cabut izin akun sekarang, lalu minta user memilih akun lain.
+  static Future<void> switchAccount() async {
+    await ensureGoogleSignInInitialized();
+    await GoogleSignIn.instance.disconnect();
+    _account = null;
+    final account = await GoogleSignIn.instance.authenticate();
+    await account.authorizationClient.authorizeScopes([gmailReadonlyScope]);
+    _account = account;
+  }
+
+  /// Panggil saat logout aplikasi.
+  static void forgetAccount() => _account = null;
+
+  /// Alamat akun Gmail yang sedang diotorisasi.
+  Future<String> emailAddress() async {
+    final profile = await withBackoff(() => _api.users.getProfile('me'));
+    return profile.emailAddress ?? '';
   }
 
   static String bankQuery(List<String> senders, DateTime after) =>
@@ -37,8 +63,12 @@ class GmailClient {
     final ids = <String>[];
     String? page;
     do {
-      final res = await withBackoff(() =>
-          _api.users.messages.list('me', q: query, maxResults: 500, pageToken: page));
+      // Spam ikut dicari, trash tidak.
+      final res = await withBackoff(() => _api.users.messages.list('me',
+          q: '$query -in:trash',
+          includeSpamTrash: true,
+          maxResults: 500,
+          pageToken: page));
       ids.addAll([for (final m in res.messages ?? const <Message>[]) m.id!]);
       page = res.nextPageToken;
     } while (page != null);
@@ -47,6 +77,11 @@ class GmailClient {
 
   Future<EmailMessage> fetch(String id) async {
     final msg = await withBackoff(() => _api.users.messages.get('me', id, format: 'full'));
+    await inlineAttachmentBodies(msg.payload, (attachmentId) async {
+      final part = await withBackoff(
+          () => _api.users.messages.attachments.get('me', id, attachmentId));
+      return part.data;
+    });
     String header(String name) =>
         msg.payload?.headers
             ?.where((h) => h.name?.toLowerCase() == name)
@@ -67,7 +102,7 @@ class GmailClient {
 
   /// Panggil bila API menolak token (401), agar percobaan berikutnya meminta
   /// token baru.
-  Future<void> invalidateToken() => GoogleSignIn.instance.authorizationClient
+  Future<void> invalidateToken() => _authorization
       .clearAuthorizationToken(accessToken: _accessToken);
 
   void close() => _http.close();
