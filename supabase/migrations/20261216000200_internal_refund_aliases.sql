@@ -5,7 +5,9 @@ alter table public.transactions
   add column direction text not null default 'out' check (direction in ('out','in')),
   drop constraint transactions_type_check,
   add constraint transactions_type_check
-    check (type in ('qris','transfer','bifast','topup','card','other','refund'));
+    check (type in ('qris','transfer','bifast','topup','card','other','refund')),
+  add constraint transactions_refund_direction_check
+    check ((type = 'refund') = (direction = 'in'));
 
 create table public.own_aliases (
   user_id uuid not null references auth.users(id) on delete cascade,
