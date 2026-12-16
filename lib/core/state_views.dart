@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../data/ledger_controller.dart';
+import '../sync/sync_controller.dart';
 import 'empty_state.dart';
+import 'tally_refresh.dart';
 
 /// Memuat (skeleton), gagal (pesan + coba lagi), atau isi. Data lama tetap
 /// tampil bila muat ulang gagal.
@@ -27,7 +30,13 @@ class LedgerBody extends StatelessWidget {
                   child: const Text('Coba lagi')),
             );
     }
-    final content = RefreshIndicator(onRefresh: ledger.load, child: builder(context));
+    final content = TallyRefresh(
+      onRefresh: () async {
+        await context.read<SyncController>().sync(interactive: true);
+        await ledger.load();
+      },
+      child: builder(context),
+    );
     if (error == null) return content;
     final cs = Theme.of(context).colorScheme;
     return Column(children: [
@@ -43,41 +52,62 @@ class LedgerBody extends StatelessWidget {
   }
 }
 
-class SkeletonList extends StatelessWidget {
+class SkeletonList extends StatefulWidget {
   const SkeletonList({super.key});
+
+  @override
+  State<SkeletonList> createState() => _SkeletonListState();
+}
+
+class _SkeletonListState extends State<SkeletonList> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 800),
+    lowerBound: 0.45,
+    animationBehavior: AnimationBehavior.preserve,
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.surfaceContainer;
-    Widget bar(double width, double height) => Container(
+    Widget bar(double width, double height, [double radius = 8]) => Container(
           width: width,
           height: height,
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius)),
         );
     return Semantics(
       label: 'Memuat data',
-      child: ListView(
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        children: [
-          bar(double.infinity, 120),
-          const SizedBox(height: 24),
-          for (var i = 0; i < 6; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(children: [
-                bar(40, 40),
-                const SizedBox(width: 12),
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  bar(140, 14),
-                  const SizedBox(height: 8),
-                  bar(96, 10),
+      child: FadeTransition(
+        opacity: _c,
+        child: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: [
+            bar(double.infinity, 184, 28),
+            const SizedBox(height: 24),
+            for (var i = 0; i < 6; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(children: [
+                  bar(44, 44, 14),
+                  const SizedBox(width: 12),
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    bar(140, 14),
+                    const SizedBox(height: 8),
+                    bar(96, 10),
+                  ]),
+                  const Spacer(),
+                  bar(72, 14),
                 ]),
-                const Spacer(),
-                bar(72, 14),
-              ]),
-            ),
-        ],
+              ),
+          ],
+        ),
       ),
     );
   }

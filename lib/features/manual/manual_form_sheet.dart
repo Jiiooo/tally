@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/category_style.dart';
 import '../../core/formatters.dart';
 import '../../core/limits.dart';
+import '../../core/motion.dart';
 import '../../core/wib.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
@@ -145,7 +146,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-            style: theme.textTheme.headlineMedium,
+            style: theme.textTheme.displayMedium,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               labelText: 'Nominal',
@@ -234,9 +235,11 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
             Text(error, style: TextStyle(color: theme.colorScheme.error)),
           ],
           const SizedBox(height: 16),
-          FilledButton(
-            onPressed: amount == null || future || _saving ? null : () => _save(amount),
-            child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
+          PressableScale(
+            child: FilledButton(
+              onPressed: amount == null || future || _saving ? null : () => _save(amount),
+              child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
+            ),
           ),
         ],
       ),

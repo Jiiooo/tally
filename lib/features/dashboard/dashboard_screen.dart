@@ -1,17 +1,23 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/bank_style.dart';
 import '../../core/category_style.dart';
 import '../../core/empty_state.dart';
 import '../../core/formatters.dart';
-import '../../core/theme.dart';
+import '../../core/motion.dart';
 import '../../core/state_views.dart';
+import '../../core/tally_logo.dart';
+import '../../core/theme.dart';
 import '../../data/dashboard_stats.dart';
 import '../../data/ledger_controller.dart';
+import '../../data/models.dart';
+import '../../parsers/bank_parser.dart';
 import '../../sync/sync_controller.dart';
 import '../manual/manual_form_sheet.dart';
 import '../transactions/transaction_tile.dart';
+import 'card_stack.dart';
+import 'daily_bars.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, this.onSeeAll});
@@ -26,6 +32,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// null = bulan berjalan.
   DateTime? _month;
 
+  /// null = kartu "Semua".
+  Bank? _bank;
+
   @override
   Widget build(BuildContext context) {
     final ledger = context.watch<LedgerController>();
@@ -34,20 +43,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final current = DateTime(now.year, now.month);
     final month = _month ?? current;
     var oldest = current;
+    var hasJago = false;
     for (final t in ledger.transactions) {
       final m = DateTime(t.occurredAt.year, t.occurredAt.month);
       if (m.isBefore(oldest)) oldest = m;
+      hasJago |= t.bank == Bank.jago;
     }
+    final banks = <Bank?>[null, Bank.mandiri, Bank.bni, Bank.blu, if (hasJago) Bank.jago];
+    final bank = banks.contains(_bank) ? _bank : null;
     void shift(int by) => setState(() => _month = DateTime(month.year, month.month + by));
+    List<Txn> of(Bank? b) => b == null
+        ? ledger.transactions
+        : ledger.transactions.where((t) => t.bank == b).toList();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ringkasan'),
+        title: const Row(mainAxisSize: MainAxisSize.min, children: [
+          TallyLogo(size: 32),
+          SizedBox(width: 10),
+          Text('Tally'),
+        ]),
         actions: [
           IconButton(
             tooltip: 'Sinkronkan Gmail',
             onPressed: sync.canSync ? () => sync.sync(interactive: true) : null,
-            icon: const Icon(Icons.sync),
+            icon: const Icon(Icons.sync_rounded),
           ),
         ],
         bottom: sync.busy
@@ -55,67 +75,104 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2))
             : null,
       ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'add-dashboard',
-        tooltip: 'Tambah manual',
-        onPressed: () => showManualForm(context, ledger),
-        child: const Icon(Icons.add),
+      floatingActionButton: PressableScale(
+        child: FloatingActionButton(
+          heroTag: 'add-dashboard',
+          tooltip: 'Tambah manual',
+          onPressed: () => showManualForm(context, ledger),
+          child: const Icon(Icons.add_rounded),
+        ),
       ),
       body: LedgerBody(
         ledger: ledger,
         builder: (context) {
-          final stats = MonthStats.of(ledger.transactions, month, today: now);
-          final items =
-              ledger.transactions.where((t) => sameMonth(t.occurredAt, month)).toList();
           final theme = Theme.of(context);
+          if (ledger.transactions.isEmpty) {
+            return const CustomScrollView(slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  icon: Icons.credit_card_rounded,
+                  title: 'Belum ada transaksi',
+                  message: 'Sinkronkan Gmail atau catat sendiri. Ringkasan bulan ini muncul di sini.',
+                ),
+              ),
+            ]);
+          }
+          final mine = of(bank);
+          final stats = MonthStats.of(mine, month, today: now);
+          final items = mine.where((t) => sameMonth(t.occurredAt, month)).toList();
+          final accent = bank == null
+              ? theme.colorScheme.primary
+              : theme.brightness == Brightness.light && bank == Bank.bni
+                  ? theme.colorScheme.secondary
+                  : bankCardColors(bank, theme.brightness).fill;
           return ListView(
-            padding: const EdgeInsets.fromLTRB(0, 0, 0, 88),
+            padding: const EdgeInsets.only(bottom: 96),
             children: [
+              _MonthSwitcher(
+                month: month,
+                onPrevious: month.isAfter(oldest) ? () => shift(-1) : null,
+                onNext: month.isBefore(current) ? () => shift(1) : null,
+              ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(children: [
-                  IconButton(
-                    tooltip: 'Bulan sebelumnya',
-                    onPressed: month.isAfter(oldest) ? () => shift(-1) : null,
-                    icon: const Icon(Icons.chevron_left),
+                padding: const EdgeInsets.only(left: 16),
+                child: CardStack(
+                  height: 140 + MediaQuery.textScalerOf(context).scale(72),
+                  count: banks.length,
+                  index: banks.indexOf(bank),
+                  onChanged: (i) => setState(() => _bank = banks[i]),
+                  builder: (context, i, detail) => _BankCard(
+                    bank: banks[i],
+                    stats: detail ? MonthStats.of(of(banks[i]), month, today: now) : null,
+                    count: detail
+                        ? of(banks[i]).where((t) => sameMonth(t.occurredAt, month)).length
+                        : 0,
                   ),
-                  Expanded(
-                    child: Text(month.monthLabel,
-                        textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
-                  ),
-                  IconButton(
-                    tooltip: 'Bulan berikutnya',
-                    onPressed: month.isBefore(current) ? () => shift(1) : null,
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                ]),
+                ),
+              ),
+              _BankTabs(
+                banks: banks,
+                selected: bank,
+                onSelected: (b) => setState(() => _bank = b),
               ),
               if (items.isEmpty)
                 const Padding(
-                  padding: EdgeInsets.only(top: 48),
+                  padding: EdgeInsets.only(top: 16),
                   child: EmptyState(
-                    icon: Icons.space_dashboard_outlined,
+                    icon: Icons.credit_card_rounded,
                     title: 'Belum ada transaksi',
-                    message:
-                        'Sinkronkan Gmail atau catat sendiri. Ringkasan bulan ini muncul di sini.',
+                    message: 'Tidak ada catatan untuk kartu dan bulan ini.',
                   ),
                 )
               else ...[
-                _SummaryCard(stats: stats),
                 const _Heading('Pengeluaran harian'),
-                _DailyChart(stats: stats, now: now),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: DailyBars(
+                    values: stats.daily,
+                    color: accent,
+                    today: sameMonth(stats.month, now) ? now.day : null,
+                  ),
+                ),
                 if (stats.categories.isNotEmpty) ...[
                   const _Heading('Kategori teratas'),
                   for (final c in stats.categories.take(4))
                     _CategoryRow(ledger: ledger, id: c.id, amount: c.amount, total: stats.total),
                 ],
                 const _Heading('Transaksi terbaru'),
-                for (final t in items.take(5))
-                  TransactionTile(ledger: ledger, txn: t, showDate: true),
+                for (final (i, t) in items.take(5).indexed)
+                  Entrance(
+                    key: ValueKey(t.id),
+                    delay: i * 50,
+                    child: TransactionTile(ledger: ledger, txn: t, showDate: true),
+                  ),
                 if (widget.onSeeAll != null)
                   Align(
                     child: TextButton(
-                        onPressed: widget.onSeeAll, child: const Text('Lihat semua transaksi')),
+                        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                        onPressed: widget.onSeeAll,
+                        child: const Text('Lihat semua transaksi')),
                   ),
               ],
             ],
@@ -123,6 +180,206 @@ class _DashboardScreenState extends State<DashboardScreen> {
         },
       ),
     );
+  }
+}
+
+class _MonthSwitcher extends StatefulWidget {
+  const _MonthSwitcher({required this.month, this.onPrevious, this.onNext});
+  final DateTime month;
+  final VoidCallback? onPrevious, onNext;
+
+  @override
+  State<_MonthSwitcher> createState() => _MonthSwitcherState();
+}
+
+class _MonthSwitcherState extends State<_MonthSwitcher> {
+  double _direction = 1;
+
+  @override
+  void didUpdateWidget(_MonthSwitcher old) {
+    super.didUpdateWidget(old);
+    if (old.month != widget.month) _direction = widget.month.isAfter(old.month) ? 1 : -1;
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+        child: Row(children: [
+          IconButton(
+            tooltip: 'Bulan sebelumnya',
+            onPressed: widget.onPrevious,
+            icon: const Icon(Icons.chevron_left_rounded),
+          ),
+          Expanded(
+            // Shared axis: label bulan geser searah waktu.
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              transitionBuilder: (child, a) => FadeTransition(
+                opacity: a,
+                child: SlideTransition(
+                  position: Tween(
+                          begin: Offset(
+                              0.3 *
+                                  _direction *
+                                  (child.key == ValueKey(widget.month) ? 1 : -1),
+                              0),
+                          end: Offset.zero)
+                      .animate(a),
+                  child: child,
+                ),
+              ),
+              child: Text(widget.month.monthLabel,
+                  key: ValueKey(widget.month),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Bulan berikutnya',
+            onPressed: widget.onNext,
+            icon: const Icon(Icons.chevron_right_rounded),
+          ),
+        ]),
+      );
+}
+
+/// Alternatif tanpa geser untuk tumpukan kartu.
+class _BankTabs extends StatelessWidget {
+  const _BankTabs({required this.banks, required this.selected, required this.onSelected});
+  final List<Bank?> banks;
+  final Bank? selected;
+  final ValueChanged<Bank?> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final style = Theme.of(context).textTheme.labelMedium!;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(children: [
+        for (final b in banks)
+          Semantics(
+            button: true,
+            selected: b == selected,
+            label: 'Kartu ${bankCardName(b)}',
+            excludeSemantics: true,
+            onTap: () => onSelected(b),
+            child: InkWell(
+              key: ValueKey('tab-${b?.name ?? 'semua'}'),
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => onSelected(b),
+              child: SizedBox(
+                height: 48,
+                child: Center(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    margin: const EdgeInsets.only(right: 8),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: b == selected ? 18 : 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: b == selected ? cs.onSurface : cs.surfaceContainer,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(b == null ? 'Semua' : b.label,
+                        style: style.copyWith(
+                            color: b == selected ? cs.surface : cs.onSurfaceVariant)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+class _BankCard extends StatelessWidget {
+  const _BankCard({required this.bank, required this.stats, required this.count});
+
+  final Bank? bank;
+
+  /// null = kartu di belakang; hanya namanya.
+  final MonthStats? stats;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = bankCardColors(bank, theme.brightness);
+    final label = theme.textTheme.labelMedium!.copyWith(color: colors.ink);
+    final s = stats;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: colors.fill,
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: const [
+          BoxShadow(color: Color(0x40000000), blurRadius: 16, offset: Offset(-4, 6))
+        ],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: Text(bankCardName(bank),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(color: colors.ink)),
+          ),
+          SizedBox(
+              width: 28,
+              height: 28,
+              child: CustomPaint(painter: TallyMarkPainter(color: colors.ink))),
+        ]),
+        const Spacer(),
+        if (s != null) ...[
+          Text('Total pengeluaran', style: label),
+          Semantics(
+            label: Fmt.rupiah(s.total),
+            excludeSemantics: true,
+            child: CountUp(
+              value: s.total,
+              builder: (context, shown) => FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(Fmt.rupiah(shown),
+                    style: theme.textTheme.displayMedium?.copyWith(color: colors.ink)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          _Change(stats: s, style: label, color: colors.ink),
+          Text('$count transaksi', style: label),
+        ],
+      ]),
+    );
+  }
+}
+
+class _Change extends StatelessWidget {
+  const _Change({required this.stats, required this.style, required this.color});
+  final MonthStats stats;
+  final TextStyle style;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final previous = DateTime(stats.month.year, stats.month.month - 1).monthLabel.split(' ').first;
+    final change = stats.changePercent;
+    final versus = stats.partial ? 'periode yang sama bulan lalu' : previous;
+    final (icon, text) = switch (change) {
+      null => (Icons.remove_rounded, 'Belum ada pembanding dari $versus'),
+      0 => (Icons.remove_rounded, 'Sama dengan $versus'),
+      > 0 => (Icons.arrow_upward_rounded, '$change% lebih tinggi dari $versus'),
+      _ => (Icons.arrow_downward_rounded, '${-change}% lebih rendah dari $versus'),
+    };
+    return Row(children: [
+      Icon(icon, size: 14, color: color),
+      const SizedBox(width: 4),
+      Expanded(child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: style)),
+    ]);
   }
 }
 
@@ -134,64 +391,8 @@ class _Heading extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
         child: Semantics(
-            header: true, child: Text(text, style: Theme.of(context).textTheme.titleMedium)),
+            header: true, child: Text(text, style: Theme.of(context).textTheme.titleLarge)),
       );
-}
-
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.stats});
-
-  final MonthStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final previous = DateTime(stats.month.year, stats.month.month - 1).monthLabel.split(' ').first;
-    final change = stats.changePercent;
-    final versus = stats.partial ? 'periode yang sama bulan lalu' : previous;
-    final (icon, color, text) = switch (change) {
-      null => (Icons.remove, cs.onSurfaceVariant, 'Belum ada pembanding dari $versus'),
-      0 => (Icons.remove, cs.onSurfaceVariant, 'Sama dengan $versus'),
-      > 0 => (Icons.arrow_upward, cs.secondary, '$change% lebih tinggi dari $versus'),
-      _ => (Icons.arrow_downward, cs.primary, '${-change}% lebih rendah dari $versus'),
-    };
-    final still = MediaQuery.disableAnimationsOf(context);
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Total pengeluaran',
-              style: theme.textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
-          const SizedBox(height: 4),
-          Semantics(
-            label: Fmt.rupiah(stats.total),
-            excludeSemantics: true,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(end: stats.total),
-              duration: still ? Duration.zero : const Duration(milliseconds: 350),
-              curve: Curves.easeOutCubic,
-              builder: (context, value, _) => FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  Fmt.rupiah(value == stats.total ? value : value.roundToDouble()),
-                  style: theme.textTheme.displayMedium,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 6),
-            Expanded(child: Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: color))),
-          ]),
-        ]),
-      ),
-    );
-  }
 }
 
 class _CategoryRow extends StatelessWidget {
@@ -221,100 +422,20 @@ class _CategoryRow extends StatelessWidget {
               Text(Fmt.rupiah(amount), style: theme.textTheme.amountRow),
             ]),
             const SizedBox(height: 8),
-            LinearProgressIndicator(
-              value: share,
-              minHeight: 4,
-              borderRadius: BorderRadius.circular(2),
-              color: categoryColor(category, theme.brightness),
-              backgroundColor: theme.colorScheme.surfaceContainer,
-              semanticsLabel: '${categoryName(category)}, ${(share * 100).round()} persen',
-            ),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
-class _DailyChart extends StatelessWidget {
-  const _DailyChart({required this.stats, required this.now});
-
-  final MonthStats stats;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final label = theme.textTheme.labelMedium!.copyWith(color: cs.onSurfaceVariant);
-    var peak = 0;
-    for (var i = 1; i < stats.daily.length; i++) {
-      if (stats.daily[i] > stats.daily[peak]) peak = i;
-    }
-    final max = stats.daily[peak];
-    final today = sameMonth(stats.month, now) ? now.day : null;
-    final summary = max <= 0
-        ? 'Belum ada pengeluaran bulan ini.'
-        : 'Tertinggi ${Fmt.rupiah(max)} pada tanggal ${peak + 1}.';
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(summary, style: label),
-        const SizedBox(height: 12),
-        ExcludeSemantics(
-          child: SizedBox(
-            height: 144,
-            child: BarChart(
-              BarChartData(
-                minY: 0,
-                maxY: max <= 0 ? 1 : max,
-                borderData: FlBorderData(show: false),
-                gridData: FlGridData(
-                  drawVerticalLine: false,
-                  horizontalInterval: max <= 0 ? 1 : max / 2,
-                  getDrawingHorizontalLine: (_) =>
-                      FlLine(color: cs.outlineVariant, strokeWidth: 1),
-                ),
-                titlesData: FlTitlesData(
-                  leftTitles: const AxisTitles(),
-                  rightTitles: const AxisTitles(),
-                  topTitles: const AxisTitles(),
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: MediaQuery.textScalerOf(context).scale(24),
-                      getTitlesWidget: (x, meta) => SideTitleWidget(
-                        meta: meta,
-                        child: Text(const {1, 8, 15, 22, 29}.contains(x.toInt()) ? '${x.toInt()}' : '',
-                            style: label),
-                      ),
-                    ),
-                  ),
-                ),
-                barTouchData: BarTouchData(
-                  touchTooltipData: BarTouchTooltipData(
-                    fitInsideHorizontally: true,
-                    fitInsideVertically: true,
-                    getTooltipColor: (_) => cs.inverseSurface,
-                    getTooltipItem: (group, _, rod, _) => BarTooltipItem(
-                        'Tanggal ${group.x}\n${Fmt.rupiah(rod.toY)}',
-                        label.copyWith(color: cs.onInverseSurface)),
-                  ),
-                ),
-                barGroups: [
-                  for (var i = 0; i < stats.daily.length; i++)
-                    BarChartGroupData(x: i + 1, barRods: [
-                      BarChartRodData(
-                        toY: stats.daily[i],
-                        width: 6,
-                        borderRadius: BorderRadius.circular(3),
-                        color: i + 1 == today ? cs.secondary : cs.primary,
-                      ),
-                    ]),
-                ],
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: share),
+              duration: const Duration(milliseconds: 700),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => LinearProgressIndicator(
+                value: value,
+                minHeight: 6,
+                borderRadius: BorderRadius.circular(3),
+                color: categoryColor(category, theme.brightness),
+                backgroundColor: theme.colorScheme.surfaceContainer,
+                semanticsLabel: '${categoryName(category)}, ${(share * 100).round()} persen',
               ),
             ),
-          ),
+          ]),
         ),
       ]),
     );

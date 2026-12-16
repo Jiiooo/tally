@@ -16,8 +16,22 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin {
   int _index = 0;
+  /// Fade-through antar tab; IndexedStack menjaga state tiap tab.
+  late final _fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+    value: 1,
+    animationBehavior: AnimationBehavior.preserve,
+  );
+  late final _curve = CurvedAnimation(parent: _fade, curve: Curves.easeOutCubic);
+
+  void _select(int i) {
+    if (i == _index) return;
+    setState(() => _index = i);
+    _fade.forward(from: 0);
+  }
   int _dataVersion = 0;
   late final SyncController _sync;
   late final AppLifecycleListener _lifecycle;
@@ -47,6 +61,8 @@ class _AppShellState extends State<AppShell> {
   void dispose() {
     _sync.removeListener(_onSync);
     _lifecycle.dispose();
+    _curve.dispose();
+    _fade.dispose();
     super.dispose();
   }
 
@@ -54,15 +70,24 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final pending = context.select<LedgerController, int>((l) => l.failures.length);
     return Scaffold(
-      body: IndexedStack(index: _index, children: [
-        DashboardScreen(onSeeAll: () => setState(() => _index = 1)),
-        const TransactionsScreen(),
-        const ReviewScreen(),
-        const SettingsScreen(),
-      ]),
+      body: FadeTransition(
+        opacity: _curve,
+        child: ScaleTransition(
+          scale: Tween(begin: 0.97, end: 1.0).animate(_curve),
+          child: IndexedStack(index: _index, children: [
+            for (final (i, screen) in [
+              DashboardScreen(onSeeAll: () => _select(1)),
+              const TransactionsScreen(),
+              const ReviewScreen(),
+              const SettingsScreen(),
+            ].indexed)
+              HeroMode(enabled: i == _index, child: screen),
+          ]),
+        ),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: _select,
         destinations: [
           const NavigationDestination(
               icon: Icon(Icons.space_dashboard_outlined),

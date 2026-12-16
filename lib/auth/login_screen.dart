@@ -3,10 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../core/category_style.dart';
+import '../core/bank_style.dart';
 import '../core/formatters.dart';
-import '../core/theme.dart';
-import '../data/models.dart';
+import '../core/motion.dart';
+import '../core/tally_logo.dart';
+import '../parsers/bank_parser.dart';
 import 'auth_provider.dart';
 import 'register_screen.dart';
 import 'registration.dart';
@@ -33,19 +34,16 @@ class LoginScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'Tally',
-                      style: tt.headlineMedium?.copyWith(
-                        fontSize: 28,
-                        color: cs.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Text(
-                      'Pengeluaran tercatat otomatis dari email m-banking.',
-                      style: tt.headlineMedium?.copyWith(
-                        fontSize: 30,
-                        height: 1.2,
+                    Row(children: [
+                      const DrawnTallyLogo(size: 52),
+                      const SizedBox(width: 12),
+                      Text('Tally', style: tt.headlineMedium),
+                    ]),
+                    const SizedBox(height: 32),
+                    Entrance(
+                      child: Text(
+                        'Pengeluaran tercatat otomatis dari email m\u2060-\u2060banking.',
+                        style: tt.displayMedium?.copyWith(fontSize: 36, height: 1.12),
                       ),
                     ),
                     const SizedBox(height: 32),
@@ -57,15 +55,17 @@ class LoginScreen extends StatelessWidget {
                     ),
                     const Spacer(),
                     const SizedBox(height: 24),
-                    const _SampleTransaction(),
+                    const Entrance(delay: 150, child: _SampleCards()),
                     const Spacer(),
                     const SizedBox(height: 24),
-                    GoogleButton(
-                      label: 'Masuk dengan Google',
-                      busy: auth.isLoading,
-                      onPressed: () => authenticate(
-                        context,
-                        context.read<AuthProvider>().signInWithGoogle,
+                    PressableScale(
+                      child: GoogleButton(
+                        label: 'Masuk dengan Google',
+                        busy: auth.isLoading,
+                        onPressed: () => authenticate(
+                          context,
+                          context.read<AuthProvider>().signInWithGoogle,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -174,58 +174,82 @@ class GoogleButton extends StatelessWidget {
   }
 }
 
-/// Contoh fiktif hasil catatan otomatis. Bentuknya mengikuti baris transaksi,
-/// tapi tidak bisa diketuk.
-class _SampleTransaction extends StatelessWidget {
-  const _SampleTransaction();
+/// Contoh fiktif hasil catatan otomatis: tiga kartu bank yang membuka seperti
+/// kipas sekali saat layar muncul. Tidak bisa diketuk.
+class _SampleCards extends StatelessWidget {
+  const _SampleCards();
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final small = theme.textTheme.labelMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+
+    final scale = MediaQuery.textScalerOf(context);
+    final height = 48 + scale.scale(84);
+    Widget card(Bank bank, Widget child) {
+      final c = bankCardColors(bank, theme.brightness);
+      return Container(
+        height: height,
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: c.fill,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: const [
+            BoxShadow(color: Color(0x40000000), blurRadius: 14, offset: Offset(0, -2))
+          ],
+        ),
+        child: child,
+      );
+    }
+
+    final ink = bankCardColors(Bank.mandiri, theme.brightness).ink;
+    final small = theme.textTheme.labelMedium?.copyWith(color: ink);
     return MergeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Contoh', style: small),
-          const SizedBox(height: 4),
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const CategoryAvatar(
-                  Category(
-                    id: '',
-                    name: 'Makan & Minum',
-                    icon: 'restaurant',
-                    color: '#D9822B',
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Warung Bu Tini',
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 2),
-                      Text('QRIS · Mandiri · 19:07', style: small),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Text(Fmt.rupiah(37000), style: theme.textTheme.amountRow),
-              ],
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 1100),
+        curve: const Interval(0.25, 1, curve: Curves.easeOutBack),
+        builder: (context, t, _) => SizedBox(
+          height: height + 52,
+          child: Stack(clipBehavior: Clip.none, children: [
+            Positioned(
+              left: 24,
+              right: 24,
+              top: 40 - 40 * t,
+              child: ExcludeSemantics(child: card(Bank.blu, const SizedBox())),
             ),
-          ),
-          const Divider(),
-        ],
+            Positioned(
+              left: 12,
+              right: 12,
+              top: 40 - 20 * t,
+              child: ExcludeSemantics(child: card(Bank.bni, const SizedBox())),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 40,
+              child: card(
+                Bank.mandiri,
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Text('Contoh', style: small),
+                    Expanded(
+                        child: Text(' · QRIS · Mandiri · 19:07',
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: small)),
+                  ]),
+                  const Spacer(),
+                  Text(Fmt.rupiah(37000),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: theme.textTheme.headlineMedium?.copyWith(color: ink)),
+                  Text('Warung Bu Tini',
+                      maxLines: 1,
+                      style: theme.textTheme.titleMedium?.copyWith(color: ink)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
       ),
     );
   }

@@ -1,24 +1,26 @@
 import 'package:flutter/material.dart';
 
+import '../../core/bank_style.dart';
 import '../../core/category_style.dart';
 import '../../core/formatters.dart';
 import '../../core/limits.dart';
+import '../../core/motion.dart';
+import '../../core/sheet_route.dart';
 import '../../data/categorizer.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import '../../parsers/bank_parser.dart';
+import 'transaction_tile.dart';
 
 Future<void> showTransactionDetail(BuildContext context, LedgerController ledger, Txn txn) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => TransactionDetailSheet(ledger: ledger, txn: txn),
-    );
+    Navigator.of(context).push<void>(HeroSheetRoute(
+      builder: (_, scroll) => TransactionDetailSheet(ledger: ledger, txn: txn, scroll: scroll),
+    ));
 
 class TransactionDetailSheet extends StatefulWidget {
-  const TransactionDetailSheet({super.key, required this.ledger, required this.txn});
+  const TransactionDetailSheet({super.key, required this.ledger, required this.txn, this.scroll});
+
+  final ScrollController? scroll;
 
   final LedgerController ledger;
   final Txn txn;
@@ -118,16 +120,39 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
       if (t.referenceNo != null) ('No. referensi', t.referenceNo!),
       ('Sumber', t.manual ? 'Dicatat manual' : 'Email bank'),
     ];
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+    final card = bankCardColors(t.bank, theme.brightness);
+    final onCard = theme.textTheme.bodyMedium?.copyWith(color: card.ink);
+    return ListView(
+        controller: widget.scroll,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
-          Text(t.isRefund ? '+ ${Fmt.rupiah(t.amount)}' : Fmt.rupiah(t.amount),
-              style: theme.textTheme.headlineMedium
-                  ?.copyWith(color: t.isRefund ? cs.primary : null)),
-          Text(t.title, style: theme.textTheme.titleMedium),
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                  color: cs.outline, borderRadius: BorderRadius.circular(2)),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration:
+                BoxDecoration(color: card.fill, borderRadius: BorderRadius.circular(28)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${bankCardName(t.bank)} · ${t.type.label}', style: onCard),
+              const SizedBox(height: 16),
+              AmountHero(
+                id: t.id,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(t.isRefund ? '+ ${Fmt.rupiah(t.amount)}' : Fmt.rupiah(t.amount),
+                      style: theme.textTheme.displayMedium?.copyWith(color: card.ink)),
+                ),
+              ),
+              Text(t.title, style: theme.textTheme.titleMedium?.copyWith(color: card.ink)),
+            ]),
+          ),
           const SizedBox(height: 16),
           for (final (label, value) in facts)
             Padding(
@@ -181,9 +206,11 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
             Text(error, style: TextStyle(color: cs.error)),
           ],
           const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
+          PressableScale(
+            child: FilledButton(
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
+            ),
           ),
           // Transaksi dari email tidak bisa dihapus.
           if (t.manual) ...[
@@ -197,7 +224,6 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
             ),
           ],
         ],
-      ),
     );
   }
 }

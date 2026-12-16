@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/motion.dart';
+import '../core/tally_logo.dart';
 import 'auth_provider.dart';
 import 'login_screen.dart';
 
@@ -14,10 +16,19 @@ class RegisterScreen extends StatelessWidget {
     final cs = theme.colorScheme;
     final busy = context.watch<AuthProvider>().isLoading;
 
-    Widget point(IconData icon, String title, String body) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+    Widget point(IconData icon, String title, String body) => Container(
+          margin: const EdgeInsets.only(top: 12),
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+              color: cs.surfaceContainerLow, borderRadius: BorderRadius.circular(24)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, color: cs.primary),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                  color: cs.primaryContainer, borderRadius: BorderRadius.circular(15)),
+              child: Icon(icon, color: cs.onPrimaryContainer),
+            ),
             const SizedBox(width: 16),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -35,9 +46,11 @@ class RegisterScreen extends StatelessWidget {
       body: SafeArea(
         child: Column(children: [
           Expanded(
-            child: ListView(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-              children: [
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const Align(alignment: Alignment.centerLeft, child: DrawnTallyLogo(size: 56)),
+                const SizedBox(height: 20),
                 Semantics(
                   header: true,
                   child: Text('Daftar di Tally',
@@ -46,14 +59,13 @@ class RegisterScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 point(Icons.mark_email_read_outlined, 'Membaca email bank',
                     'Tally membaca email notifikasi bank di Gmail-mu. Hanya baca: tidak bisa mengirim atau menghapus email.'),
-                const Divider(),
                 point(Icons.phone_android_outlined, 'Diproses di HP-mu',
                     'Isi email tidak dikirim ke server. Yang disimpan hanya catatan hasilnya, seperti nominal, penerima, dan waktu.'),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                      color: cs.surfaceContainer, borderRadius: BorderRadius.circular(14)),
+                      color: cs.surfaceContainer, borderRadius: BorderRadius.circular(18)),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Icon(Icons.info_outline, color: cs.onSurfaceVariant, semanticLabel: 'Info'),
                     const SizedBox(width: 12),
@@ -66,18 +78,20 @@ class RegisterScreen extends StatelessWidget {
                     ),
                   ]),
                 ),
-              ],
+              ]),
             ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
             child: SizedBox(
               width: double.infinity,
-              child: GoogleButton(
-                label: 'Daftar dengan Google',
-                busy: busy,
-                onPressed: () =>
-                    authenticate(context, context.read<AuthProvider>().registerWithGoogle),
+              child: PressableScale(
+                child: GoogleButton(
+                  label: 'Daftar dengan Google',
+                  busy: busy,
+                  onPressed: () =>
+                      authenticate(context, context.read<AuthProvider>().registerWithGoogle),
+                ),
               ),
             ),
           ),

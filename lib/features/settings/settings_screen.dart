@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../auth/auth_provider.dart';
+import '../../core/motion.dart';
+import '../../core/tally_logo.dart';
 import '../../sync/sync_controller.dart';
 import 'sync_section.dart';
 
@@ -34,22 +36,50 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          Text('Akun', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Text('Masuk sebagai', style: theme.textTheme.labelMedium),
-          Text(email),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            onPressed: () => _confirmSignOut(context),
-            child: const Text('Keluar'),
+          Entrance(
+            child: _Panel(children: [
+              Text('Akun', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 16),
+              Row(children: [
+                const TallyLogo(size: 48),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Masuk sebagai',
+                        style: theme.textTheme.labelMedium
+                            ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                    Text(email, style: theme.textTheme.titleMedium),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: 16),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => _confirmSignOut(context),
+                child: const Text('Keluar'),
+              ),
+            ]),
           ),
-          const Divider(height: 48),
-          const SyncSection(),
+          const SizedBox(height: 16),
+          const Entrance(delay: 80, child: _Panel(children: [SyncSection()])),
         ],
       ),
     );
   }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(24)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      );
 }

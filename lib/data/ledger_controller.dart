@@ -98,6 +98,10 @@ class LedgerController extends ChangeNotifier {
         }
       });
 
+  /// Ganti kategori cepat (geser baris); mengunci dari aturan otomatis.
+  Future<String?> setCategory(Txn txn, String? categoryId) => _write(() => repository
+      .updateTransaction(txn.id, categoryId: categoryId, note: txn.note, categoryChanged: true));
+
   /// [failureId] ditandai selesai setelah transaksi tersimpan.
   Future<String?> addManual(ManualEntry entry, {String? failureId}) => _write(() async {
         await repository.addManual(entry);

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/category_style.dart';
 import '../../core/empty_state.dart';
 import '../../core/formatters.dart';
+import '../../core/motion.dart';
 import '../../core/state_views.dart';
 import '../../data/dashboard_stats.dart';
 import '../../data/ledger_controller.dart';
@@ -39,11 +40,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final ledger = context.watch<LedgerController>();
     return Scaffold(
       appBar: AppBar(title: const Text('Transaksi')),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'add-transactions',
-        tooltip: 'Tambah manual',
-        onPressed: () => showManualForm(context, ledger),
-        child: const Icon(Icons.add),
+      floatingActionButton: PressableScale(
+        child: FloatingActionButton(
+          heroTag: 'add-transactions',
+          tooltip: 'Tambah manual',
+          onPressed: () => showManualForm(context, ledger),
+          child: const Icon(Icons.add_rounded),
+        ),
       ),
       body: LedgerBody(ledger: ledger, builder: (context) => _list(context, ledger)),
     );
@@ -117,12 +120,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   label: month == _allMonths ? 'Semua bulan' : month.monthLabel,
                   values: [_allMonths, ...months],
                   labelOf: (m) => m == _allMonths ? 'Semua bulan' : m.monthLabel,
+                  active: _month != null,
                   onSelected: (m) => setState(() => _month = m),
                 ),
                 _FilterMenu<Bank?>(
                   label: _bank?.label ?? 'Semua bank',
                   values: const [null, ...Bank.values],
                   labelOf: (b) => b?.label ?? 'Semua bank',
+                  active: _bank != null,
                   onSelected: (b) => setState(() => _bank = b),
                 ),
                 _FilterMenu<String?>(
@@ -132,6 +137,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   values: [null, for (final c in ledger.categories) c.id],
                   labelOf: (id) =>
                       id == null ? 'Semua kategori' : categoryName(ledger.category(id)),
+                  active: _categoryId != null,
                   onSelected: (id) => setState(() => _categoryId = id),
                 ),
               ]),
@@ -157,8 +163,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         final row = rows[i - 1];
         if (row is Txn) return TransactionTile(ledger: ledger, txn: row);
         final header = row as ({DateTime day, double total});
-        final style = theme.textTheme.labelMedium
-            ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+        final style = theme.textTheme.titleMedium
+            ?.copyWith(fontSize: 13, color: theme.colorScheme.onSurfaceVariant);
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
           child: Row(children: [
@@ -171,32 +177,59 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   }
 }
 
-/// Chip filter yang membuka menu pilihan.
+/// Chip filter yang membuka menu pilihan; berubah warna saat aktif.
 class _FilterMenu<T> extends StatelessWidget {
   const _FilterMenu({
     required this.label,
     required this.values,
     required this.labelOf,
     required this.onSelected,
+    required this.active,
   });
 
   final String label;
   final List<T> values;
   final String Function(T) labelOf;
   final ValueChanged<T> onSelected;
+  final bool active;
 
   @override
-  Widget build(BuildContext context) => MenuAnchor(
-        menuChildren: [
-          for (final v in values)
-            MenuItemButton(onPressed: () => onSelected(v), child: Text(labelOf(v))),
-        ],
-        builder: (context, menu, _) => ActionChip(
-          label: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(label),
-            const Icon(Icons.arrow_drop_down, size: 18),
-          ]),
-          onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final ink = active ? cs.onPrimaryContainer : cs.onSurface;
+    return MenuAnchor(
+      menuChildren: [
+        for (final v in values)
+          MenuItemButton(onPressed: () => onSelected(v), child: Text(labelOf(v))),
+      ],
+      builder: (context, menu, _) => PressableScale(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          height: 48,
+          decoration: BoxDecoration(
+            color: active ? cs.primaryContainer : cs.surfaceContainer,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => menu.isOpen ? menu.close() : menu.open(),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 14, right: 8),
+                child: AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(label, style: theme.textTheme.labelMedium?.copyWith(color: ink)),
+                    Icon(Icons.arrow_drop_down_rounded, size: 20, color: ink),
+                  ]),
+                ),
+              ),
+            ),
+          ),
         ),
-      );
+      ),
+    );
+  }
 }

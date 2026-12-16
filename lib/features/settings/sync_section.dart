@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
+import '../../core/motion.dart';
 import '../../core/wib.dart';
 import '../../sync/sync_controller.dart';
 
@@ -18,15 +19,17 @@ class SyncSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Sinkronisasi', style: theme.textTheme.titleMedium),
+        Text('Sinkronisasi', style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
         Text(last == null
             ? 'Belum pernah sinkron'
             : 'Sinkron terakhir: ${Fmt.date(last)}, ${TimeOfDay.fromDateTime(last).format(context)}'),
         const SizedBox(height: 12),
-        FilledButton(
-          onPressed: c.canSync ? () => c.sync(interactive: true) : null,
-          child: Text(c.canSync ? 'Sinkronkan' : 'Menyinkronkan…'),
+        PressableScale(
+          child: FilledButton(
+            onPressed: c.canSync ? () => c.sync(interactive: true) : null,
+            child: Text(c.canSync ? 'Sinkronkan' : 'Menyinkronkan…'),
+          ),
         ),
         if (c.autoRunning) ...[
           const SizedBox(height: 8),

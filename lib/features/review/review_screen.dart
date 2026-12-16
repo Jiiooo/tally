@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/bank_style.dart';
 import '../../core/empty_state.dart';
 import '../../core/formatters.dart';
+import '../../core/motion.dart';
 import '../../core/state_views.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
@@ -53,10 +55,9 @@ class ReviewScreen extends StatelessWidget {
               ),
             ]);
           }
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
+          return ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             itemCount: failures.length + 1,
-            separatorBuilder: (_, _) => const Divider(height: 24),
             itemBuilder: (context, i) {
               if (i == 0) {
                 return Text(
@@ -69,23 +70,49 @@ class ReviewScreen extends StatelessWidget {
                 f.bank?.label ?? f.sender,
                 if (f.receivedAt case final at?) '${Fmt.date(at)}, ${at.clock}',
               ].where((s) => s.isNotEmpty).join(' · ');
-              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(f.subject, style: theme.textTheme.titleMedium),
-                Text(meta, style: theme.textTheme.labelMedium?.copyWith(color: muted)),
-                const SizedBox(height: 8),
-                Wrap(spacing: 8, children: [
-                  FilledButton.tonal(
-                    style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                    onPressed: () => showManualForm(context, ledger, failure: f),
-                    child: const Text('Catat manual'),
-                  ),
-                  TextButton(
-                    style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-                    onPressed: () => _resolve(context, ledger, f),
-                    child: const Text('Tandai selesai'),
-                  ),
-                ]),
-              ]);
+              final dot = f.bank == null
+                  ? theme.colorScheme.outline
+                  : bankCardColors(f.bank, theme.brightness).fill;
+              return Entrance(
+                key: ValueKey(f.id),
+                delay: i < 6 ? i * 60 : 0,
+                child: Container(
+                  margin: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(24)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(f.subject, style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 4),
+                    Row(children: [
+                      Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                          child: Text(meta,
+                              style: theme.textTheme.labelMedium?.copyWith(color: muted))),
+                    ]),
+                    const SizedBox(height: 16),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      PressableScale(
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                          onPressed: () => showManualForm(context, ledger, failure: f),
+                          child: const Text('Catat manual'),
+                        ),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+                        onPressed: () => _resolve(context, ledger, f),
+                        child: const Text('Tandai selesai'),
+                      ),
+                    ]),
+                  ]),
+                ),
+              );
             },
           );
         },

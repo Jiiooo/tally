@@ -24,7 +24,7 @@ Color categoryColor(Category? c, Brightness brightness) {
   return brightness == Brightness.dark ? Color.lerp(base, Colors.white, 0.3)! : base;
 }
 
-/// Lingkaran ikon kategori 40dp.
+/// Kotak ikon kategori 44dp.
 class CategoryAvatar extends StatelessWidget {
   const CategoryAvatar(this.category, {super.key});
   final Category? category;
@@ -33,10 +33,11 @@ class CategoryAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = categoryColor(category, Theme.of(context).brightness);
     return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.14), shape: BoxShape.circle),
-      child: Icon(categoryIcon(category), size: 20, color: color),
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(15)),
+      child: Icon(categoryIcon(category), size: 22, color: color),
     );
   }
 }
@@ -57,9 +58,11 @@ class CategoryPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(
         spacing: 8,
+        runSpacing: 0,
         children: [
           for (final c in categories)
             ChoiceChip(
+              showCheckmark: true,
               avatar: c.id == selected ? null : Icon(categoryIcon(c), size: 18),
               label: Text(c.name),
               selected: c.id == selected,
