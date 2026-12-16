@@ -1,0 +1,30 @@
+From: noreply.livin@bankmandiri.co.id
+Subject: Pembayaran Berhasil!
+
+Livin' by Mandiri
+
+| |
+
+| ## Pembayaran Berhasil |
+| Halo NAMA PEMILIK, Berikut adalah detail transaksi Anda dengan QR: |
+
+| |
+| Penerima#### KFC MALL CONTOH 2 Bogor (Kota) - ID |
+
+| Tanggal | 7 Nov 2026 |
+| |
+| Jam | 19:28:51 WIB |
+| |
+| Total Transaksi | Rp 141.000,00 |
+| |
+| Tukar Livin'poin | Rp 8.595,00 (- 573 poin) |
+| |
+| Total Dibayarkan | Rp 132.405,00 |
+| |
+| No. Referensi | 2600000000000000006 |
+| |
+| Customer PAN | 9360000000000000000 |
+
+| Sumber Dana#### NAMA PEMIL ****0000 |
+
+| Simpan email ini sebagai referensi transaksi Anda. Terima kasih telah bertransaksi di aplikasi Livin' by Mandiri. |

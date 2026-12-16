@@ -37,8 +37,8 @@ class GmailClient {
     final ids = <String>[];
     String? page;
     do {
-      final res = await _api.users.messages
-          .list('me', q: query, maxResults: 500, pageToken: page);
+      final res = await withBackoff(() =>
+          _api.users.messages.list('me', q: query, maxResults: 500, pageToken: page));
       ids.addAll([for (final m in res.messages ?? const <Message>[]) m.id!]);
       page = res.nextPageToken;
     } while (page != null);
@@ -46,7 +46,7 @@ class GmailClient {
   }
 
   Future<EmailMessage> fetch(String id) async {
-    final msg = await _api.users.messages.get('me', id, format: 'full');
+    final msg = await withBackoff(() => _api.users.messages.get('me', id, format: 'full'));
     String header(String name) =>
         msg.payload?.headers
             ?.where((h) => h.name?.toLowerCase() == name)
@@ -69,4 +69,23 @@ class GmailClient {
       .clearAuthorizationToken(accessToken: _accessToken);
 
   void close() => _http.close();
+}
+
+/// Kuota Gmail dihitung per menit per user. Bila habis (429, atau 403 kuota),
+/// tunggu lalu ulangi; total tunggu cukup untuk melewati satu jendela menit.
+Future<T> withBackoff<T>(
+  Future<T> Function() request, {
+  Future<void> Function(Duration) wait = Future<void>.delayed,
+}) async {
+  for (var seconds = 5;; seconds *= 2) {
+    try {
+      return await request();
+    } on DetailedApiRequestError catch (e) {
+      final message = (e.message ?? '').toLowerCase();
+      final limited = e.status == 429 ||
+          (e.status == 403 && (message.contains('quota') || message.contains('rate limit')));
+      if (!limited || seconds > 40) rethrow;
+      await wait(Duration(seconds: seconds));
+    }
+  }
 }

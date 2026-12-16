@@ -43,6 +43,22 @@ WIB</td></tr>
     expect(t.occurredAt, DateTime.utc(2026, 12, 15, 12, 7, 40));
   });
 
+  test('kuota habis diulang, error lain langsung dilempar', () async {
+    final waits = <Duration>[];
+    var calls = 0;
+    final result = await withBackoff(() async {
+      if (++calls < 3) throw DetailedApiRequestError(403, 'Quota exceeded for quota metric');
+      return 'ok';
+    }, wait: (d) async => waits.add(d));
+    expect(result, 'ok');
+    expect(waits, const [Duration(seconds: 5), Duration(seconds: 10)]);
+
+    await expectLater(
+        withBackoff(() async => throw DetailedApiRequestError(403, 'API disabled'),
+            wait: (d) async => fail('tidak boleh menunggu')),
+        throwsA(isA<DetailedApiRequestError>()));
+  });
+
   test('kueri Gmail', () {
     expect(GmailClient.bankQuery(['a@x', 'b@y'], DateTime.utc(1970, 1, 1, 0, 1)),
         'from:(a@x OR b@y) after:60');

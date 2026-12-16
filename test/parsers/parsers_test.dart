@@ -56,6 +56,13 @@ void main() {
       merchant: 'CONTOH COFFEE-HO BOGOR',
       at: DateTime.utc(2026, 12, 15, 12, 7, 40),
       ref: '2600000000000000001');
+  expectTx('livin_qris_poin',
+      bank: Bank.mandiri,
+      type: TxType.qris,
+      amount: 132405,
+      merchant: 'KFC MALL CONTOH 2 Bogor (Kota)',
+      at: DateTime.utc(2026, 11, 7, 12, 28, 51),
+      ref: '2600000000000000006');
   expectTx('livin_transfer',
       bank: Bank.mandiri,
       type: TxType.transfer,

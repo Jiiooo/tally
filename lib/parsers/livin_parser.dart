@@ -35,13 +35,17 @@ class LivinParser extends BankParser {
           : const Ignored('bukan email transaksi');
     }
 
-    final amount = parseRupiah(body.value(amountLabel));
-    if (amount == null) return ParseFailed('"$amountLabel" tidak ditemukan');
     final feeText = body.value('Biaya Transaksi') ??
         body.value('Biaya Transfer') ??
         body.value('Biaya');
     final fee = feeText == null ? 0.0 : parseRupiah(feeText);
     if (fee == null) return const ParseFailed('biaya tidak terbaca');
+    // Bayar pakai Livin'poin: yang keluar dari rekening adalah "Total
+    // Dibayarkan", dan "Nominal Transaksi" tidak ada.
+    final paid = parseRupiah(body.value('Total Dibayarkan'));
+    final amount =
+        paid != null ? paid - fee : parseRupiah(body.value(amountLabel));
+    if (amount == null) return ParseFailed('"$amountLabel" tidak ditemukan');
     final at = parseIndonesianDateTime(body.value('Tanggal'), body.value('Jam'));
     if (at == null) return const ParseFailed('tanggal/jam tidak terbaca');
 
