@@ -131,6 +131,13 @@ void main() {
       expect((box.decoration! as BoxDecoration).color, AppTheme.light().colorScheme.surfaceContainer);
     });
 
+    testWidgets('tombol Google memakai tanda G, bukan ikon akun', (tester) async {
+      await pump(tester);
+      expect(find.byIcon(Icons.account_circle_outlined), findsNothing);
+      final image = tester.widget<Image>(find.byType(Image));
+      expect((image.image as AssetImage).assetName, 'assets/images/google_g.png');
+    });
+
     testWidgets('huruf 1.3x di layar kecil tidak meluap', (tester) async {
       await pump(tester, textScale: 1.3);
       expect(tester.takeException(), isNull);

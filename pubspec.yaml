@@ -72,6 +72,7 @@ flutter:
   assets:
     - assets/fonts/OFL-BricolageGrotesque.txt
     - assets/fonts/OFL-PlusJakartaSans.txt
+    - assets/images/google_g.png
 
   fonts:
     - family: Bricolage Grotesque

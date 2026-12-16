@@ -40,7 +40,8 @@ class LoginScreen extends StatelessWidget {
                 onPressed: () => authenticate(context, context.read<AuthProvider>().signInWithGoogle),
               ),
               const SizedBox(height: 12),
-              OutlinedButton(
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 onPressed: auth.isLoading ? null : () => _openRegister(context),
                 child: const Text('Daftar dengan Google'),
               ),
@@ -82,6 +83,8 @@ Future<void> authenticate(BuildContext context, Future<String?> Function() actio
   if (message != null) messenger.showSnackBar(SnackBar(content: Text(message)));
 }
 
+/// Tombol Google netral dengan tanda "G" sesuai pedoman branding Sign in with Google.
+/// Warna tetap milik Google, bukan token tema. Aset: play-services-base 18.5.0.
 class GoogleButton extends StatelessWidget {
   const GoogleButton({super.key, required this.label, required this.busy, required this.onPressed});
   final String label;
@@ -89,14 +92,24 @@ class GoogleButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => FilledButton.icon(
-        onPressed: busy ? null : onPressed,
-        icon: busy
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Memproses'))
-            : const Icon(Icons.account_circle_outlined),
-        label: Text(label),
-      );
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return OutlinedButton.icon(
+      onPressed: busy ? null : onPressed,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: dark ? const Color(0xFF131314) : Colors.white,
+        disabledBackgroundColor: dark ? const Color(0xFF131314) : Colors.white,
+        foregroundColor: dark ? const Color(0xFFE3E3E3) : const Color(0xFF1F1F1F),
+        side: BorderSide(color: dark ? const Color(0xFF8E918F) : const Color(0xFF747775)),
+      ),
+      icon: busy
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2, semanticsLabel: 'Memproses'))
+          : Image.asset('assets/images/google_g.png',
+              width: 18, height: 18, excludeFromSemantics: true),
+      label: Text(label),
+    );
+  }
 }
