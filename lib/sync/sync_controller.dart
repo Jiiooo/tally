@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/transaction_repository.dart';
 import '../gmail/gmail_client.dart';
+import 'errors.dart';
+import 'internal_rule.dart';
 import 'sync_service.dart';
 
 /// State sync untuk UI, hidup selama user login.
@@ -32,6 +34,14 @@ class SyncController extends ChangeNotifier {
   final Future<void> Function() _switchAccount;
 
   bool busy = false;
+  bool _runningInteractive = false;
+  bool _queued = false;
+
+  /// false selagi run manual berjalan atau sudah diantrekan.
+  bool get canSync => !busy || (!_runningInteractive && !_queued);
+
+  /// true selagi hanya sync otomatis yang berjalan.
+  bool get autoRunning => busy && canSync;
   SyncResult? result;
   DateTime? lastSyncedAt;
   List<String> aliases = const [];
@@ -43,14 +53,29 @@ class SyncController extends ChangeNotifier {
     await _editAliases(() async {});
   }
 
+  /// Permintaan manual selagi sync otomatis berjalan diantrekan, lalu
+  /// dijalankan interaktif setelahnya.
   Future<void> sync({bool interactive = false}) async {
-    if (busy) return;
+    if (busy) {
+      if (interactive && !_runningInteractive) {
+        _queued = true;
+        _notify();
+      }
+      return;
+    }
     busy = true;
-    _notify();
-    result = await _service.run(
-        userEmail: userEmail, ownerName: ownerName, interactive: interactive);
-    await _loadLastSynced();
+    var next = interactive;
+    do {
+      _runningInteractive = next;
+      _queued = false;
+      _notify();
+      result = await _service.run(
+          userEmail: userEmail, ownerName: ownerName, interactive: next);
+      await _loadLastSynced();
+      next = true;
+    } while (_queued && !_disposed);
     busy = false;
+    _runningInteractive = false;
     _notify();
   }
 
@@ -59,7 +84,7 @@ class SyncController extends ChangeNotifier {
     try {
       await _switchAccount();
     } catch (e) {
-      result = SyncResult(error: 'Ganti akun dibatalkan atau gagal: $e');
+      result = SyncResult(error: 'Akun Gmail belum diganti. ${describeError(e)}');
       _notify();
       return;
     }
@@ -69,19 +94,22 @@ class SyncController extends ChangeNotifier {
   Future<void> addAlias(String alias) async {
     final value = alias.trim();
     if (value.isEmpty) return;
-    await _editAliases(() => repository.addAlias(value));
+    await _editAliases(() => repository.addAlias(value), recompute: true);
   }
 
   Future<void> removeAlias(String alias) =>
-      _editAliases(() => repository.removeAlias(alias));
+      _editAliases(() => repository.removeAlias(alias), recompute: true);
 
-  Future<void> _editAliases(Future<void> Function() change) async {
+  Future<void> _editAliases(Future<void> Function() change,
+      {bool recompute = false}) async {
     try {
       await change();
       aliases = await repository.aliases();
       aliasError = null;
+      _notify();
+      if (recompute) await recomputeInternal(repository, ownerName);
     } catch (e) {
-      aliasError = 'Alias tidak bisa dimuat/disimpan: $e';
+      aliasError = 'Nama rekening belum tersimpan sepenuhnya. ${describeError(e)}';
     }
     _notify();
   }
@@ -90,7 +118,7 @@ class SyncController extends ChangeNotifier {
     try {
       lastSyncedAt = await repository.lastSyncedAt();
     } catch (e) {
-      debugPrint('Gagal membaca sync_state: $e');
+      debugPrint('Gagal membaca sync_state: ${e.runtimeType}');
     }
     _notify();
   }

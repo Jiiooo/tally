@@ -3,6 +3,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../gmail/gmail_client.dart';
+import '../sync/errors.dart';
 import 'google_sign_in_init.dart';
 
 /// Pola sama dengan Pod Tracker (google_sign_in v7 + signInWithIdToken),
@@ -47,7 +48,7 @@ class AuthProvider extends ChangeNotifier {
       if (s.contains('canceled') || s.contains('Cancelled by user')) {
         return 'SILENT_CANCEL';
       }
-      return s;
+      return describeError(e);
     } finally {
       _setLoading(false);
     }
@@ -61,7 +62,7 @@ class AuthProvider extends ChangeNotifier {
       await GoogleSignIn.instance.signOut();
       GmailClient.forgetAccount();
     } catch (e) {
-      debugPrint('Error sign out: $e');
+      debugPrint('Error sign out: ${e.runtimeType}');
     } finally {
       _setLoading(false);
     }

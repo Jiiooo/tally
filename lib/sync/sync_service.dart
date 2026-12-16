@@ -1,12 +1,11 @@
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:flutter/foundation.dart';
 import 'package:googleapis/gmail/v1.dart' show DetailedApiRequestError;
-import 'package:googleapis_auth/googleapis_auth.dart' show AccessDeniedException;
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../data/transaction_repository.dart';
 import '../gmail/gmail_client.dart';
 import '../parsers/bank_parser.dart';
 import '../parsers/parser_registry.dart';
+import 'errors.dart';
 import 'internal_rule.dart';
 
 typedef GmailConnector = Future<GmailClient?> Function({bool interactive});
@@ -30,6 +29,10 @@ class SyncResult {
   final String? accountMismatch;
   final String? error;
 }
+
+/// Huruf kecil, `googlemail.com` disamakan dengan `gmail.com`.
+String normalizeEmail(String email) =>
+    email.trim().toLowerCase().replaceFirst(RegExp(r'@googlemail\.com$'), '@gmail.com');
 
 enum _Outcome { inserted, duplicate, ignored, failed }
 
@@ -81,9 +84,11 @@ class SyncService {
       if (client == null) return result(needsAuth: true);
 
       final gmail = await client.emailAddress();
-      if (gmail.toLowerCase() != userEmail.toLowerCase()) {
-        return result(mismatch: gmail);
+      final mine = normalizeEmail(userEmail), theirs = normalizeEmail(gmail);
+      if (mine.isEmpty || theirs.isEmpty) {
+        return result(error: 'Akun tidak bisa diverifikasi. Keluar, lalu masuk lagi.');
       }
+      if (mine != theirs) return result(mismatch: gmail);
 
       final last = await repository.lastSyncedAt();
       final after = last == null ? startedAt.subtract(_firstWindow) : last.subtract(_overlap);
@@ -113,7 +118,7 @@ class SyncService {
                 break;
             }
           } catch (e) {
-            if (_isAuthError(e)) rethrow;
+            if (isAuthError(e)) rethrow;
             // Sudah dihapus sejak pencarian: tidak perlu dicoba lagi.
             if (e is DetailedApiRequestError && e.status == 404) return;
             failed++;
@@ -122,16 +127,17 @@ class SyncService {
         }));
       }
 
-      // Checkpoint tidak maju bila ada email yang belum tersimpan.
+      // Checkpoint tidak maju bila ada email yang harus dicoba lagi.
+      if (messageError == null) await repository.saveLastSyncedAt(startedAt);
+      await recomputeInternal(repository, ownerName);
       if (messageError != null) {
         return result(
             error: 'Sebagian email belum tersimpan dan akan dicoba lagi. '
-                '${_describe(messageError!)}');
+                '${describeError(messageError!)}');
       }
-      await repository.saveLastSyncedAt(startedAt);
       return result();
     } catch (e) {
-      if (_isAuthError(e)) {
+      if (isAuthError(e)) {
         try {
           await client?.invalidateToken();
         } catch (_) {
@@ -139,14 +145,34 @@ class SyncService {
         }
         return result(needsAuth: true);
       }
-      return result(error: _describe(e));
+      return result(error: describeError(e));
     } finally {
       client?.close();
     }
   }
 
+  /// Error permanen pada satu email dicatat ke parse_failures (hanya metadata)
+  /// agar tidak menahan checkpoint selamanya; error sementara dilempar.
   Future<_Outcome> _process(GmailClient client, String id, _Context context) async {
-    final email = await client.fetch(id);
+    EmailMessage? email;
+    try {
+      email = await client.fetch(id);
+      return await _store(email, id, context);
+    } catch (e) {
+      if (e is DetailedApiRequestError && e.status == 404) rethrow;
+      if (!isPermanentMessageError(e)) rethrow;
+      debugPrint('email gagal permanen: ${e.runtimeType}');
+      await repository.insertParseFailure(
+        gmailMessageId: id,
+        sender: email?.senderAddress ?? '',
+        subject: email?.subject ?? '(tidak bisa dibaca)',
+        receivedAt: email?.receivedAt,
+      );
+      return _Outcome.failed;
+    }
+  }
+
+  Future<_Outcome> _store(EmailMessage email, String id, _Context context) async {
     ParserResult parsed;
     try {
       parsed = registry.parse(email);
@@ -178,17 +204,6 @@ class SyncService {
         return added ? _Outcome.inserted : _Outcome.duplicate;
     }
   }
-
-  static bool _isAuthError(Object e) =>
-      e is AccessDeniedException ||
-      e is GoogleSignInException ||
-      (e is DetailedApiRequestError && e.status == 401);
-
-  static String _describe(Object e) => switch (e) {
-        PostgrestException(:final message) => 'Server menolak data: $message',
-        DetailedApiRequestError(:final status, :final message) => 'Gmail error $status: $message',
-        _ => 'Gagal terhubung: $e',
-      };
 }
 
 class _Context {

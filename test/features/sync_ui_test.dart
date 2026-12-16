@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:expense_tracker/core/app_shell.dart';
 import 'package:expense_tracker/features/settings/settings_screen.dart';
 import 'package:expense_tracker/sync/sync_controller.dart';
@@ -92,5 +94,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(switched, 1);
     expect(repo.transactions, hasLength(1));
+  });
+
+  testWidgets('Sinkronkan saat sync otomatis berjalan diulang interaktif', (tester) async {
+    final gate = Completer<void>();
+    gmail.gate = gate.future;
+    await tester.pumpWidget(app(const AppShell()));
+    await tester.pump();
+    await tester.tap(find.text('Pengaturan').last);
+    await tester.pump();
+    await tester.tap(find.text('Sinkronkan'));
+    await tester.pump();
+    expect(find.text('Menyinkronkan…'), findsOneWidget);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(calls, [false, true]);
+    expect(find.text('Sinkronkan'), findsOneWidget);
   });
 }

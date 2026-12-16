@@ -1,0 +1,46 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:googleapis/gmail/v1.dart' show DetailedApiRequestError;
+import 'package:googleapis_auth/googleapis_auth.dart' show AccessDeniedException;
+import 'package:http/http.dart' show ClientException;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthRetryableFetchException, PostgrestException;
+
+bool isAuthError(Object e) =>
+    e is AccessDeniedException ||
+    e is GoogleSignInException ||
+    (e is DetailedApiRequestError && e.status == 401);
+
+bool _isNetworkError(Object e) =>
+    e is SocketException ||
+    e is HandshakeException ||
+    e is HttpException ||
+    e is TimeoutException ||
+    e is ClientException ||
+    e is AuthRetryableFetchException;
+
+/// Error yang akan terulang untuk email yang sama. Selain ini (jaringan, 5xx,
+/// kuota, izin, skema database) checkpoint ditahan agar email dicoba lagi.
+bool isPermanentMessageError(Object e) => switch (e) {
+      // SQLSTATE 22 = data tidak sah, 23 = melanggar constraint.
+      PostgrestException(:final code) =>
+        code != null && code.length == 5 && (code.startsWith('22') || code.startsWith('23')),
+      DetailedApiRequestError(:final status) =>
+        status != null && status >= 400 && status < 500 && !const {401, 403, 429}.contains(status),
+      _ => !isAuthError(e) && !_isNetworkError(e),
+    };
+
+/// Pesan tetap untuk UI. Teks exception tidak pernah ditampilkan atau di-log
+/// (bisa memuat data); hanya jenisnya.
+String describeError(Object e) {
+  debugPrint('error: ${e.runtimeType}');
+  if (_isNetworkError(e)) return 'Tidak bisa terhubung. Periksa internet, lalu coba lagi.';
+  if (isAuthError(e)) return 'Izin Google belum berhasil. Coba lagi dan izinkan akses.';
+  if (e is PostgrestException || e is DetailedApiRequestError) {
+    return 'Server sedang bermasalah. Coba lagi nanti.';
+  }
+  return 'Terjadi kesalahan. Coba lagi.';
+}

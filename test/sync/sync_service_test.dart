@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:expense_tracker/data/totals.dart';
 import 'package:expense_tracker/data/transaction_repository.dart';
 import 'package:expense_tracker/gmail/gmail_client.dart';
@@ -6,6 +8,7 @@ import 'package:expense_tracker/sync/internal_rule.dart';
 import 'package:expense_tracker/sync/sync_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:googleapis_auth/googleapis_auth.dart' show AccessDeniedException;
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../parsers/parsers_test.dart' show fixture;
 
@@ -16,6 +19,8 @@ class FakeGmail implements GmailClient {
   final Map<String, EmailMessage> emails;
   String address;
   Object? searchError;
+  Object fetchError = const SocketException('putus');
+  Future<void>? gate;
   final brokenIds = <String>{};
   final queries = <String>[];
   var fetched = 0;
@@ -27,6 +32,7 @@ class FakeGmail implements GmailClient {
   @override
   Future<List<String>> searchIds(String query) async {
     queries.add(query);
+    await gate;
     if (searchError != null) throw searchError!;
     return emails.keys.toList();
   }
@@ -34,7 +40,7 @@ class FakeGmail implements GmailClient {
   @override
   Future<EmailMessage> fetch(String id) async {
     fetched++;
-    if (brokenIds.contains(id)) throw Exception('jaringan putus');
+    if (brokenIds.contains(id)) throw fetchError;
     return emails[id]!;
   }
 
@@ -51,6 +57,8 @@ class FakeRepo implements TransactionRepository {
   final rules = <MerchantRule>[];
   final own = <String>[];
   DateTime? synced;
+  final manual = <String>{};
+  Object? insertError;
 
   @override
   String get userId => 'u';
@@ -60,6 +68,7 @@ class FakeRepo implements TransactionRepository {
       {required String gmailMessageId,
       required String? categoryId,
       required bool isInternal}) async {
+    if (insertError != null) throw insertError!;
     if (transactions.containsKey(gmailMessageId)) return false;
     transactions[gmailMessageId] = (t: t, category: categoryId, isInternal: isInternal);
     return true;
@@ -89,7 +98,30 @@ class FakeRepo implements TransactionRepository {
   @override
   Future<void> removeAlias(String alias) async => own.remove(alias);
   @override
-  Future<void> setInternal(String transactionId, bool value) async {}
+  Future<void> setInternal(String transactionId, bool value) async {
+    manual.add(transactionId);
+    _set(transactionId, value);
+  }
+
+  @override
+  Future<List<TransferRow>> autoTransferRows() async => [
+        for (final e in transactions.entries)
+          if (!manual.contains(e.key) && internalTypes.contains(e.value.t.type))
+            (id: e.key, type: e.value.t.type, merchant: e.value.t.merchant,
+                isInternal: e.value.isInternal)
+      ];
+
+  @override
+  Future<void> setAutoInternal(List<String> ids, bool value) async {
+    for (final id in ids.where((id) => !manual.contains(id))) {
+      _set(id, value);
+    }
+  }
+
+  void _set(String id, bool value) {
+    final row = transactions[id]!;
+    transactions[id] = (t: row.t, category: row.category, isInternal: value);
+  }
 }
 
 void main() {
@@ -149,9 +181,10 @@ void main() {
   });
 
   test('error fatal: checkpoint tidak maju', () async {
-    gmail.searchError = Exception('offline');
+    gmail.searchError = const SocketException('rahasia');
     final r = await run();
-    expect(r.error, contains('offline'));
+    expect(r.error, contains('internet'));
+    expect(r.error, isNot(contains('rahasia')));
     expect(repo.synced, isNull);
   });
 
@@ -211,25 +244,80 @@ void main() {
     bool internal(String recipient, {TxType type = TxType.transfer, List<String>? names}) =>
         isInternalTransfer(type, recipient, names ?? ['Budi Santoso Wijaya']);
 
-    test('nama persis, prefix terpotong, alias', () {
+    test('persis, juga satu kata dan beda tanda baca', () {
       expect(internal('BUDI  SANTOSO WIJAYA'), isTrue);
-      expect(internal('BUDI SANTOSO WIJ'), isTrue);
-      expect(internal('BUDI S', names: ['Budi Santoso', 'budi s']), isTrue);
+      expect(internal('Budi', names: ['budi']), isTrue);
+      expect(internal("M. NUR'AINI AL-FARIS", names: ['M Nuraini Alfaris']), isTrue);
     });
 
-    test('bukan pemilik', () {
+    test('nama bank terpotong minimal dua kata', () {
+      expect(internal('BUDI SANTOSO WIJ'), isTrue);
+      expect(internal('BUDI S'), isTrue);
+      expect(internal('MUHAMMAD', names: ['Muhammad Rizki']), isFalse);
+    });
+
+    test('nama bank lebih panjang dari nama pemilik minimal dua kata', () {
+      expect(internal('BUDI ARIF WIJAYA KUSUMA', names: ['Budi Arif']), isTrue);
+      expect(internal('BUDI ARIF WIJAYA KUSUMA', names: ['Budi']), isFalse);
+      expect(internal('BUDI ARIFIN', names: ['Budi Arif']), isFalse);
+    });
+
+    test('orang lain', () {
       expect(internal('ANDI SANTOSO'), isFalse);
-      expect(internal('BUDI'), isFalse, reason: 'potongan terlalu pendek');
-      expect(internal('BUDI SANTOSO WIJAYA KUSUMA'), isFalse);
+      expect(internal('BUDI ANDI KUSUMA', names: ['Budi Arif']), isFalse);
     });
 
     test('hanya transfer, bifast, topup', () {
       for (final type in TxType.values) {
-        expect(internal('Budi Santoso Wijaya', type: type),
-            {TxType.transfer, TxType.bifast, TxType.topup}.contains(type),
+        expect(internal('Budi Santoso Wijaya', type: type), internalTypes.contains(type),
             reason: type.name);
       }
     });
+  });
+
+  test('backfill: baris auto dihitung ulang, manual dibiarkan', () async {
+    gmail.emails['livin_bifast'] = fixture('livin_bifast');
+    await run();
+    await repo.setInternal('livin_bifast', false);
+    repo.own.addAll(['Penerima Satu', 'Penerima Dua']);
+    await run();
+    expect(repo.transactions['livin_transfer']!.isInternal, isTrue);
+    expect(repo.transactions['livin_bifast']!.isInternal, isFalse);
+    repo.own.clear();
+    await recomputeInternal(repo, null);
+    expect(repo.transactions['livin_transfer']!.isInternal, isFalse);
+  });
+
+  test('akun tanpa email ditolak, googlemail = gmail', () async {
+    gmail.address = '';
+    var r = await service().run(userEmail: ' ');
+    expect(r.error, isNotNull);
+    expect(gmail.queries, isEmpty);
+    gmail.address = 'Saya@googlemail.com';
+    r = await service().run(userEmail: 'saya@gmail.com');
+    expect(r.inserted, 2);
+  });
+
+  test('error data permanen: dicatat, checkpoint tetap maju', () async {
+    repo.insertError = const PostgrestException(message: 'rahasia', code: '23514');
+    final r = await run();
+    expect((r.failed, r.error), (2, null));
+    expect(repo.failures.keys, ['livin_qris', 'livin_transfer']);
+    expect(repo.synced, now);
+  });
+
+  test('5xx, skema, dan jaringan menahan checkpoint', () async {
+    for (final error in <Object>[
+      const PostgrestException(message: 'x', code: '503'),
+      const PostgrestException(message: 'x', code: 'PGRST204'),
+      const SocketException('x'),
+    ]) {
+      repo.insertError = error;
+      final r = await run();
+      expect(repo.failures, isEmpty, reason: '$error');
+      expect(repo.synced, isNull, reason: '$error');
+      expect(r.error, isNotNull);
+    }
   });
 
   test('helper total: keluar bukan internal dikurangi refund', () {

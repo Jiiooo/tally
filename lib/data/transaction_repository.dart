@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../parsers/bank_parser.dart';
 
 typedef MerchantRule = ({String pattern, String categoryId});
+typedef TransferRow = ({String id, TxType type, String? merchant, bool isInternal});
 
 /// Akses tabel milik user (RLS). Semua tulis dari sync bersifat
 /// ignore-duplicates: edit user tidak pernah ditimpa.
@@ -100,7 +101,46 @@ class TransactionRepository {
   /// Koreksi user per transaksi (dipakai layar transaksi di M5).
   Future<void> setInternal(String transactionId, bool value) => _db
       .from('transactions')
-      .update({'is_internal': value})
+      .update({'is_internal': value, 'internal_source': 'manual'})
       .eq('id', transactionId)
       .eq('user_id', userId);
+
+  /// Semua transfer/BI-FAST/top-up yang belum dikoreksi user.
+  Future<List<TransferRow>> autoTransferRows() async {
+    // PostgREST membatasi jumlah baris per permintaan, jadi dibaca per halaman.
+    const page = 1000;
+    final out = <TransferRow>[];
+    while (true) {
+      final rows = await _db
+          .from('transactions')
+          .select('id, type, merchant, is_internal')
+          .eq('user_id', userId)
+          .eq('internal_source', 'auto')
+          .inFilter('type', [TxType.transfer.name, TxType.bifast.name, TxType.topup.name])
+          .order('id')
+          .range(out.length, out.length + page - 1);
+      if (rows.isEmpty) return out;
+      out.addAll([
+        for (final r in rows)
+          (
+            id: r['id'] as String,
+            type: TxType.values.byName(r['type'] as String),
+            merchant: r['merchant'] as String?,
+            isInternal: r['is_internal'] as bool,
+          )
+      ]);
+    }
+  }
+
+  /// Tidak menyentuh baris `manual`, juga bila user mengoreksi di tengah jalan.
+  Future<void> setAutoInternal(List<String> ids, bool value) async {
+    for (var i = 0; i < ids.length; i += 100) {
+      await _db
+          .from('transactions')
+          .update({'is_internal': value})
+          .eq('user_id', userId)
+          .eq('internal_source', 'auto')
+          .inFilter('id', ids.skip(i).take(100).toList());
+    }
+  }
 }

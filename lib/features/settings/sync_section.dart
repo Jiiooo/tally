@@ -24,9 +24,13 @@ class SyncSection extends StatelessWidget {
             : 'Sinkron terakhir: ${Fmt.date(last)}, ${TimeOfDay.fromDateTime(last).format(context)}'),
         const SizedBox(height: 12),
         FilledButton(
-          onPressed: c.busy ? null : () => c.sync(interactive: true),
-          child: Text(c.busy ? 'Menyinkronkan…' : 'Sinkronkan'),
+          onPressed: c.canSync ? () => c.sync(interactive: true) : null,
+          child: Text(c.canSync ? 'Sinkronkan' : 'Menyinkronkan…'),
         ),
+        if (c.autoRunning) ...[
+          const SizedBox(height: 8),
+          const Text('Sinkron otomatis sedang berjalan…'),
+        ],
         if (result != null && !c.busy) ...[
           const SizedBox(height: 12),
           if (result.accountMismatch case final gmail?) ...[

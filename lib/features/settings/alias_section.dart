@@ -37,7 +37,7 @@ class _AliasSectionState extends State<AliasSection> {
         const SizedBox(height: 8),
         const Text(
             'Transfer atau top-up ke nama profil Google-mu atau nama di bawah tidak dihitung '
-            'sebagai pengeluaran. Berlaku untuk transaksi yang disinkronkan setelahnya.'),
+            'sebagai pengeluaran.'),
         for (final alias in c.aliases)
           ListTile(
             contentPadding: EdgeInsets.zero,
