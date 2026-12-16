@@ -1,0 +1,23 @@
+From: receipts@blubybcadigital.id
+Subject: Info Transaksi Masuk ke blu Kamu 💸
+
+| |
+| Hai *Nama*, Ada transaksi masuk ke rekening bluAccount kamu. Ini detailnya: |
+| Nominal Transfer |
+| Rp420.000,00 |
+| “Transfer Kekayaan” |
+
+| |
+| NAMA PEMIL MANDIRI | | Nama Pemilik bluAccount 0000 0000 0000 |
+
+| |
+| Tgl & Jam Transaksi |
+
+| |
+| 18 Nov 2026 12:52:09 WIB |
+
+| |
+| Tipe Transaksi |
+
+| |
+| BI-FAST |

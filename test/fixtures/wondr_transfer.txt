@@ -1,0 +1,40 @@
+From: wondr@bni.co.id
+Subject: Transfer berhasil!
+
+| |
+| Transfer berhasil! |
+
+| Hai, NAMA PEMILIK Terima kasih udah bertransaksi dengan wondr by BNI! Kamu baru aja transfer uang dengan detail sebagai berikut: |
+
+| |
+| *Penerima* |
+| PENERIMA TIGA - |
+| SEABANK • 000000000000 |
+
+| | |
+| *Sumber dana* |
+| NAMA PEMILIK |
+| TAPLUS MUDA • *******000 |
+
+| |
+|---|
+| * Tanggal & waktu transaksi * |
+| Tanggal | 04-Des-2026 |
+| Waktu | 12:11:40 WIB |
+
+| * Nominal transaksi * |
+| Nominal | Rp11.000 |
+| Biaya admin | Rp2.500 |
+| Total | Rp13.500 |
+
+| * Metode transaksi * |
+| Metode | BI-FAST |
+| Tujuan transaksi | Lainnya |
+
+| * Lainnya * |
+| Reference ID | 20261204000000000002 |
+| BIZ ID | 20261204BNINIDJA000O0000000002 |
+
+| |
+| *Butuh bantuan?* |
+| BNI Call 1500046 |

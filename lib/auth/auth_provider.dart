@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../core/env.dart';
+import 'google_sign_in_init.dart';
 
 /// Pola sama dengan Pod Tracker (google_sign_in v7 + signInWithIdToken),
 /// tetapi client ID dibaca dari --dart-define. Satu tombol Google: user baru
@@ -15,7 +15,6 @@ class AuthProvider extends ChangeNotifier {
   late final dynamic _sub;
   SupabaseClient get _supabase => Supabase.instance.client;
   bool _isLoading = false;
-  bool _googleReady = false;
 
   bool get isLoading => _isLoading;
   Session? get session => _supabase.auth.currentSession;
@@ -33,10 +32,7 @@ class AuthProvider extends ChangeNotifier {
     _setLoading(true);
     try {
       final gsi = GoogleSignIn.instance;
-      if (!_googleReady) {
-        await gsi.initialize(serverClientId: Env.googleWebClientId);
-        _googleReady = true;
-      }
+      await ensureGoogleSignInInitialized();
       final googleUser = await gsi.authenticate();
       final idToken = googleUser.authentication.idToken;
       if (idToken == null) throw 'ID Token tidak ditemukan!';
@@ -60,6 +56,7 @@ class AuthProvider extends ChangeNotifier {
     _setLoading(true);
     try {
       await _supabase.auth.signOut();
+      await ensureGoogleSignInInitialized();
       await GoogleSignIn.instance.signOut();
     } catch (e) {
       debugPrint('Error sign out: $e');

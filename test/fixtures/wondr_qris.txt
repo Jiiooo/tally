@@ -1,0 +1,36 @@
+From: wondr@bni.co.id
+Subject: Transaksi berhasil!
+
+| |
+| Transaksi berhasil! |
+
+| Hai, NAMA PEMILIK Terima kasih udah bertransaksi dengan wondr by BNI! Kamu baru aja bayar pakai QRIS dengan detail sebagai berikut: |
+
+| |
+| *Penerima* |
+| MyTelkomsel Apps |
+| JAKARTA SELATAN, 12710, ID |
+
+| | |
+| *Sumber dana* |
+| NAMA PEMILIK |
+| TAPLUS MUDA • *******000 |
+
+| |
+|---|
+| * Tanggal & waktu transaksi * |
+| Tanggal | 10 Des 2026 |
+| Waktu | 08:14:46 WIB |
+
+| * Detail pembayaran * |
+| Nominal | Rp37.000 |
+| Total | Rp37.000 |
+
+| * Detail transaksi * |
+| Customer PAN | 9360000000000000000 |
+| Jenis transaksi | QRIS |
+| Reference ID | 20261210000000000001 |
+
+| |
+| *Butuh bantuan?* |
+| BNI Call 1500046 |

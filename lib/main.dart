@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
@@ -12,12 +14,23 @@ import 'core/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(_fontLicenses);
   await initializeDateFormatting('id_ID');
   if (Env.isConfigured) {
     // ignore: deprecated_member_use -- anon key legacy tetap valid; ganti ke publishableKey nanti.
     await Supabase.initialize(url: Env.supabaseUrl, anonKey: Env.supabaseAnonKey);
   }
   runApp(const ExpenseTrackerApp());
+}
+
+Stream<LicenseEntry> _fontLicenses() async* {
+  for (final (name, family) in const [
+    ('Bricolage Grotesque', 'BricolageGrotesque'),
+    ('Plus Jakarta Sans', 'PlusJakartaSans'),
+  ]) {
+    final text = await rootBundle.loadString('assets/fonts/OFL-$family.txt');
+    yield LicenseEntryWithLineBreaks([name], text);
+  }
 }
 
 class ExpenseTrackerApp extends StatelessWidget {

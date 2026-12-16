@@ -1,0 +1,44 @@
+From: receipts@blubybcadigital.id
+Subject: Transaksimu Pakai blu Berhasil
+
+| |
+| Hai *Nama*, Terima kasih sudah menggunakan blu untuk transaksimu. Ini detail transaksi yang telah kamu lakukan: |
+| Total Bayar |
+| Rp414.226,69 |
+
+| |
+| Nama Pemilik bluAccount | | ANTHROPIC* CLAUDE SUB bluVirtual Card •••• •••• •••• 0000 |
+
+| |
+| Nominal dalam USD |
+
+| |
+| USD22,20 |
+
+| |
+| Tgl & Jam Transaksi |
+
+| |
+| 18 Nov 2026 12:52:39 WIB |
+
+| |
+| Tipe Transaksi |
+
+| |
+| Debit Online |
+
+| |
+| Lokasi |
+
+| |
+| Internasional |
+
+| |
+| No. Ref blu |
+
+| |
+| 100000000001 |
+
+| |
+| Cheers ✨, |
+| #teamblu |

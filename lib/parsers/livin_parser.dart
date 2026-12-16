@@ -1,0 +1,72 @@
+import 'bank_parser.dart';
+import 'text_utils.dart';
+
+class LivinParser extends BankParser {
+  const LivinParser();
+
+  @override
+  List<String> get senders => const ['noreply.livin@bankmandiri.co.id'];
+
+  @override
+  ParserResult parse(EmailMessage email) {
+    final subject = email.subject.toLowerCase();
+    final body = EmailLines(email.body);
+    if (subject.contains('tidak berhasil') || subject.contains('gagal')) {
+      return const Ignored('transaksi tidak berhasil');
+    }
+
+    final TxType type;
+    final String amountLabel;
+    if (subject.contains('transfer dengan bi fast berhasil')) {
+      (type, amountLabel) = (TxType.bifast, 'Nominal Transfer');
+    } else if (subject.contains('transfer berhasil')) {
+      (type, amountLabel) = (TxType.transfer, 'Jumlah Transfer');
+    } else if (subject.contains('top-up berhasil')) {
+      (type, amountLabel) = (TxType.topup, 'Nominal Top-up');
+    } else if (subject.contains('pembayaran berhasil')) {
+      (type, amountLabel) =
+          (body.contains('dengan QR') ? TxType.qris : TxType.other, 'Nominal Transaksi');
+    } else {
+      // Subject baru: tandai bila isinya punya nominal + nomor referensi.
+      final looksLikeTx = body.contains('No. Referensi') &&
+          body.lines.any((l) => parseRupiah(l) != null);
+      return looksLikeTx
+          ? const ParseFailed('jenis transaksi belum dikenal')
+          : const Ignored('bukan email transaksi');
+    }
+
+    final amount = parseRupiah(body.value(amountLabel));
+    if (amount == null) return ParseFailed('"$amountLabel" tidak ditemukan');
+    final feeText = body.value('Biaya Transaksi') ??
+        body.value('Biaya Transfer') ??
+        body.value('Biaya');
+    final fee = feeText == null ? 0.0 : parseRupiah(feeText);
+    if (fee == null) return const ParseFailed('biaya tidak terbaca');
+    final at = parseIndonesianDateTime(body.value('Tanggal'), body.value('Jam'));
+    if (at == null) return const ParseFailed('tanggal/jam tidak terbaca');
+
+    return Parsed(ParsedTransaction(
+      bank: Bank.mandiri,
+      type: type,
+      amount: amount,
+      fee: fee,
+      merchant: _cleanRecipient(
+          body.value(type == TxType.topup ? 'Penyedia Jasa' : 'Penerima')),
+      occurredAt: at,
+      referenceNo: body.value('No. Referensi BI Fast') ?? body.value('No. Referensi'),
+    ));
+  }
+
+  /// Buang kode negara QRIS, nama bank, dan nomor rekening/pelanggan.
+  static String? _cleanRecipient(String? raw) {
+    if (raw == null) return null;
+    final s = raw
+        .replaceFirst(RegExp(r'\s+-\s+ID$'), '')
+        .replaceFirst(
+            RegExp(r'\s+(?:Bank\s[^-]*|BCA(?: Digital)?|Sea[Bb]ank|BNI|BRI|BTN|BSI|CIMB[^-]*|Mandiri)\s*-\s*\d{5,}$'),
+            '')
+        .replaceFirst(RegExp(r'[\s-]*(?:\*+\d+|\d{6,})$'), '')
+        .trim();
+    return s.isEmpty ? null : s;
+  }
+}

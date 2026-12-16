@@ -1,0 +1,26 @@
+From: noreply.livin@bankmandiri.co.id
+Subject: Transfer Berhasil
+
+Livin' by Mandiri
+
+| |
+
+| ## Transfer Berhasil |
+| Halo NAMA PEMILIK, Berikut adalah detail transaksi Anda: |
+
+| |
+| Penerima#### PENERIMA SATU Bank Mandiri - 0000000000000 |
+
+| Tanggal | 14 Des 2026 |
+| |
+| Jam | 18:04:03 WIB |
+| |
+| Jumlah Transfer | Rp 150.000,00 |
+| |
+| No. Referensi | 2600000000000000002 |
+| |
+| Keterangan | - |
+
+| Rekening Sumber#### NAMA PEMIL ****0000 |
+
+| Simpan email ini sebagai referensi transaksi Anda. Terima kasih telah bertransaksi di aplikasi Livin' by Mandiri. |

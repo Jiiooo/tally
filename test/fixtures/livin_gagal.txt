@@ -1,0 +1,24 @@
+From: noreply.livin@bankmandiri.co.id
+Subject: Pembayaran Tidak Berhasil
+
+Livin' by Mandiri
+
+| |
+
+| ## Pembayaran Tidak Berhasil |
+| Halo NAMA PEMILIK, Berikut adalah detail transaksi Anda dengan QR: |
+
+| |
+| Penerima#### bakso mandiri pak contoh Bogor (Kota) - ID |
+
+| Tanggal | 1 Des 2026 |
+| |
+| Jam | 17:01:27 WIB |
+| |
+| Nominal Transaksi | Rp 65.000,00 |
+| |
+| No. Referensi | 2600000000000000005 |
+
+| Sumber Dana#### NAMA PEMIL ****0000 |
+
+| Simpan email ini sebagai referensi transaksi Anda. Terima kasih telah bertransaksi di aplikasi Livin' by Mandiri. |

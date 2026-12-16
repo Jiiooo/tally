@@ -1,0 +1,84 @@
+/// Bantuan baca body email: baris label/nilai, Rupiah, dan tanggal Indonesia.
+library;
+
+/// Body email sebagai daftar "token": satu sel/baris per elemen. Menerima hasil
+/// strip HTML maupun plaintext bergaya tabel (`| Label | Nilai |`).
+class EmailLines {
+  EmailLines(String body) : lines = _split(body);
+
+  final List<String> lines;
+
+  static List<String> _split(String body) {
+    final out = <String>[];
+    final flat = body
+        .replaceAll(RegExp(r'#{2,}'), '\n')
+        .replaceAll(RegExp(r'[​‌﻿]'), '');
+    for (var line in flat.split(RegExp(r'[\n|]'))) {
+      line = line
+          .replaceAll(' ', ' ')
+          .replaceAllMapped(RegExp(r'\[([^\]]*)\]\([^)]*\)'), (m) => m[1]!)
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim()
+          .replaceFirst(RegExp(r'^#+\s*'), '');
+      final emphasis = RegExp(r'^\*\s*([^*]+?)\s*\*$').firstMatch(line);
+      if (emphasis != null) line = emphasis[1]!;
+      if (line.isEmpty || RegExp(r'^-{2,}$').hasMatch(line)) continue;
+      out.add(line);
+    }
+    return out;
+  }
+
+  /// Nilai untuk label: sel berikutnya, atau sisa baris bila satu baris.
+  String? value(String label) {
+    final l = label.toLowerCase();
+    for (var i = 0; i < lines.length - 1; i++) {
+      final s = lines[i].toLowerCase();
+      if (s == l || s == '$l:') return lines[i + 1];
+    }
+    for (final line in lines) {
+      final s = line.toLowerCase();
+      if (s.startsWith('$l ') || s.startsWith('$l:')) {
+        return line.substring(l.length + 1).trim();
+      }
+    }
+    return null;
+  }
+
+  bool contains(String text) {
+    final t = text.toLowerCase();
+    return lines.any((l) => l.toLowerCase().contains(t));
+  }
+}
+
+/// `Rp 147.000,00`, `Rp37.000`, `IDR 305.146,00` -> angka.
+double? parseRupiah(String? text) {
+  if (text == null) return null;
+  final m = RegExp(r'(?:Rp|IDR)\.?\s*(\d{1,3}(?:\.\d{3})*|\d+)(,\d{1,2})?(?!\d)', caseSensitive: false)
+      .firstMatch(text);
+  if (m == null) return null;
+  return double.parse('${m[1]!.replaceAll('.', '')}${(m[2] ?? '').replaceAll(',', '.')}');
+}
+
+const _months = {
+  'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'mei': 5, 'may': 5, 'jun': 6, 'jul': 7,
+  'agu': 8, 'agt': 8, 'ags': 8, 'aug': 8, 'sep': 9, 'okt': 10, 'oct': 10,
+  'nov': 11, 'nop': 11, 'des': 12, 'dec': 12,
+};
+
+/// Tanggal (`10 Des 2026` / `04-Des-2026`) + jam (`19:07:40 WIB`) -> UTC.
+/// Zona default WIB (UTC+7).
+DateTime? parseIndonesianDateTime(String? date, String? time) {
+  if (date == null || time == null) return null;
+  final d = RegExp(r'(\d{1,2})[\s-]+([A-Za-z]{3,})[\s-]+(\d{4})').firstMatch(date);
+  final t = RegExp(r'(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*(WIB|WITA|WIT)?').firstMatch(time);
+  if (d == null || t == null) return null;
+  final month = _months[d[2]!.substring(0, 3).toLowerCase()];
+  if (month == null) return null;
+  final day = int.parse(d[1]!);
+  final hour = int.parse(t[1]!);
+  final minute = int.parse(t[2]!);
+  if (day < 1 || day > 31 || hour > 23 || minute > 59) return null;
+  final offset = switch (t[4]) { 'WITA' => 8, 'WIT' => 9, _ => 7 };
+  return DateTime.utc(
+      int.parse(d[3]!), month, day, hour - offset, minute, int.parse(t[3] ?? '0'));
+}

@@ -62,7 +62,7 @@ Warna bank (hanya sebagai penanda kecil/monogram, bukan logo resmi): Mandiri `#1
 
 - **Angka & judul besar:** *Bricolage Grotesque* (w600–700) — karakter hangat, bukan Inter/Roboto. `fontFeatures: tabular figures` untuk semua nominal.
 - **UI & teks:** *Plus Jakarta Sans* (w400/500/600) — bagus untuk teks Indonesia, terbaca di ukuran kecil.
-- Dimuat lewat paket `google_fonts` (fallback ke font sistem bila offline; bundel aset font bisa menyusul di M5).
+- Dibundel sebagai aset (`assets/fonts/`, font variabel, lisensi OFL); tidak ada unduhan saat runtime.
 
 | Peran | Font | Ukuran/line | Berat |
 |---|---|---|---|

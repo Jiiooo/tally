@@ -1,0 +1,28 @@
+From: noreply.livin@bankmandiri.co.id
+Subject: Pembayaran Berhasil!
+
+Livin' by Mandiri
+
+| |
+
+| ## Pembayaran Berhasil |
+| Halo NAMA PEMILIK, Berikut adalah detail transaksi Anda: |
+
+| |
+| Penerima #### PLN Postpaid 000000000000 |
+
+| Tanggal | 20 Nov 2026 |
+| |
+| Jam | 07:06:22 WIB |
+| |
+| Nominal Transaksi | IDR 305.146,00 |
+| |
+| Biaya Transaksi | IDR 3.500,00 |
+| |
+| Total Transaksi | IDR 308.646,00 |
+| |
+| No. Referensi | 700000000000000004 |
+
+| Sumber Dana#### NAMA PEMIL ****0000 |
+
+| Simpan email ini sebagai referensi transaksi Anda. Terima kasih telah bertransaksi di aplikasi Livin' by Mandiri. |

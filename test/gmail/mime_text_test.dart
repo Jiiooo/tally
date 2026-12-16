@@ -1,0 +1,50 @@
+import 'dart:convert';
+
+import 'package:expense_tracker/gmail/gmail_client.dart';
+import 'package:expense_tracker/gmail/mime_text.dart';
+import 'package:expense_tracker/parsers/bank_parser.dart';
+import 'package:expense_tracker/parsers/livin_parser.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:googleapis/gmail/v1.dart';
+
+MessagePart part(String mime, String text) =>
+    MessagePart(mimeType: mime, body: MessagePartBody(data: base64Url.encode(utf8.encode(text))));
+
+void main() {
+  // HTML sintetis (meniru struktur tabel), bukan salinan email asli.
+  const html = '''
+<html><head><style>td{color:red}</style></head><body>
+<h2>Pembayaran Berhasil</h2><p>Detail transaksi Anda dengan QR:</p>
+<table><tr><td>Penerima<h4>TOKO&nbsp;A &amp; B - ID</h4></td></tr>
+<tr><td>Tanggal</td><td>15 Des 2026</td></tr>
+<tr><td>Jam</td><td>19:07:40
+WIB</td></tr>
+<tr><td>Nominal Transaksi</td><td><span>Rp</span> 147.000,00</td></tr></table>
+</body></html>''';
+
+  test('text/plain diutamakan dari text/html', () {
+    final payload = MessagePart(mimeType: 'multipart/alternative', parts: [
+      part('text/html', '<p>html</p>'),
+      part('text/plain', 'plain'),
+    ]);
+    expect(extractPlainText(payload), 'plain');
+  });
+
+  test('fallback strip HTML menghasilkan teks yang bisa di-parse', () {
+    final body = extractPlainText(
+        MessagePart(mimeType: 'multipart/mixed', parts: [part('text/html', html)]));
+    expect(body, isNot(contains('color:red')));
+    final r = const LivinParser().parse(EmailMessage(
+        id: 'x', sender: '', subject: 'Pembayaran Berhasil!', body: body));
+    final t = (r as Parsed).transaction;
+    expect(t.type, TxType.qris);
+    expect(t.amount, 147000);
+    expect(t.merchant, 'TOKO A & B');
+    expect(t.occurredAt, DateTime.utc(2026, 12, 15, 12, 7, 40));
+  });
+
+  test('kueri Gmail', () {
+    expect(GmailClient.bankQuery(['a@x', 'b@y'], DateTime.utc(1970, 1, 1, 0, 1)),
+        'from:(a@x OR b@y) after:60');
+  });
+}

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Tema "Buku Kas" — lihat DESIGN.md.
 class AppTheme {
@@ -49,12 +48,13 @@ class AppTheme {
   static ThemeData dark() => _build(_dark);
 
   static ThemeData _build(ColorScheme cs) {
-    final body = GoogleFonts.plusJakartaSansTextTheme(
-      ThemeData(brightness: cs.brightness).textTheme,
-    ).apply(bodyColor: cs.onSurface, displayColor: cs.onSurface);
+    final body = ThemeData(brightness: cs.brightness, fontFamily: 'Plus Jakarta Sans')
+        .textTheme
+        .apply(bodyColor: cs.onSurface, displayColor: cs.onSurface);
     const tabular = [FontFeature.tabularFigures()];
     TextStyle amount(double size, double h, FontWeight w, {double ls = 0}) =>
-        GoogleFonts.bricolageGrotesque(
+        TextStyle(
+          fontFamily: 'Bricolage Grotesque',
           fontSize: size,
           height: h / size,
           fontWeight: w,
@@ -75,6 +75,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: 'Plus Jakarta Sans',
       colorScheme: cs,
       scaffoldBackgroundColor: cs.surface,
       textTheme: text,
