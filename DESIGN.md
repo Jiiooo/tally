@@ -1,197 +1,67 @@
-# DESIGN — Tally (Android, Material 3)
+# DESIGN — Tally (Android, Flutter, Material 3): "Midnight Cards"
 
-Mode: **Operate** (alat harian, dibuka sekilas). Keunggulan = keterbacaan angka, kecepatan scan, detail presisi — bukan dekorasi.
+Mode: **Operate** (alat harian, dibuka sekilas) dengan kepribadian kuat di satu tempat: tumpukan kartu bank. Arah dipilih pengguna (menggantikan "buku kas" cream + pinus).
 
-> Catatan proses: `ui-ux-pro-max --design-system` mengembalikan rekomendasi generik (glassmorphism biru + font tulisan tangan, berorientasi landing page) yang tidak cocok untuk app pencatat pengeluaran; hanya dipakai untuk checklist (kontras 4.5:1, target sentuh ≥48dp, tanpa emoji sebagai ikon, reduced motion). Arah visual di bawah adalah keputusan sendiri dengan acuan `impeccable`/`frontend-design`: hindari template "biru-fintech + kartu gradasi + glass".
+## 1. Arah visual
+Dompet di malam hari: latar hampir hitam, satu kartu berwarna per bank, satu aksen lime. Warna pekat hanya untuk kartu, aksi utama, dan data; sisanya netral. Tanpa gradasi, tanpa glass/blur, tanpa grid kartu ikon seragam.
 
-## 1. Arah visual: "Tally"
+1. **Angka dulu.** Total di kartu adalah elemen terbesar; tabular figures.
+2. **Kartu = filter.** Memilih kartu mengganti total, grafik, kategori, dan daftar.
+3. **Aksen = tindakan.** Lime untuk tombol utama, nav aktif, chip aktif.
+4. **Gerak menjelaskan.** Setiap animasi menunjukkan apa yang berubah; tidak ada loop hiasan.
 
-Metafora buku kas / struk kertas yang dirapikan: latar kertas hangat, tinta hijau-pinus sebagai warna merek, satu aksen terakota untuk uang keluar. Angka adalah tokoh utama (besar, tabular, rapat). Tidak ada gradasi, tidak ada blur, tidak ada bayangan besar; kedalaman lewat tonal surface + garis tipis (hairline) seperti garis buku.
+## 2. Warna (`lib/core/theme.dart`)
+Tema mengikuti pengaturan sistem; gelap adalah desain utama.
 
-Prinsip:
-1. **Angka dulu.** Nominal selalu elemen terbesar di kartunya; Rupiah ditulis `Rp` kecil + angka besar, tabular figures.
-2. **Satu aksen.** Terakota = pengeluaran/perhatian. Pinus = merek/aksi utama. Sisanya netral hangat.
-3. **Hairline, bukan kotak.** Daftar dipisah garis 1dp & grup per hari, bukan kartu bertumpuk.
-4. **Tenang saat kosong.** Empty state informatif dengan satu aksi, bukan ilustrasi lucu.
-
-## 2. Warna (ColorScheme M3, seed manual — jangan `fromSeed` mentah)
-
-### Terang
-| Token | Hex | Pakai |
-|---|---|---|
-| primary | `#14574A` | tombol utama, FAB, nav aktif |
-| onPrimary | `#FFFFFF` | |
-| primaryContainer | `#CFE8DF` | chip terpilih, indikator nav |
-| onPrimaryContainer | `#06201A` | |
-| secondary (aksen uang keluar) | `#B8472A` | nominal pengeluaran penting, bar grafik hari ini |
-| onSecondary | `#FFFFFF` | |
-| secondaryContainer | `#F6DDD3` | badge "perlu dicek" |
-| onSecondaryContainer | `#3A1308` | |
-| surface (kertas) | `#FAF7F2` | latar layar |
-| surfaceContainerLow | `#F3EFE7` | kartu ringkasan |
-| surfaceContainer | `#EDE8DE` | chip tidak terpilih, input |
-| onSurface (tinta) | `#1C1B18` | teks utama |
-| onSurfaceVariant | `#5E5A52` | teks sekunder (4.5:1 di surface) |
-| outlineVariant | `#D9D3C6` | hairline |
-| error | `#B3261E` | error teknis (beda dari terakota) |
-
-### Gelap (bukan hitam murni; kertas malam)
-| Token | Hex |
-|---|---|
-| primary | `#8FD0BC` |
-| onPrimary | `#00382E` |
-| primaryContainer | `#1F4A3F` |
-| onPrimaryContainer | `#CFE8DF` |
-| secondary | `#F0A58C` |
-| onSecondary | `#4A1A0B` |
-| secondaryContainer | `#6B2C18` |
-| surface | `#16150F` |
-| surfaceContainerLow | `#1E1D16` |
-| surfaceContainer | `#26251D` |
-| onSurface | `#ECE8DE` |
-| onSurfaceVariant | `#B5B0A3` |
-| outlineVariant | `#3A382E` |
-| error | `#F2B8B5` |
-
-Warna kategori (untuk titik/ikon chip & grafik, 8 kategori default, tersedia terang/gelap dengan kecerahan disesuaikan; jangan andalkan warna saja — selalu sertakan ikon + label):
-Makan & Minum `#D9822B`, Transportasi `#3B7EA1`, Belanja `#8E5BA8`, Tagihan & Pulsa `#5B8C3A`, Transfer `#6B7B8C`, Hiburan `#C74375`, Langganan `#2F9E9E`, Lainnya `#8A8578`.
-
-Warna bank (hanya sebagai penanda kecil/monogram, bukan logo resmi): Mandiri `#1F5FA8`, BNI `#E5762B`, blu `#1E5BFF`, Jago `#F2B705`.
-
-## 3. Tipografi
-
-- **Angka & judul besar:** *Bricolage Grotesque* (w600–700) — karakter hangat, bukan Inter/Roboto. `fontFeatures: tabular figures` untuk semua nominal.
-- **UI & teks:** *Plus Jakarta Sans* (w400/500/600) — bagus untuk teks Indonesia, terbaca di ukuran kecil.
-- Dibundel sebagai aset (`assets/fonts/`, font variabel, lisensi OFL); tidak ada unduhan saat runtime.
-
-| Peran | Font | Ukuran/line | Berat |
+| Token | Gelap | Terang | Pakai |
 |---|---|---|---|
-| displayAmount (total bulan) | Bricolage | 44/48 | 700, tracking −0.5 |
-| headlineAmount (nominal detail) | Bricolage | 32/38 | 600 |
-| titleLarge (judul layar) | Plus Jakarta | 22/28 | 600 |
-| titleMedium (merchant) | Plus Jakarta | 16/22 | 600 |
-| bodyMedium | Plus Jakarta | 14/20 | 400 |
-| labelMedium (meta, chip) | Plus Jakarta | 12/16 | 500, tracking +0.2 |
-| amountRow (nominal di daftar) | Bricolage | 16/22 | 600, tabular |
+| surface | `#101114` | `#F2F3EF` | latar |
+| surfaceContainerLow | `#1C1E23` | `#FFFFFF` | panel, sheet, nav |
+| surfaceContainer | `#23262C` | `#E8EBE3` | input, chip |
+| onSurface | `#F2F2F2` | `#15171A` | teks |
+| onSurfaceVariant | `#9BA0AA` | `#545A63` | teks sekunder |
+| primaryContainer / on | `#C8F560` / `#14170A` | sama | tombol utama, FAB, nav aktif |
+| primary (teks aksen) | `#C8F560` | `#456000` | tautan, grafik "Semua" |
+| secondary | `#FF9466` | `#AD3F14` | perhatian |
 
-Minimum teks 12sp; hormati text scale sistem (uji 1.3×, tidak boleh terpotong pada nominal — pakai `FittedBox` hanya di kartu total).
+Teks sekunder sengaja `#9BA0AA`, bukan `#8A8F98` dari brief, agar tetap ≥ 4.5:1 di atas input/chip.
 
-## 4. Spacing, bentuk, elevasi
+**Kartu bank** (`lib/core/bank_style.dart`, bukan warna/logo resmi): Semua lime, Mandiri `#2456E0` (teks putih), BNI `#FF7A45` (teks gelap), blu netral (`#E6E8EC` di gelap, `#23262C` di terang), Jago `#F2B705` (hanya muncul bila ada transaksinya). Semua pasangan teks/latar ≥ 4.5:1. Warna kategori dari database, diterangkan di tema gelap; selalu disertai ikon + label.
 
-- Skala 4dp: `4 · 8 · 12 · 16 · 24 · 32 · 48`. Margin layar 16dp. Jarak antar-seksi 24dp.
-- Target sentuh ≥ 48×48dp. Baris transaksi tinggi min 64dp.
-- Radius: kartu 20dp, chip 12dp (bukan pil penuh), tombol 14dp, bottom sheet 28dp atas. Input 14dp.
-- Elevasi: 0 hampir di mana-mana; pemisah = hairline `outlineVariant` 1dp. Hanya FAB & bottom sheet memakai tonal elevation M3.
-- Gerak: 150–250ms, easing `easeOutCubic` masuk / lebih cepat keluar; angka total menghitung naik ≤400ms; hormati `MediaQuery.disableAnimations`.
+## 3. Logo
+`TallyMarkPainter` (`lib/core/tally_logo.dart`): empat garis tegak dicoret satu garis miring, ujung bulat, tinta `#14170A` di kotak lime bersudut 28%. Dipakai di header, Masuk, Daftar, indikator tarik-untuk-sinkron, dan ikon launcher (adaptive + monochrome; vektor di `android/app/src/main/res/drawable/ic_launcher_foreground.xml`).
 
-## 5. Komponen kunci
+## 4. Tipografi
+Bricolage Grotesque (angka & judul, `wght` 600–700) dan Plus Jakarta Sans (teks), dibundel lokal.
 
-**Kartu ringkasan bulan ini** (surfaceContainerLow, radius 20, padding 20)
-```
-BULAN INI · DESEMBER 2026                 (labelMedium, onSurfaceVariant, caps)
-Rp 3.482.500                               (displayAmount; "Rp" 18sp, tidak tabular-besar)
-▲ 12% lebih tinggi dari periode yang sama bulan lalu   (secondary bila naik, primary bila turun; + ikon panah)
-```
-**Item transaksi** (tanpa kartu; hairline di bawah; tinggi 64+)
-```
-[ikon kategori 40dp, bg = warna kategori 14% opasitas]  Warung Bu Tini            Rp 37.000
-                                                         QRIS · Mandiri · 19:07   (label)
-```
-Nominal rata kanan, tabular. Badge kecil "Perlu dicek" (secondaryContainer) bila kategori kosong. Transfer menampilkan biaya sebagai baris label "+ biaya Rp 2.500".
-Header grup hari: `Hari ini · Sel, 15 Des` kiri, total hari kanan, labelMedium sticky.
+| Peran | Ukuran/line |
+|---|---|
+| displayMedium (total) | 44/48 |
+| headlineMedium | 32/38 |
+| titleLarge (judul seksi) | 24/30 |
+| titleMedium (merchant) | 16/22 |
+| amountRow | 17/22 |
+| bodyMedium / labelMedium | 14/20 · 12/16 |
 
-**Chip kategori** (FilterChip M3, radius 12, tinggi 40; ikon 18dp + label). Terpilih: primaryContainer + centang; tidak terpilih: surfaceContainer, tanpa border. Baris chip scroll horizontal dengan fade tepi.
+## 5. Bentuk
+Radius: kartu 28, panel 24, tombol 18, FAB 20, input/chip filter 16, chip kategori 12. Margin layar 16. Target sentuh ≥ 48dp. Daftar transaksi tanpa garis dan tanpa kartu (dipisah header hari).
 
-**Empty state**: ikon garis 48dp (outline, bukan ilustrasi), judul titleMedium, satu kalimat penjelas bodyMedium onSurfaceVariant, satu tombol tonal. Contoh Transaksi kosong: "Belum ada transaksi" / "Hubungkan Gmail agar pengeluaran dari m-banking tercatat otomatis." / [Hubungkan Gmail].
+## 6. Gerak
+**Keputusan pengguna: animasi TIDAK dikurangi walau Android diatur "hapus/kurangi animasi".** Kode tidak membaca `MediaQuery.disableAnimations`/`accessibleNavigation` untuk mematikan animasi; `TallyBinding.disableAnimations => false` (`lib/core/motion.dart`) dan controller memakai `AnimationBehavior.preserve`. Ini bertentangan dengan panduan Android dan aksesibilitas umum; disengaja.
 
-**Nav bawah**: NavigationBar M3, 4 tujuan (Ringkasan, Transaksi, Perlu dicek [badge angka], Pengaturan). Tambah manual = FAB di Ringkasan & Transaksi (bukan tab). Label selalu tampil.
+| Gerak | Rincian |
+|---|---|
+| Tumpukan kartu | pegas (stiffness 320, damping 0.78), kartu belakang mengintip 14dp dan mengecil 7%, haptic saat pindah |
+| Count-up total | 900ms easeOutExpo, saat muncul, ganti kartu, ganti bulan |
+| Batang harian | tumbuh berurutan, 900ms total |
+| Antar tab | fade-through 320ms; rute memakai FadeForwards |
+| Detail | sheet `HeroSheetRoute`; nominal terbang (Hero) dari baris ke kartu |
+| Tarik-untuk-sinkron | garis tally muncul sesuai tarikan, berulang selagi sinkron |
+| Geser baris | buka pilihan kategori, snackbar "Urungkan" |
+| Tekan | tombol mengecil ke 96% |
+| Kosong | ikon memantul sekali |
 
-**Tombol**: FilledButton (pinus) aksi utama; FilledButton.tonal sekunder; TextButton tersier. Satu aksi utama per layar. Tombol Google: tombol outline netral dengan logo "G" ikon (bukan aset berhak cipta tambahan; pakai ikon sederhana) sesuai pedoman branding Google.
+Alternatif tanpa geser: chip bank di bawah kartu, dan pilihan kategori di detail.
 
-**Grafik harian** (fl_chart): bar vertikal tipis (radius 4), hari ini = secondary, lainnya = primaryContainer (kontras dengan surface ≥3:1 via outline); tanpa grid vertikal, 3 garis horizontal hairline; sentuh bar → tooltip nominal; sumbu hanya 1, 8, 15, 22, 29. Sediakan ringkasan teks untuk aksesibilitas.
-
-## 6. Wireframe teks (7 layar)
-
-### 1. Login
-```
-┌──────────────────────────┐
-│                          │
-│  Tally                   │  logo teks Bricolage 28 (tanpa ikon generik)
-│  Pengeluaran tercatat    │
-│  otomatis dari email     │  headline 32, 2 baris
-│  m-banking.              │
-│                          │
-│  ▢ Livin'  ▢ wondr       │  4 monogram bank kecil (info, bukan tombol)
-│  ▢ blu     ▢ Jago        │
-│                          │
-│ [ G  Masuk dengan Google]│  tombol lebar penuh, 56dp
-│  Email dibaca di HP-mu.  │
-│  Tidak disimpan di server│  label, onSurfaceVariant (janji privasi)
-└──────────────────────────┘
-```
-### 2. Onboarding (3 langkah, stepper teks "1/3")
-```
-1/3  Izinkan akses Gmail
-     Hanya-baca. Token tetap di perangkat. [Izinkan]   [Nanti]
-2/3  Pilih bank   ☑ Livin' Mandiri ☑ wondr BNI ☑ blu ☐ Jago (catatan: belum ada contoh email)
-3/3  Sync pertama · 90 hari terakhir  ▓▓▓▓░░ 62%  "Menemukan 41 transaksi"  [Selesai]
-```
-### 3. Ringkasan (Dashboard)
-```
-Desember 2026 ▾                          [↻ sync]
-┌ Kartu ringkasan (lihat §5) ┐
-Pengeluaran harian   (bar chart 31 hari)
-Kategori teratas     (3 baris: ikon, nama, bar tipis, nominal)
-Transaksi terbaru    (5 item) [Lihat semua]
-                                        (FAB +)
-[Ringkasan][Transaksi][Perlu dicek ②][Pengaturan]
-```
-### 4. Transaksi
-```
-Transaksi                       🔍  ⚙filter
-[Semua][Makan][Transport][Belanja] →   (chip kategori)
-Bank: Semua ▾   Bulan: Des 2026 ▾
-Hari ini · Sel 15 Des             Rp 184.000
- item… item…
-Kemarin · Sen 14 Des              Rp 47.500
- item…
-Detail (bottom sheet penuh): nominal besar, merchant, tanggal/jam, bank+jenis, no. referensi,
- [Kategori ▾] [Catatan…] [Simpan]  — tombol "Buat aturan untuk merchant ini" (switch)
-```
-### 5. Perlu dicek
-```
-Perlu dicek (3)
-"Email ini belum bisa dibaca otomatis."
-┌ Transfer Berhasil · Livin' · 15 Des 19:07 ┐
-│ [Isi manual]            [Abaikan]          │
-└────────────────────────────────────────────┘
-Kosong: ikon centang, "Semuanya beres" / "Tidak ada email yang perlu dicek."
-```
-### 6. Tambah manual (bottom sheet penuh)
-```
-Tambah pengeluaran                         ✕
-Rp [ 0            ]   (input angka besar, keypad numerik)
-Merchant / penerima  [__________]
-Kategori  (chip scroll)
-Bank [Tunai-lain ▾]  Jenis [Lainnya ▾]
-Tanggal [15 Des 2026]  Jam [19:07]
-Catatan (opsional)
-[ Simpan ]  (disabled sampai nominal > 0)
-```
-### 7. Pengaturan
-```
-Akun            saya… (avatar)  [Keluar]
-Gmail           Terhubung ✓ · Sync terakhir 2 jam lalu   [Sync sekarang] [Cabut akses]
-Bank aktif      switch ×4  (Jago: "menunggu contoh email")
-Kategori        Kelola kategori ›
-Aturan merchant Kelola ›
-Tampilan        Tema: Sistem / Terang / Gelap
-Tentang         versi, privasi
-```
-
-## 7. Aksesibilitas & kualitas (checklist)
-- Kontras teks ≥ 4.5:1 terang & gelap (nilai di atas dipilih dengan itu); status tidak hanya warna (panah/ikon + teks).
-- `Semantics` untuk nominal ("tiga puluh tujuh ribu rupiah" via label Rupiah lengkap), badge nav, grafik.
-- Tema gelap = skema terpisah, bukan inversi.
-- Format: Rupiah `Rp 1.234.567` (tanpa desimal bila `,00`), tanggal Indonesia ("15 Des 2026"), locale `id_ID`.
-- Hindari: gradasi, glass/blur, ikon emoji, kartu di dalam kartu, side-stripe border, teks abu di atas abu.
+## 7. Aksesibilitas
+Kontras teks ≥ 4.5:1 di kedua tema, ikuti ukuran huruf sistem, status tidak hanya warna (panah + teks), nominal punya label Semantics nilai akhir (bukan nilai yang sedang menghitung). Format Rupiah `Rp 1.234.567`, tanggal Indonesia.
