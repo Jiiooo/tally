@@ -102,6 +102,10 @@ class LedgerController extends ChangeNotifier {
   Future<String?> setCategory(Txn txn, String? categoryId) => _write(() => repository
       .updateTransaction(txn.id, categoryId: categoryId, note: txn.note, categoryChanged: true));
 
+  /// Urungkan [setCategory]: [before] adalah transaksi sebelum diubah.
+  Future<String?> restoreCategory(Txn before) => _write(() => repository.restoreCategory(before.id,
+      categoryId: before.categoryId, source: before.categorySource));
+
   /// [failureId] ditandai selesai setelah transaksi tersimpan.
   Future<String?> addManual(ManualEntry entry, {String? failureId}) => _write(() async {
         await repository.addManual(entry);

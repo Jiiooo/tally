@@ -15,6 +15,8 @@ abstract class LedgerRepository {
   /// [categoryChanged] mengunci kategori dari kategorisasi otomatis.
   Future<void> updateTransaction(String id,
       {required String? categoryId, required String? note, required bool categoryChanged});
+  /// Mengembalikan kategori beserta asalnya (untuk "Urungkan").
+  Future<void> restoreCategory(String id, {required String? categoryId, required String source});
   Future<void> setInternal(String id, bool value);
   Future<void> addMerchantRule(String pattern, String categoryId);
   Future<void> resolveFailure(String id);
@@ -42,7 +44,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
       final rows = await _db
           .from('transactions')
           .select('id, bank, type, amount, fee, direction, is_internal, merchant, occurred_at, '
-              'reference_no, foreign_amount, category_id, note, source')
+              'reference_no, foreign_amount, category_id, note, source, category_source')
           .eq('user_id', userId)
           // `order` di Supabase default-nya menurun: terbaru dulu.
           .order('occurred_at')
@@ -87,6 +89,14 @@ class SupabaseLedgerRepository implements LedgerRepository {
             'note': note,
             if (categoryChanged) 'category_source': 'manual',
           })
+          .eq('id', id)
+          .eq('user_id', userId);
+
+  @override
+  Future<void> restoreCategory(String id, {required String? categoryId, required String source}) =>
+      _db
+          .from('transactions')
+          .update({'category_id': categoryId, 'category_source': source})
           .eq('id', id)
           .eq('user_id', userId);
 

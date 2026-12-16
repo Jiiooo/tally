@@ -98,18 +98,25 @@ void main() {
     expect(shown(), 2000);
   });
 
-  testWidgets('geser baris: ganti kategori cepat, bisa diurungkan', (tester) async {
-    await pump(tester, const TransactionsScreen());
-    await tester.drag(find.text('Warung Contoh'), const Offset(-200, 0));
-    await tester.pumpAndSettle();
-    expect(find.text('Kategori untuk Warung Contoh'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Belanja'));
-    await tester.pumpAndSettle();
-    expect(repo.calls, ['update 1 shop null manual']);
-    await tester.tap(find.text('Urungkan'));
-    await tester.pumpAndSettle();
-    expect(repo.calls.last, 'update 1 food null manual');
-  });
+  for (final source in ['auto', 'manual']) {
+    testWidgets('geser baris: urungkan mengembalikan kategori dan asalnya ($source)',
+        (tester) async {
+      repo.items = [
+        txn('1', 37000, DateTime(2026, 12, 15, 19),
+            merchant: 'Warung Contoh', categorySource: source),
+      ];
+      await pump(tester, const TransactionsScreen());
+      await tester.drag(find.text('Warung Contoh'), const Offset(-200, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('Kategori untuk Warung Contoh'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Belanja'));
+      await tester.pumpAndSettle();
+      expect(repo.calls, ['update 1 shop null manual']);
+      await tester.tap(find.text('Urungkan'));
+      await tester.pumpAndSettle();
+      expect(repo.calls.last, 'restore 1 food $source');
+    });
+  }
 
   testWidgets('geser baris: geseran pendek tidak melakukan apa-apa', (tester) async {
     await pump(tester, const TransactionsScreen());

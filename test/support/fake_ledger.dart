@@ -21,6 +21,7 @@ Txn txn(
   bool internal = false,
   double fee = 0,
   bool manual = false,
+  String categorySource = 'auto',
 }) =>
     Txn(
       id: id,
@@ -29,6 +30,7 @@ Txn txn(
       amount: amount,
       fee: fee,
       manual: manual,
+      categorySource: categorySource,
       occurredAt: at,
       merchant: merchant,
       categoryId: categoryId,
@@ -89,6 +91,11 @@ class FakeLedger implements LedgerRepository {
           required String? note,
           required bool categoryChanged}) async =>
       _write('update $id $categoryId $note${categoryChanged ? ' manual' : ''}');
+
+  @override
+  Future<void> restoreCategory(String id,
+          {required String? categoryId, required String source}) async =>
+      _write('restore $id $categoryId $source');
 
   @override
   Future<void> setInternal(String id, bool value) async => _write('internal $id $value');

@@ -113,7 +113,7 @@ Future<void> pickCategory(BuildContext context, LedgerController ledger, Txn txn
         : SnackBarAction(
             label: 'Urungkan',
             onPressed: () async {
-              final failed = await ledger.setCategory(txn, txn.categoryId);
+              final failed = await ledger.restoreCategory(txn);
               if (failed != null) messenger.showSnackBar(SnackBar(content: Text(failed)));
             },
           ),

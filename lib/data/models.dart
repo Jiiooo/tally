@@ -20,6 +20,7 @@ class Txn {
     this.categoryId,
     this.note,
     this.manual = false,
+    this.categorySource = 'auto',
   });
 
   factory Txn.fromRow(Map<String, dynamic> r) => Txn(
@@ -37,6 +38,7 @@ class Txn {
         categoryId: r['category_id'] as String?,
         note: r['note'] as String?,
         manual: r['source'] == 'manual',
+        categorySource: r['category_source'] as String? ?? 'auto',
       );
 
   final String id;
@@ -53,6 +55,9 @@ class Txn {
   final String? categoryId;
   final String? note;
   final bool manual;
+
+  /// `auto` atau `manual` (dipilih user; tidak disentuh aturan otomatis).
+  final String categorySource;
 
   bool get isRefund => type == TxType.refund;
 
