@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/ledger_controller.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/review/review_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -17,13 +18,18 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _index = 0;
+  int _dataVersion = 0;
+  late final SyncController _sync;
   late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
     // Sync otomatis saat aplikasi dibuka dan setiap kembali ke depan.
-    final sync = context.read<SyncController>();
+    final sync = _sync = context.read<SyncController>();
+    final ledger = context.read<LedgerController>();
+    sync.addListener(_onSync);
+    ledger.load();
     _lifecycle = AppLifecycleListener(onResume: sync.sync);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await sync.load();
@@ -31,40 +37,52 @@ class _AppShellState extends State<AppShell> {
     });
   }
 
+  void _onSync() {
+    if (_sync.dataVersion == _dataVersion) return;
+    _dataVersion = _sync.dataVersion;
+    context.read<LedgerController>().load();
+  }
+
   @override
   void dispose() {
+    _sync.removeListener(_onSync);
     _lifecycle.dispose();
     super.dispose();
   }
 
-  static const _pages = <Widget>[
-    DashboardScreen(),
-    TransactionsScreen(),
-    ReviewScreen(),
-    SettingsScreen(),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final pending = context.select<LedgerController, int>((l) => l.failures.length);
     return Scaffold(
-      body: IndexedStack(index: _index, children: _pages),
+      body: IndexedStack(index: _index, children: [
+        DashboardScreen(onSeeAll: () => setState(() => _index = 1)),
+        const TransactionsScreen(),
+        const ReviewScreen(),
+        const SettingsScreen(),
+      ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
               icon: Icon(Icons.space_dashboard_outlined),
               selectedIcon: Icon(Icons.space_dashboard),
               label: 'Ringkasan'),
-          NavigationDestination(
+          const NavigationDestination(
               icon: Icon(Icons.receipt_long_outlined),
               selectedIcon: Icon(Icons.receipt_long),
               label: 'Transaksi'),
           NavigationDestination(
-              icon: Icon(Icons.fact_check_outlined),
-              selectedIcon: Icon(Icons.fact_check),
+              icon: Badge.count(
+                  count: pending,
+                  isLabelVisible: pending > 0,
+                  child: const Icon(Icons.fact_check_outlined)),
+              selectedIcon: Badge.count(
+                  count: pending,
+                  isLabelVisible: pending > 0,
+                  child: const Icon(Icons.fact_check)),
               label: 'Perlu dicek'),
-          NavigationDestination(
+          const NavigationDestination(
               icon: Icon(Icons.settings_outlined),
               selectedIcon: Icon(Icons.settings),
               label: 'Pengaturan'),

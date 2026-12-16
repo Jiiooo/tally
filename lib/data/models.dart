@@ -1,0 +1,164 @@
+import '../parsers/bank_parser.dart';
+
+typedef SpendingItem = ({double amount, TxType type, Direction direction, bool isInternal});
+
+/// Satu baris `transactions`. [occurredAt] sudah waktu lokal perangkat.
+class Txn {
+  const Txn({
+    required this.id,
+    required this.bank,
+    required this.type,
+    required this.amount,
+    required this.occurredAt,
+    this.fee = 0,
+    this.direction = Direction.out,
+    this.isInternal = false,
+    this.merchant,
+    this.referenceNo,
+    this.foreignAmount,
+    this.categoryId,
+    this.note,
+    this.manual = false,
+  });
+
+  factory Txn.fromRow(Map<String, dynamic> r) => Txn(
+        id: r['id'] as String,
+        bank: Bank.values.byName(r['bank'] as String),
+        type: TxType.values.byName(r['type'] as String),
+        amount: (r['amount'] as num).toDouble(),
+        fee: (r['fee'] as num?)?.toDouble() ?? 0,
+        direction: r['direction'] == 'in' ? Direction.inbound : Direction.out,
+        isInternal: r['is_internal'] as bool,
+        merchant: r['merchant'] as String?,
+        occurredAt: DateTime.parse(r['occurred_at'] as String).toLocal(),
+        referenceNo: r['reference_no'] as String?,
+        foreignAmount: r['foreign_amount'] as String?,
+        categoryId: r['category_id'] as String?,
+        note: r['note'] as String?,
+        manual: r['source'] == 'manual',
+      );
+
+  final String id;
+  final Bank bank;
+  final TxType type;
+  final double amount;
+  final double fee;
+  final Direction direction;
+  final bool isInternal;
+  final String? merchant;
+  final DateTime occurredAt;
+  final String? referenceNo;
+  final String? foreignAmount;
+  final String? categoryId;
+  final String? note;
+  final bool manual;
+
+  bool get isRefund => type == TxType.refund;
+
+  SpendingItem get spending =>
+      (amount: amount, type: type, direction: direction, isInternal: isInternal);
+
+  String get title {
+    final m = merchant?.trim() ?? '';
+    return m.isEmpty ? type.label : m;
+  }
+}
+
+class Category {
+  const Category({required this.id, required this.name, this.icon, this.color});
+
+  factory Category.fromRow(Map<String, dynamic> r) => Category(
+        id: r['id'] as String,
+        name: r['name'] as String,
+        icon: r['icon'] as String?,
+        color: r['color'] as String?,
+      );
+
+  final String id;
+  final String name;
+  final String? icon;
+
+  /// `#RRGGBB`.
+  final String? color;
+}
+
+/// Metadata email yang gagal dibaca (isi email tidak disimpan).
+class ParseFailure {
+  const ParseFailure({
+    required this.id,
+    required this.gmailMessageId,
+    required this.sender,
+    required this.subject,
+    this.receivedAt,
+  });
+
+  factory ParseFailure.fromRow(Map<String, dynamic> r) => ParseFailure(
+        id: r['id'] as String,
+        gmailMessageId: r['gmail_message_id'] as String,
+        sender: r['sender'] as String? ?? '',
+        subject: r['subject'] as String? ?? '(tanpa subjek)',
+        receivedAt: r['received_at'] == null
+            ? null
+            : DateTime.parse(r['received_at'] as String).toLocal(),
+      );
+
+  final String id;
+  final String gmailMessageId;
+  final String sender;
+  final String subject;
+  final DateTime? receivedAt;
+
+  /// Ditebak dari alamat pengirim; null bila tidak dikenal.
+  Bank? get bank {
+    if (sender.endsWith('bankmandiri.co.id')) return Bank.mandiri;
+    if (sender.endsWith('bni.co.id')) return Bank.bni;
+    if (sender.endsWith('blubybcadigital.id')) return Bank.blu;
+    if (sender.endsWith('jago.com')) return Bank.jago;
+    return null;
+  }
+}
+
+class ManualEntry {
+  const ManualEntry({
+    required this.bank,
+    required this.type,
+    required this.amount,
+    required this.occurredAt,
+    this.merchant,
+    this.categoryId,
+    this.note,
+    this.gmailMessageId,
+  });
+
+  final Bank bank;
+  final TxType type;
+  final double amount;
+  final DateTime occurredAt;
+  final String? merchant;
+  final String? categoryId;
+  final String? note;
+
+  /// Terisi bila dicatat dari email gagal, agar sync ulang tidak menggandakan.
+  final String? gmailMessageId;
+}
+
+extension BankLabel on Bank {
+  String get label => switch (this) {
+        Bank.mandiri => 'Mandiri',
+        Bank.bni => 'BNI',
+        Bank.blu => 'blu',
+        Bank.jago => 'Jago',
+      };
+}
+
+extension TxTypeLabel on TxType {
+  String get label => switch (this) {
+        TxType.qris => 'QRIS',
+        TxType.transfer => 'Transfer',
+        TxType.bifast => 'BI-FAST',
+        TxType.topup => 'Top-up',
+        TxType.card => 'Kartu',
+        TxType.other => 'Lainnya',
+        TxType.refund => 'Refund',
+      };
+}

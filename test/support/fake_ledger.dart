@@ -1,0 +1,107 @@
+import 'dart:async';
+
+import 'package:expense_tracker/data/ledger_repository.dart';
+import 'package:expense_tracker/data/models.dart';
+import 'package:expense_tracker/parsers/bank_parser.dart';
+
+/// Semua data fiktif. "Sekarang" tetap: 15 Des 2026.
+final fakeNow = DateTime(2026, 12, 15, 20);
+
+const food = Category(id: 'food', name: 'Makan & Minum', icon: 'restaurant', color: '#D9822B');
+const shop = Category(id: 'shop', name: 'Belanja', icon: 'shopping_bag', color: '#8E5BA8');
+
+Txn txn(
+  String id,
+  double amount,
+  DateTime at, {
+  String? merchant,
+  TxType type = TxType.qris,
+  Bank bank = Bank.mandiri,
+  String? categoryId = 'food',
+  bool internal = false,
+  double fee = 0,
+}) =>
+    Txn(
+      id: id,
+      bank: bank,
+      type: type,
+      amount: amount,
+      fee: fee,
+      occurredAt: at,
+      merchant: merchant,
+      categoryId: categoryId,
+      isInternal: internal,
+      direction: type == TxType.refund ? Direction.inbound : Direction.out,
+    );
+
+List<Txn> sampleTransactions() => [
+      txn('1', 37000, DateTime(2026, 12, 15, 19, 7), merchant: 'Warung Contoh'),
+      txn('2', 500000, DateTime(2026, 12, 15, 9),
+          merchant: 'Budi Fiktif', type: TxType.transfer, internal: true),
+      txn('3', 20000, DateTime(2026, 12, 14, 12),
+          merchant: 'Toko Rekaan', type: TxType.refund, bank: Bank.blu, categoryId: 'shop'),
+      txn('4', 120000, DateTime(2026, 12, 14, 10),
+          merchant: 'Toko Rekaan', type: TxType.card, bank: Bank.blu, categoryId: 'shop'),
+      txn('5', 100000, DateTime(2026, 11, 20, 10), merchant: 'Kedai Lama'),
+    ];
+
+class FakeLedger implements LedgerRepository {
+  FakeLedger({List<Txn>? items, this.failures = const []}) : items = items ?? sampleTransactions();
+
+  List<Txn> items;
+  List<ParseFailure> failures;
+
+  /// Dilempar oleh setiap baca / tulis.
+  Object? readError;
+  Object? writeError;
+
+  /// Menahan baca, untuk keadaan memuat.
+  Completer<void>? gate;
+
+  final calls = <String>[];
+  final added = <ManualEntry>[];
+
+  Future<T> _read<T>(T value) async {
+    await gate?.future;
+    if (readError != null) throw readError!;
+    return value;
+  }
+
+  void _write(String call) {
+    if (writeError != null) throw writeError!;
+    calls.add(call);
+  }
+
+  @override
+  Future<List<Txn>> transactions() => _read(items);
+
+  @override
+  Future<List<Category>> categories() => _read(const [food, shop]);
+
+  @override
+  Future<List<ParseFailure>> parseFailures() => _read(failures);
+
+  @override
+  Future<void> updateTransaction(String id,
+          {required String? categoryId, required String? note}) async =>
+      _write('update $id $categoryId $note');
+
+  @override
+  Future<void> setInternal(String id, bool value) async => _write('internal $id $value');
+
+  @override
+  Future<void> addMerchantRule(String pattern, String categoryId) async =>
+      _write('rule $pattern $categoryId');
+
+  @override
+  Future<void> resolveFailure(String id) async {
+    _write('resolve $id');
+    failures = failures.where((f) => f.id != id).toList();
+  }
+
+  @override
+  Future<void> addManual(ManualEntry entry) async {
+    _write('manual');
+    added.add(entry);
+  }
+}

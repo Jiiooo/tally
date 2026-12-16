@@ -1,0 +1,112 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' hide Category;
+
+import '../sync/errors.dart';
+import 'ledger_repository.dart';
+import 'models.dart';
+
+/// State data untuk semua layar, hidup selama user login.
+class LedgerController extends ChangeNotifier {
+  LedgerController(this.repository, {DateTime Function()? now}) : now = now ?? DateTime.now;
+
+  final LedgerRepository repository;
+  final DateTime Function() now;
+
+  List<Txn> transactions = const [];
+  List<Category> categories = const [];
+  List<ParseFailure> failures = const [];
+
+  /// true setelah muat pertama berhasil.
+  bool loaded = false;
+
+  /// Pesan tetap bila muat terakhir gagal.
+  String? error;
+  int _generation = 0;
+  bool _disposed = false;
+
+  Category? category(String? id) {
+    for (final c in categories) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  Future<void> load() async {
+    final generation = ++_generation;
+    if (error != null) {
+      error = null;
+      _notify();
+    }
+    try {
+      final (t, c, f) = await (
+        repository.transactions(),
+        repository.categories(),
+        repository.parseFailures(),
+      ).wait;
+      if (generation != _generation) return;
+      transactions = t;
+      categories = c;
+      failures = f;
+      loaded = true;
+      error = null;
+    } catch (e) {
+      if (generation != _generation) return;
+      error = describeError(e is ParallelWaitError ? _first(e) : e);
+    }
+    _notify();
+  }
+
+  static Object _first(ParallelWaitError e) {
+    final errors = e.errors as (AsyncError?, AsyncError?, AsyncError?);
+    return (errors.$1 ?? errors.$2 ?? errors.$3)?.error ?? e;
+  }
+
+  /// Semua aksi tulis mengembalikan null bila sukses, atau pesan untuk UI.
+  Future<String?> saveTransaction(
+    Txn txn, {
+    required String? categoryId,
+    required String? note,
+    required bool isInternal,
+    required bool makeRule,
+  }) =>
+      _write(() async {
+        await repository.updateTransaction(txn.id, categoryId: categoryId, note: note);
+        // Hanya bila diubah: menandai 'manual' mengunci baris dari aturan otomatis.
+        if (isInternal != txn.isInternal) await repository.setInternal(txn.id, isInternal);
+        final merchant = txn.merchant?.trim() ?? '';
+        if (makeRule && merchant.isNotEmpty && categoryId != null) {
+          await repository.addMerchantRule(merchant, categoryId);
+        }
+      });
+
+  /// [failureId] ditandai selesai setelah transaksi tersimpan.
+  Future<String?> addManual(ManualEntry entry, {String? failureId}) => _write(() async {
+        await repository.addManual(entry);
+        if (failureId != null) await repository.resolveFailure(failureId);
+      });
+
+  Future<String?> resolveFailure(String id) => _write(() => repository.resolveFailure(id));
+
+  Future<String?> _write(Future<void> Function() action) async {
+    String? message;
+    try {
+      await action();
+    } catch (e) {
+      message = 'Belum tersimpan. ${describeError(e)}';
+    }
+    // Muat ulang juga saat gagal: sebagian langkah mungkin sudah tersimpan.
+    await load();
+    return message;
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}

@@ -1,19 +1,202 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../core/category_style.dart';
 import '../../core/empty_state.dart';
+import '../../core/formatters.dart';
+import '../../core/state_views.dart';
+import '../../data/dashboard_stats.dart';
+import '../../data/ledger_controller.dart';
+import '../../data/models.dart';
+import '../../parsers/bank_parser.dart';
+import '../manual/manual_form_sheet.dart';
+import 'transaction_tile.dart';
 
-class TransactionsScreen extends StatelessWidget {
+class TransactionsScreen extends StatefulWidget {
   const TransactionsScreen({super.key});
 
   @override
+  State<TransactionsScreen> createState() => _TransactionsScreenState();
+}
+
+class _TransactionsScreenState extends State<TransactionsScreen> {
+  final _search = TextEditingController();
+  Bank? _bank;
+  String? _categoryId;
+
+  /// null = bulan berjalan; [_allMonths] = semua bulan.
+  DateTime? _month;
+  static final _allMonths = DateTime(0);
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final ledger = context.watch<LedgerController>();
     return Scaffold(
       appBar: AppBar(title: const Text('Transaksi')),
-      body: const EmptyState(
-        icon: Icons.receipt_long_outlined,
-        title: 'Belum ada transaksi',
-        message: 'Transaksi dari email m-banking akan muncul di sini.',
+      floatingActionButton: FloatingActionButton(
+        heroTag: 'add-transactions',
+        tooltip: 'Tambah manual',
+        onPressed: () => showManualForm(context, ledger),
+        child: const Icon(Icons.add),
       ),
+      body: LedgerBody(ledger: ledger, builder: (context) => _list(context, ledger)),
     );
   }
+
+  Widget _list(BuildContext context, LedgerController ledger) {
+    final now = ledger.now();
+    final month = _month ?? DateTime(now.year, now.month);
+    final query = _search.text.trim().toLowerCase();
+    final shown = [
+      for (final t in ledger.transactions)
+        if ((month == _allMonths || sameMonth(t.occurredAt, month)) &&
+            (_bank == null || t.bank == _bank) &&
+            (_categoryId == null || t.categoryId == _categoryId) &&
+            (query.isEmpty || t.title.toLowerCase().contains(query)))
+          t
+    ];
+    // Header hari (DateTime + total) diselingi baris transaksi.
+    final rows = <Object>[];
+    DateTime? day;
+    var start = 0;
+    for (var i = 0; i < shown.length; i++) {
+      final d = DateUtils.dateOnly(shown[i].occurredAt);
+      if (d != day) {
+        day = d;
+        start = i;
+        final total = netTotal(shown.skip(start).takeWhile((t) => DateUtils.isSameDay(t.occurredAt, d)));
+        rows.add((day: d, total: total));
+      }
+      rows.add(shown[i]);
+    }
+
+    final theme = Theme.of(context);
+    final months = {
+      DateTime(now.year, now.month),
+      for (final t in ledger.transactions) DateTime(t.occurredAt.year, t.occurredAt.month),
+    }.toList()
+      ..sort((a, b) => b.compareTo(a));
+    final filtered = _bank != null || _categoryId != null || query.isNotEmpty;
+
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 88),
+      itemCount: rows.length + 1,
+      itemBuilder: (context, i) {
+        if (i == 0) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Cari merchant atau penerima',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Hapus pencarian',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(_search.clear),
+                        ),
+                ),
+              ),
+            ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(spacing: 8, children: [
+                _FilterMenu<DateTime>(
+                  label: month == _allMonths ? 'Semua bulan' : month.monthLabel,
+                  values: [_allMonths, ...months],
+                  labelOf: (m) => m == _allMonths ? 'Semua bulan' : m.monthLabel,
+                  onSelected: (m) => setState(() => _month = m),
+                ),
+                _FilterMenu<Bank?>(
+                  label: _bank?.label ?? 'Semua bank',
+                  values: const [null, ...Bank.values],
+                  labelOf: (b) => b?.label ?? 'Semua bank',
+                  onSelected: (b) => setState(() => _bank = b),
+                ),
+                _FilterMenu<String?>(
+                  label: _categoryId == null
+                      ? 'Semua kategori'
+                      : categoryName(ledger.category(_categoryId)),
+                  values: [null, for (final c in ledger.categories) c.id],
+                  labelOf: (id) =>
+                      id == null ? 'Semua kategori' : categoryName(ledger.category(id)),
+                  onSelected: (id) => setState(() => _categoryId = id),
+                ),
+              ]),
+            ),
+            if (rows.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 48),
+                child: ledger.transactions.isEmpty
+                    ? const EmptyState(
+                        icon: Icons.receipt_long_outlined,
+                        title: 'Belum ada transaksi',
+                        message:
+                            'Sinkronkan Gmail di Pengaturan, atau catat sendiri lewat tombol tambah.')
+                    : EmptyState(
+                        icon: Icons.search_off,
+                        title: 'Tidak ada yang cocok',
+                        message: filtered
+                            ? 'Ubah pencarian atau filter untuk melihat transaksi lain.'
+                            : 'Belum ada transaksi di bulan ini.'),
+              ),
+          ]);
+        }
+        final row = rows[i - 1];
+        if (row is Txn) return TransactionTile(ledger: ledger, txn: row);
+        final header = row as ({DateTime day, double total});
+        final style = theme.textTheme.labelMedium
+            ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 24, 16, 4),
+          child: Row(children: [
+            Expanded(child: Text(dayHeader(header.day, now), style: style)),
+            Text(Fmt.rupiah(header.total), style: style),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+/// Chip filter yang membuka menu pilihan.
+class _FilterMenu<T> extends StatelessWidget {
+  const _FilterMenu({
+    required this.label,
+    required this.values,
+    required this.labelOf,
+    required this.onSelected,
+  });
+
+  final String label;
+  final List<T> values;
+  final String Function(T) labelOf;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+        menuChildren: [
+          for (final v in values)
+            MenuItemButton(onPressed: () => onSelected(v), child: Text(labelOf(v))),
+        ],
+        builder: (context, menu, _) => ActionChip(
+          label: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(label),
+            const Icon(Icons.arrow_drop_down, size: 18),
+          ]),
+          onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+        ),
+      );
 }

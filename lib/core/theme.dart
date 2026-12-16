@@ -126,7 +126,16 @@ class AppTheme {
         indicatorColor: cs.primaryContainer,
         surfaceTintColor: Colors.transparent,
         labelTextStyle: WidgetStatePropertyAll(text.labelMedium),
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? cs.onPrimaryContainer
+                : cs.onSurfaceVariant)),
       ),
     );
   }
+}
+
+extension AmountStyle on TextTheme {
+  /// Nominal di daftar (DESIGN.md `amountRow`).
+  TextStyle get amountRow => headlineMedium!.copyWith(fontSize: 16, height: 22 / 16);
 }

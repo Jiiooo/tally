@@ -11,6 +11,8 @@ import 'auth/login_screen.dart';
 import 'core/app_shell.dart';
 import 'core/env.dart';
 import 'core/theme.dart';
+import 'data/ledger_controller.dart';
+import 'data/ledger_repository.dart';
 import 'sync/sync_controller.dart';
 
 Future<void> main() async {
@@ -62,10 +64,16 @@ class _Gate extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = context.watch<AuthProvider>().user;
     if (user == null) return const LoginScreen();
-    return ChangeNotifierProvider(
+    return MultiProvider(
       // Ganti user = controller baru.
       key: ValueKey(user.id),
-      create: (_) => SyncController.forUser(Supabase.instance.client, user),
+      providers: [
+        ChangeNotifierProvider(
+            create: (_) => SyncController.forUser(Supabase.instance.client, user)),
+        ChangeNotifierProvider(
+            create: (_) =>
+                LedgerController(SupabaseLedgerRepository(Supabase.instance.client, user.id))),
+      ],
       child: const AppShell(),
     );
   }

@@ -1,0 +1,55 @@
+import 'models.dart';
+import 'totals.dart';
+
+bool sameMonth(DateTime a, DateTime b) => a.year == b.year && a.month == b.month;
+
+/// Total pengeluaran bersih (lihat [spendingTotal]).
+double netTotal(Iterable<Txn> items) => spendingTotal(items.map((t) => t.spending));
+
+/// Angka-angka Ringkasan untuk satu bulan.
+class MonthStats {
+  MonthStats._(this.month, this.total, this.previousTotal, this.categories, this.daily);
+
+  factory MonthStats.of(List<Txn> all, DateTime month) {
+    final first = DateTime(month.year, month.month);
+    final previous = DateTime(month.year, month.month - 1);
+    final current = all.where((t) => sameMonth(t.occurredAt, first)).toList();
+
+    final byCategory = <String?, List<Txn>>{};
+    final byDay = <int, List<Txn>>{};
+    for (final t in current) {
+      byCategory.putIfAbsent(t.categoryId, () => []).add(t);
+      byDay.putIfAbsent(t.occurredAt.day, () => []).add(t);
+    }
+    final categories = [
+      for (final e in byCategory.entries) (id: e.key, amount: netTotal(e.value))
+    ].where((c) => c.amount > 0).toList()
+      ..sort((a, b) => b.amount.compareTo(a.amount));
+    final days = DateTime(month.year, month.month + 1, 0).day;
+    final daily = [
+      for (var d = 1; d <= days; d++) netTotal(byDay[d] ?? const []).clamp(0, double.infinity).toDouble()
+    ];
+    final before = all.where((t) => sameMonth(t.occurredAt, previous)).toList();
+    return MonthStats._(
+        first, netTotal(current), before.isEmpty ? null : netTotal(before), categories, daily);
+  }
+
+  final DateTime month;
+  final double total;
+
+  /// null bila bulan lalu tidak punya transaksi.
+  final double? previousTotal;
+
+  /// Terbesar dulu; hanya yang bernilai positif.
+  final List<({String? id, double amount})> categories;
+
+  /// Indeks 0 = tanggal 1; tidak pernah negatif.
+  final List<double> daily;
+
+  /// Persen perubahan dari bulan lalu; null bila tidak bisa dibandingkan.
+  int? get changePercent {
+    final p = previousTotal;
+    if (p == null || p <= 0) return null;
+    return ((total - p) / p * 100).round();
+  }
+}

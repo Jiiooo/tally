@@ -48,6 +48,9 @@ class SyncController extends ChangeNotifier {
   String? aliasError;
   bool _disposed = false;
 
+  /// Naik setiap kali sync atau hitung ulang mungkin mengubah data.
+  int dataVersion = 0;
+
   Future<void> load() async {
     await _loadLastSynced();
     await _editAliases(() async {});
@@ -71,6 +74,7 @@ class SyncController extends ChangeNotifier {
       _notify();
       result = await _service.run(
           userEmail: userEmail, ownerName: ownerName, interactive: next);
+      dataVersion++;
       await _loadLastSynced();
       next = true;
     } while (_queued && !_disposed);
@@ -107,7 +111,10 @@ class SyncController extends ChangeNotifier {
       aliases = await repository.aliases();
       aliasError = null;
       _notify();
-      if (recompute) await recomputeInternal(repository, ownerName);
+      if (recompute) {
+        await recomputeInternal(repository, ownerName);
+        dataVersion++;
+      }
     } catch (e) {
       aliasError = 'Nama rekening belum tersimpan sepenuhnya. ${describeError(e)}';
     }
