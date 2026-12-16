@@ -39,6 +39,10 @@ String describeError(Object e) {
   debugPrint('error: ${e.runtimeType}');
   if (_isNetworkError(e)) return 'Tidak bisa terhubung. Periksa internet, lalu coba lagi.';
   if (isAuthError(e)) return 'Izin Google belum berhasil. Coba lagi dan izinkan akses.';
+  // P0001 = trigger batas baris per akun (migrasi 0500).
+  if (e is PostgrestException && e.code == 'P0001') {
+    return 'Batas jumlah data akun sudah tercapai. Hapus sebagian, lalu coba lagi.';
+  }
   if (e is PostgrestException || e is DetailedApiRequestError) {
     return 'Server sedang bermasalah. Coba lagi nanti.';
   }

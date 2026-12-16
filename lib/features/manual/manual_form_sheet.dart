@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/category_style.dart';
 import '../../core/formatters.dart';
+import '../../core/limits.dart';
 import '../../core/wib.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
@@ -160,6 +161,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
           TextField(
             key: const Key('merchant'),
             controller: _merchant,
+            maxLength: maxMerchant,
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(labelText: 'Merchant atau penerima'),
           ),
@@ -223,6 +225,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
           const SizedBox(height: 16),
           TextField(
             controller: _note,
+            maxLength: maxNote,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(labelText: 'Catatan (opsional)'),
           ),

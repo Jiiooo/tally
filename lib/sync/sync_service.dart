@@ -31,10 +31,6 @@ class SyncResult {
   final String? error;
 }
 
-/// Huruf kecil, `googlemail.com` disamakan dengan `gmail.com`.
-String normalizeEmail(String email) =>
-    email.trim().toLowerCase().replaceFirst(RegExp(r'@googlemail\.com$'), '@gmail.com');
-
 enum _Outcome { inserted, duplicate, ignored, failed }
 
 class SyncService {
@@ -94,6 +90,7 @@ class SyncService {
       final last = await repository.lastSyncedAt();
       final after = last == null ? startedAt.subtract(_firstWindow) : last.subtract(_overlap);
       final context = _Context(
+        account: gmail,
         rules: await repository.merchantRules(),
         categoryIds: await repository.categoryIds(),
         ownNames: [ownerName, ...await repository.aliases()],
@@ -175,7 +172,7 @@ class SyncService {
   Future<_Outcome> _store(EmailMessage email, String id, _Context context) async {
     ParserResult parsed;
     try {
-      parsed = registry.parse(email);
+      parsed = registry.parse(email, account: context.account);
     } catch (e) {
       parsed = ParseFailed('${e.runtimeType}');
     }
@@ -205,8 +202,9 @@ class SyncService {
 }
 
 class _Context {
-  const _Context({required this.rules, required this.categoryIds, required this.ownNames});
+  const _Context({required this.account, required this.rules, required this.categoryIds, required this.ownNames});
 
+  final String account;
   final List<MerchantRule> rules;
   final Map<String, String> categoryIds;
   final List<String?> ownNames;

@@ -1,0 +1,6 @@
+# Salin ke android/key.properties (gitignored) dan isi. Jangan commit nilai asli.
+# Path absolut ke keystore yang disimpan DI LUAR repo.
+storeFile=/home/NAMA/keys/bukukas-release.jks
+storePassword=
+keyAlias=bukukas
+keyPassword=

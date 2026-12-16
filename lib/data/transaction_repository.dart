@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/limits.dart';
 import '../parsers/bank_parser.dart';
 
 typedef MerchantRule = ({String pattern, String categoryId});
@@ -29,10 +30,10 @@ class TransactionRepository {
       'fee': t.fee,
       'direction': t.direction.db,
       'is_internal': isInternal,
-      'merchant': t.merchant,
+      'merchant': clip(t.merchant, maxMerchant),
       'occurred_at': t.occurredAt.toIso8601String(),
-      'reference_no': t.referenceNo,
-      'foreign_amount': t.foreignAmount,
+      'reference_no': clip(t.referenceNo, maxReferenceNo),
+      'foreign_amount': clip(t.foreignAmount, maxForeignAmount),
       'category_id': categoryId,
       'source': 'email',
       'gmail_message_id': gmailMessageId,
@@ -50,8 +51,8 @@ class TransactionRepository {
       _db.from('parse_failures').upsert({
         'user_id': userId,
         'gmail_message_id': gmailMessageId,
-        'sender': sender,
-        'subject': subject,
+        'sender': clip(sender, maxSender),
+        'subject': clip(subject, maxSubject),
         'received_at': receivedAt?.toUtc().toIso8601String(),
       }, onConflict: 'user_id,gmail_message_id', ignoreDuplicates: true);
 

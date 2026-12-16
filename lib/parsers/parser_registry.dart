@@ -15,10 +15,12 @@ class ParserRegistry {
 
   /// Pengirim di luar daftar (mis. promo `announcement@info.blubybcadigital.id`)
   /// diabaikan.
-  ParserResult parse(EmailMessage email) {
+  ParserResult parse(EmailMessage email, {required String account}) {
     for (final p in parsers) {
       if (!p.senders.contains(email.senderAddress)) continue;
       if (!email.isAuthenticated) return const Ignored('pengirim tidak terverifikasi');
+      // Email bank asli milik orang lain yang dikirim ulang tetap lolos DKIM.
+      if (!email.isAddressedTo(account)) return const Ignored('bukan untuk akun ini');
       return p.parse(email);
     }
     return const Ignored('pengirim tidak dikenal');

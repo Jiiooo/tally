@@ -43,6 +43,28 @@ WIB</td></tr>
     expect(t.occurredAt, DateTime.utc(2026, 12, 15, 12, 7, 40));
   });
 
+  test('1 MB pembuka tanpa penutup selesai < 1 detik', () {
+    for (final unit in ['<', '<!--', '<!-- x ', '<style>', '<a ', '&#']) {
+      for (final tail in ['', '>']) {
+        final input = unit * (1024 * 1024 ~/ unit.length) + tail;
+        final watch = Stopwatch()..start();
+        htmlToText(input);
+        extractPlainText(part('text/html', input));
+        expect(watch.elapsed, lessThan(const Duration(seconds: 1)), reason: '$unit$tail');
+      }
+    }
+  });
+
+  test('body dipotong di batas decode', () {
+    final body = extractPlainText(part('text/plain', 'a' * (maxBodyBytes + 100)));
+    expect(body.length, maxBodyBytes);
+  });
+
+  test('komentar, blok style, dan tag tanpa penutup', () {
+    expect(htmlToText('a<!-- <p>x</p> -->b<STYLE type="x">c</style >d<br/>e'), 'a b d\ne');
+    expect(htmlToText('<td>1 < 2</td> <!-- terbuka'), '1 < 2\n<!-- terbuka');
+  });
+
   test('kuota habis diulang, error lain langsung dilempar', () async {
     final waits = <Duration>[];
     var calls = 0;

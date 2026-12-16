@@ -21,6 +21,24 @@ Status: M1–M5 selesai (desain, scaffold, login, migrasi, Gmail client, parser,
    keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep SHA1
    ```
 
+### Signing release
+Build release gagal bila `android/key.properties` belum ada; debug key tidak pernah dipakai.
+
+1. Buat keystore **di luar repo** (keytool akan menanyakan password):
+   ```bash
+   mkdir -p ~/keys
+   keytool -genkeypair -v -keystore ~/keys/bukukas-release.jks -alias bukukas -keyalg RSA -keysize 2048 -validity 10000
+   ```
+   Cadangkan file dan passwordnya: bila hilang, update tidak bisa dipasang di atas app lama.
+2. Salin `android/key.properties.example` ke `android/key.properties` dan isi.
+3. Ambil SHA-1 release, lalu buat **OAuth client ID Android baru** di Google Cloud (package `com.jiiooo.expense_tracker`, SHA-1 ini) agar login Google berjalan di build release:
+   ```bash
+   keytool -list -v -keystore ~/keys/bukukas-release.jks -alias bukukas | grep SHA1
+   ```
+4. `flutter build apk --release --dart-define-from-file=env.json`
+
+APK release tidak bisa dipasang menimpa versi debug (kunci berbeda): hapus app lama dulu.
+
 ### 3. Konfigurasi lokal (`--dart-define`)
 Salin `env.example.json` ke `env.json` (sudah di-.gitignore) dan isi, lalu:
 ```bash

@@ -209,6 +209,7 @@ void main() {
         sender: 'Livin <noreply.livin@bankmandiri.co.id>',
         subject: 'Transfer Berhasil',
         body: '',
+        to: const ['saya@example.com'],
         authResults: 'mx.google.com; dmarc=pass header.from=bankmandiri.co.id');
     final r = await run();
     expect(r.failed, 1);
@@ -230,6 +231,21 @@ void main() {
     expect((r.inserted, r.failed), (1, 1));
     expect(r.error, isNotNull);
     expect(repo.synced, isNull);
+  });
+
+  test('email bank untuk orang lain (dikirim ulang) tidak disimpan', () async {
+    final e = gmail.emails['livin_qris']!;
+    gmail.emails['livin_qris'] = EmailMessage(
+        id: e.id,
+        sender: e.sender,
+        subject: e.subject,
+        body: e.body,
+        authResults: e.authResults,
+        to: const ['orang.lain@example.com']);
+    final r = await run();
+    expect((r.inserted, r.ignored, r.failed), (1, 2, 0));
+    expect(repo.transactions.keys, ['livin_transfer']);
+    expect(repo.failures, isEmpty);
   });
 
   test('akun Gmail berbeda berhenti sebelum fetch', () async {
@@ -330,6 +346,13 @@ void main() {
     expect(r.error, isNotNull);
     expect(gmail.queries, isEmpty);
     gmail.address = 'Saya@googlemail.com';
+    gmail.emails.updateAll((_, e) => EmailMessage(
+        id: e.id,
+        sender: e.sender,
+        subject: e.subject,
+        body: e.body,
+        authResults: e.authResults,
+        to: const ['saya@gmail.com']));
     r = await service().run(userEmail: 'saya@gmail.com');
     expect(r.inserted, 2);
   });

@@ -5,6 +5,9 @@ import 'package:expense_tracker/parsers/parser_registry.dart';
 import 'package:expense_tracker/parsers/text_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Akun fiktif penerima semua fixture.
+const account = 'saya@example.com';
+
 EmailMessage fixture(String name) {
   final text = File('test/fixtures/$name.txt').readAsStringSync();
   final split = text.indexOf('\n\n');
@@ -15,6 +18,7 @@ EmailMessage fixture(String name) {
     subject: head[1].substring('Subject: '.length),
     body: text.substring(split + 2),
     authResults: auth(head[0].substring('From: '.length)),
+    to: const [account],
   );
 }
 
@@ -24,7 +28,7 @@ String auth(String sender) =>
     'header.s=s1; dmarc=pass (p=REJECT) header.from=${sender.split('@').last.replaceAll('>', '')}';
 
 ParsedTransaction parsed(String name) {
-  final r = const ParserRegistry().parse(fixture(name));
+  final r = const ParserRegistry().parse(fixture(name), account: account);
   expect(r, isA<Parsed>(), reason: r is ParseFailed ? r.reason : null);
   return (r as Parsed).transaction;
 }
@@ -140,13 +144,18 @@ void main() {
 
   test('Livin tidak berhasil & blu transaksi masuk diabaikan', () {
     for (final name in ['livin_gagal', 'blu_masuk']) {
-      expect(const ParserRegistry().parse(fixture(name)), isA<Ignored>(), reason: name);
+      expect(const ParserRegistry().parse(fixture(name), account: account), isA<Ignored>(), reason: name);
     }
   });
 
   ParserResult run(String sender, String subject, [String body = '']) => const ParserRegistry()
       .parse(EmailMessage(
-          id: 'x', sender: sender, subject: subject, body: body, authResults: auth(sender)));
+          id: 'x',
+          sender: sender,
+          subject: subject,
+          body: body,
+          authResults: auth(sender),
+          to: const [account]), account: account);
 
   test('promo blu, dan notifikasi akun Livin diabaikan', () {
     expect(run('announcement@info.blubybcadigital.id', 'Promo'), isA<Ignored>());
@@ -166,10 +175,63 @@ void main() {
     expect(run('info@jago.com', 'Apa pun', 'Rp 10.000'), isA<Ignored>());
   });
 
+  group('penerima', () {
+    final base = fixture('livin_qris');
+    ParserResult send(List<String> to, [String mine = 'budi.contoh@gmail.com']) =>
+        const ParserRegistry().parse(
+            EmailMessage(
+                id: 'x',
+                sender: base.sender,
+                subject: base.subject,
+                body: base.body,
+                authResults: base.authResults,
+                to: to),
+            account: mine);
+
+    test('akun sendiri lolos, termasuk variasi titik, +tag, googlemail', () {
+      for (final to in [
+        'budi.contoh@gmail.com',
+        'budicontoh@gmail.com',
+        'B.u.d.i.Contoh+bank@GMAIL.com',
+        'budi.contoh@googlemail.com',
+        'Budi <budi.contoh@gmail.com>',
+        '"Contoh, Budi" <budi.contoh@gmail.com>',
+        'lain@example.com, Budi <budi.contoh@gmail.com>',
+      ]) {
+        expect(send([to]), isA<Parsed>(), reason: to);
+      }
+    });
+
+    test('email untuk orang lain ditolak', () {
+      for (final to in [
+        <String>[],
+        ['orang.lain@gmail.com'],
+        ['budi.contoh@example.com'],
+        ['"budi.contoh@gmail.com" <orang.lain@gmail.com>'],
+        ['budi.contoh@gmail.com <orang.lain@gmail.com>'],
+        ['budi.contoh@gmail.com', 'orang.lain@gmail.com'],
+      ]) {
+        final r = send(to);
+        expect(r, isA<Ignored>(), reason: '$to');
+        expect((r as Ignored).reason, 'bukan untuk akun ini');
+      }
+    });
+
+    test('titik dan +tag tetap berarti di luar Gmail', () {
+      expect(send(['a.b@example.com'], 'ab@example.com'), isA<Ignored>());
+      expect(send(['ab+x@example.com'], 'ab@example.com'), isA<Ignored>());
+    });
+  });
+
   group('pengirim', () {
     final qris = fixture('wondr_qris');
     ParserResult send(String sender, String? results) => const ParserRegistry().parse(EmailMessage(
-        id: 'x', sender: sender, subject: qris.subject, body: qris.body, authResults: results));
+        id: 'x',
+        sender: sender,
+        subject: qris.subject,
+        body: qris.body,
+        authResults: results,
+        to: const [account]), account: account);
     final good = auth('wondr@bni.co.id');
 
     test('asli diterima, juga hanya DMARC atau hanya DKIM header.d', () {

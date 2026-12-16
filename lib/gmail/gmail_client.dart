@@ -96,6 +96,10 @@ class GmailClient {
       body: extractPlainText(msg.payload),
       // Yang pertama = tambahan Gmail; header di bawahnya bisa dipalsukan.
       authResults: header('authentication-results'),
+      to: [
+        for (final h in msg.payload?.headers ?? const <MessagePartHeader>[])
+          if (h.name?.toLowerCase() == 'to') h.value ?? ''
+      ],
       receivedAt: ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
     );
   }

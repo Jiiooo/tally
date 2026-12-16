@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../parsers/bank_parser.dart';
+import '../core/limits.dart';
 import '../core/wib.dart';
 import 'categorizer.dart';
 import 'models.dart';
@@ -94,13 +95,14 @@ class SupabaseLedgerRepository implements LedgerRepository {
   /// yang sama selama kategorinya belum dipilih user.
   @override
   Future<void> addMerchantRule(String pattern, String categoryId) async {
-    final key = normalizePattern(pattern);
+    String keyOf(String s) => clip(normalizePattern(s), maxRulePattern)!.trim();
+    final key = keyOf(pattern);
     await _db.from('merchant_rules').upsert(
         {'user_id': userId, 'pattern': key, 'category_id': categoryId},
         onConflict: 'user_id,pattern');
     final ids = [
       for (final t in await _autoMerchants())
-        if (normalizePattern(t.merchant) == key) t.id
+        if (keyOf(t.merchant) == key) t.id
     ];
     for (var i = 0; i < ids.length; i += 100) {
       await _db

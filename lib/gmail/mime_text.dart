@@ -5,6 +5,10 @@ import 'dart:convert';
 
 import 'package:googleapis/gmail/v1.dart';
 
+/// Batas byte yang di-decode per bagian; sisanya dipotong. Email bank jauh di
+/// bawah ini, sedangkan body raksasa bisa dikirim siapa saja.
+const maxBodyBytes = 256 * 1024;
+
 /// Body teks yang besar dikirim Gmail sebagai `attachmentId`: ambil datanya dan
 /// taruh di `body.data` agar [extractPlainText] bisa membacanya.
 Future<void> inlineAttachmentBodies(
@@ -46,7 +50,8 @@ String extractPlainText(MessagePart? payload) {
 }
 
 String _decode(MessagePart part) {
-  final bytes = part.body!.dataAsBytes;
+  var bytes = part.body!.dataAsBytes;
+  if (bytes.length > maxBodyBytes) bytes = bytes.sublist(0, maxBodyBytes);
   final contentType = part.headers
           ?.where((h) => h.name?.toLowerCase() == 'content-type')
           .firstOrNull
@@ -59,22 +64,61 @@ String _decode(MessagePart part) {
   return utf8.decode(bytes, allowMalformed: true);
 }
 
+final _rawBlockOpen = RegExp(r'(head|style|script|title)\b', caseSensitive: false);
+final _lineTag =
+    RegExp(r'/?(br|p|div|tr|td|th|table|h[1-6]|li|ul|ol)\b', caseSensitive: false);
+/// `<` yang tidak diikuti ini adalah teks biasa ("1 < 2"), bukan tag.
+final _tagStart = RegExp(r'[a-zA-Z/!?]');
+final _whitespace = RegExp(r'\s+');
+
 /// Strip HTML; batas blok/sel menjadi baris baru agar label dan nilai terpisah.
+///
+/// Pemindai satu lintasan, bukan regex: HTML berasal dari pengirim mana pun, dan
+/// pembuka tanpa penutup membuat regex backtracking kuadratik. Setiap penutup
+/// yang ternyata tidak ada dicari sekali saja.
 String htmlToText(String html) {
-  final text = html
-      .replaceAll(RegExp(r'<!--.*?-->', dotAll: true), ' ')
-      .replaceAll(
-          RegExp(r'<(head|style|script|title)\b[^>]*>.*?</\1\s*>',
-              dotAll: true, caseSensitive: false),
-          ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .replaceAll(
-          RegExp(r'</?(br|p|div|tr|td|th|table|h[1-6]|li|ul|ol)\b[^>]*>', caseSensitive: false),
-          '\n')
-      .replaceAll(RegExp(r'<[^>]*>'), '');
-  return _unescape(text)
+  final out = StringBuffer();
+  void text(int from, [int? to]) =>
+      out.write(html.substring(from, to).replaceAll(_whitespace, ' '));
+  final unclosed = <String>{};
+  var copied = 0; // awal teks yang belum ditulis
+  var at = 0; // posisi pencarian '<'
+  while (true) {
+    final open = html.indexOf('<', at);
+    if (open < 0) break;
+    if (_tagStart.matchAsPrefix(html, open + 1) == null) {
+      at = open + 1;
+      continue;
+    }
+    int? end; // posisi sesudah konstruksi yang dibuang
+    var replacement = ' ';
+    if (html.startsWith('<!--', open) && !unclosed.contains('<!--')) {
+      final close = html.indexOf('-->', open + 4);
+      close < 0 ? unclosed.add('<!--') : end = close + 3;
+    }
+    if (end == null) {
+      final gt = html.indexOf('>', open + 1);
+      if (gt < 0) break; // tidak ada tag lagi
+      final name = _rawBlockOpen.matchAsPrefix(html, open + 1)?.group(1)?.toLowerCase();
+      if (name != null && !unclosed.contains(name)) {
+        final closing = RegExp('</$name\\s*>', caseSensitive: false)
+            .allMatches(html, gt + 1)
+            .firstOrNull;
+        closing == null ? unclosed.add(name) : end = closing.end;
+      }
+      if (end == null) {
+        end = gt + 1;
+        replacement = _lineTag.matchAsPrefix(html, open + 1) != null ? '\n' : '';
+      }
+    }
+    text(copied, open);
+    out.write(replacement);
+    copied = at = end;
+  }
+  text(copied);
+  return _unescape(out.toString())
       .split('\n')
-      .map((l) => l.replaceAll(RegExp(r'[  ]+'), ' ').trim())
+      .map((l) => l.replaceAll(RegExp('[  ]+'), ' ').trim())
       .where((l) => l.isNotEmpty)
       .join('\n');
 }

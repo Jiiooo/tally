@@ -14,6 +14,19 @@ enum Direction {
   final String db;
 }
 
+/// Bentuk baku alamat untuk dibandingkan: huruf kecil, `googlemail.com` sama
+/// dengan `gmail.com`, dan untuk Gmail titik serta `+tag` tidak berarti.
+String normalizeEmail(String email) {
+  final s = email.trim().toLowerCase();
+  final at = s.lastIndexOf('@');
+  if (at < 0) return s;
+  var local = s.substring(0, at);
+  var domain = s.substring(at + 1);
+  if (domain == 'googlemail.com') domain = 'gmail.com';
+  if (domain == 'gmail.com') local = local.split('+').first.replaceAll('.', '');
+  return '$local@$domain';
+}
+
 class EmailMessage {
   const EmailMessage({
     required this.id,
@@ -22,6 +35,7 @@ class EmailMessage {
     required this.body,
     this.receivedAt,
     this.authResults,
+    this.to = const [],
   });
 
   final String id;
@@ -36,6 +50,24 @@ class EmailMessage {
 
   /// Header `Authentication-Results` teratas (ditambahkan Gmail).
   final String? authResults;
+
+  /// Semua header `To` (ditandatangani DKIM pengirim). `Delivered-To` sengaja
+  /// tidak dipakai: Gmail mengisinya dengan kotak surat ini juga untuk email
+  /// bank orang lain yang dikirim ulang ke sini.
+  final List<String> to;
+
+  /// Setiap header `To` harus memuat [account]. Semua header diperiksa karena
+  /// DKIM menandatangani yang terbawah; header tambahan di atasnya bisa dipalsukan.
+  bool isAddressedTo(String account) {
+    final mine = normalizeEmail(account);
+    bool includesMine(String header) => header
+        // Nama tampilan berkutip bisa memuat alamat atau koma.
+        .replaceAll(RegExp(r'"(?:[^"\\]|\\.)*"'), '')
+        .split(',')
+        .map((part) => RegExp(r'<([^<>]*)>').firstMatch(part)?.group(1) ?? part)
+        .any((address) => normalizeEmail(address) == mine);
+    return mine.isNotEmpty && to.isNotEmpty && to.every(includesMine);
+  }
 
   /// Alamat pengirim, ketat: `<...>` harus di akhir header, atau seluruh header
   /// berupa satu alamat. Selain itu `''` (ditolak).

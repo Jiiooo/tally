@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/limits.dart';
 import '../../sync/sync_controller.dart';
 
 /// Nama lain milik sendiri: transfer ke nama ini tidak dihitung pengeluaran.
@@ -51,6 +52,7 @@ class _AliasSectionState extends State<AliasSection> {
         const SizedBox(height: 8),
         TextField(
           controller: _input,
+          maxLength: maxAlias,
           textCapitalization: TextCapitalization.characters,
           onSubmitted: (_) => _add(),
           decoration: InputDecoration(

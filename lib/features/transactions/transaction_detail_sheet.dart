@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/category_style.dart';
 import '../../core/formatters.dart';
+import '../../core/limits.dart';
 import '../../data/categorizer.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
@@ -124,6 +125,7 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
           const SizedBox(height: 16),
           TextField(
             controller: _note,
+            maxLength: maxNote,
             minLines: 1,
             maxLines: 3,
             textCapitalization: TextCapitalization.sentences,

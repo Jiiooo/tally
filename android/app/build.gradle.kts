@@ -1,8 +1,18 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Kunci release: android/key.properties (gitignored), lihat key.properties.example.
+val keyPropertiesFile = rootProject.file("key.properties")
+val keyProperties = Properties().apply {
+    if (keyPropertiesFile.exists()) keyPropertiesFile.inputStream().use { load(it) }
+}
+val missingKeys = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .filter { keyProperties.getProperty(it).isNullOrBlank() }
 
 android {
     namespace = "com.jiiooo.expense_tracker"
@@ -29,11 +39,32 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (missingKeys.isEmpty()) {
+            create("release") {
+                storeFile = file(keyProperties.getProperty("storeFile"))
+                storePassword = keyProperties.getProperty("storePassword")
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Tidak pernah jatuh ke debug key; lihat preReleaseBuild di bawah.
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    val missing = missingKeys
+    doFirst {
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "Build release butuh android/key.properties (belum diisi: " +
+                    "${missing.joinToString()}). Lihat README.md bagian 'Signing release'.")
         }
     }
 }
