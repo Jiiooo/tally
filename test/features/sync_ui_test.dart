@@ -125,4 +125,14 @@ void main() {
     expect(calls, [false, true]);
     expect(find.text('Sinkronkan'), findsOneWidget);
   });
+
+  // Regression: ISSUE-002 — "Sinkron terakhir" memakai zona perangkat, bukan WIB
+  // Found by /qa on 2026-12-16
+  testWidgets('Sinkron terakhir ditampilkan dalam WIB', (tester) async {
+    repo.synced = DateTime.utc(2026, 12, 15, 3);
+    await tester.pumpWidget(app(const SettingsScreen()));
+    await tester.element(find.byType(SettingsScreen)).read<SyncController>().load();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('10:00'), findsOneWidget);
+  });
 }

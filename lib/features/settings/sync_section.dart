@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
+import '../../core/wib.dart';
 import '../../sync/sync_controller.dart';
 
 /// Sinkronisasi Gmail: tombol manual, waktu terakhir, dan hasil run.
@@ -13,7 +14,7 @@ class SyncSection extends StatelessWidget {
     final c = context.watch<SyncController>();
     final theme = Theme.of(context);
     final result = c.result;
-    final last = c.lastSyncedAt?.toLocal();
+    final last = c.lastSyncedAt == null ? null : toWib(c.lastSyncedAt!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
