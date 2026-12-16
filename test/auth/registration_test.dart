@@ -119,6 +119,18 @@ void main() {
       expect(find.text("Mendukung Livin' Mandiri, wondr BNI, dan blu BCA Digital."), findsOneWidget);
     });
 
+    testWidgets('catatan uji memakai permukaan netral dengan ikon info', (tester) async {
+      await pump(tester);
+      await tester.ensureVisible(find.text('Daftar dengan Google'));
+      await tester.tap(find.text('Daftar dengan Google'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.info_outline), findsOneWidget);
+      final box = tester.widget<Container>(find
+          .ancestor(of: find.textContaining('masih diuji'), matching: find.byType(Container))
+          .first);
+      expect((box.decoration! as BoxDecoration).color, AppTheme.light().colorScheme.surfaceContainer);
+    });
+
     testWidgets('huruf 1.3x di layar kecil tidak meluap', (tester) async {
       await pump(tester, textScale: 1.3);
       expect(tester.takeException(), isNull);

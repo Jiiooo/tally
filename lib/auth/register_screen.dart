@@ -53,12 +53,18 @@ class RegisterScreen extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                      color: cs.secondaryContainer, borderRadius: BorderRadius.circular(14)),
-                  child: Text(
-                    'Aplikasi masih diuji. Sebelum Gmail bisa dibaca, pemilik aplikasi harus '
-                    'menambahkan alamat Gmail-mu sebagai pengguna uji.',
-                    style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSecondaryContainer),
-                  ),
+                      color: cs.surfaceContainer, borderRadius: BorderRadius.circular(14)),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(Icons.info_outline, color: cs.onSurfaceVariant, semanticLabel: 'Info'),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Aplikasi masih diuji. Sebelum Gmail bisa dibaca, pemilik aplikasi harus '
+                        'menambahkan alamat Gmail-mu sebagai pengguna uji.',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                  ]),
                 ),
               ],
             ),
