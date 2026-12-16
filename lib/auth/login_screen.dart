@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/category_style.dart';
+import '../core/formatters.dart';
+import '../core/theme.dart';
+import '../data/models.dart';
 import 'auth_provider.dart';
 import 'register_screen.dart';
 import 'registration.dart';
@@ -34,6 +38,10 @@ class LoginScreen extends StatelessWidget {
               Text('Mendukung Livin\' Mandiri, wondr BNI, dan blu BCA Digital.',
                   style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
               const Spacer(),
+              const SizedBox(height: 24),
+              const _SampleTransaction(),
+              const Spacer(),
+              const SizedBox(height: 24),
               GoogleButton(
                 label: 'Masuk dengan Google',
                 busy: auth.isLoading,
@@ -110,6 +118,43 @@ class GoogleButton extends StatelessWidget {
           : Image.asset('assets/images/google_g.png',
               width: 18, height: 18, excludeFromSemantics: true),
       label: Text(label),
+    );
+  }
+}
+
+/// Contoh fiktif hasil catatan otomatis. Bentuknya mengikuti baris transaksi,
+/// tapi tidak bisa diketuk.
+class _SampleTransaction extends StatelessWidget {
+  const _SampleTransaction();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final small = theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    return MergeSemantics(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Contoh', style: small),
+        const SizedBox(height: 4),
+        const Divider(),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const CategoryAvatar(
+                Category(id: '', name: 'Makan & Minum', icon: 'restaurant', color: '#D9822B')),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Warung Bu Tini', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 2),
+                Text('QRIS · Mandiri · 19:07', style: small),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Text(Fmt.rupiah(37000), style: theme.textTheme.amountRow),
+          ]),
+        ),
+        const Divider(),
+      ]),
     );
   }
 }

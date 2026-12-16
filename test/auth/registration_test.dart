@@ -138,6 +138,13 @@ void main() {
       expect((image.image as AssetImage).assetName, 'assets/images/google_g.png');
     });
 
+    testWidgets('Masuk menampilkan satu contoh transaksi berlabel Contoh', (tester) async {
+      await pump(tester);
+      expect(find.text('Contoh'), findsOneWidget);
+      expect(find.text('Warung Bu Tini'), findsOneWidget);
+      expect(find.text('Rp 37.000'), findsOneWidget);
+    });
+
     testWidgets('huruf 1.3x di layar kecil tidak meluap', (tester) async {
       await pump(tester, textScale: 1.3);
       expect(tester.takeException(), isNull);
