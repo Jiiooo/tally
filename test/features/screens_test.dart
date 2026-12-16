@@ -278,6 +278,23 @@ void main() {
         isNull);
   });
 
+  // Regression: ISSUE-001 — input jam 13-23 ditolak bila perangkat berformat 12 jam
+  // Found by /qa on 2026-12-16
+  testWidgets('Tambah manual: jam 15 bisa diketik di perangkat berformat 12 jam',
+      (tester) async {
+    await pump(tester, Scaffold(body: ManualFormSheet(ledger: ledger)));
+    await tester.tap(find.byIcon(Icons.schedule));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.keyboard_outlined));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)).first, '15');
+    await tester.tap(find.text('OKE'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('15:00'), findsOneWidget);
+  });
+
   testWidgets('Detail: merchant pendek tidak bisa jadi aturan', (tester) async {
     repo.items = [txn('s', 1000, DateTime(2026, 12, 15), merchant: 'BCA')];
     await openDetail(tester, 'BCA');

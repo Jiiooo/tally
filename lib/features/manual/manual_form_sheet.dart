@@ -74,7 +74,14 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
   }
 
   Future<void> _pickTime() async {
-    final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(_at));
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_at),
+      // Locale id menampilkan jam 24; tanpa ini input ketik menolak 13-23 bila
+      // perangkat diatur 12 jam.
+      builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true), child: child!),
+    );
     if (t != null && mounted) {
       setState(() => _at = DateTime(_at.year, _at.month, _at.day, t.hour, t.minute));
     }
