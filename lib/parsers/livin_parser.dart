@@ -44,8 +44,16 @@ class LivinParser extends BankParser {
     // Dibayarkan", dan "Nominal Transaksi" tidak ada.
     final paid = parseRupiah(body.value('Total Dibayarkan'));
     final nominal = parseRupiah(body.value(amountLabel));
-    final amount = paid ?? (nominal == null ? null : nominal + fee);
+    final total = parseRupiah(body.value('Total Transaksi'));
+    if (paid == null &&
+        total != null &&
+        nominal != null &&
+        (total - nominal - fee).abs() > 0.005) {
+      return const ParseFailed('"Total Transaksi" tidak cocok dengan nominal + biaya');
+    }
+    final amount = paid ?? total ?? (nominal == null ? null : nominal + fee);
     if (amount == null) return ParseFailed('"$amountLabel" tidak ditemukan');
+    if (amount <= 0) return const ParseFailed('nominal tidak valid');
     final at = parseIndonesianDateTime(body.value('Tanggal'), body.value('Jam'));
     if (at == null) return const ParseFailed('tanggal/jam tidak terbaca');
 

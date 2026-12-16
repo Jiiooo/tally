@@ -17,7 +17,9 @@ class ParserRegistry {
   /// diabaikan.
   ParserResult parse(EmailMessage email) {
     for (final p in parsers) {
-      if (p.senders.contains(email.senderAddress)) return p.parse(email);
+      if (!p.senders.contains(email.senderAddress)) continue;
+      if (!email.isAuthenticated) return const Ignored('pengirim tidak terverifikasi');
+      return p.parse(email);
     }
     return const Ignored('pengirim tidak dikenal');
   }

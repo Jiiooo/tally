@@ -33,8 +33,9 @@ class _GmailDebugSectionState extends State<GmailDebugSection> {
           _registry.senders, DateTime.now().subtract(const Duration(days: 90))));
       final results = <(EmailMessage, ParserResult)>[];
       for (var i = 0; i < ids.length; i += 4) {
-        final batch = await Future.wait(ids.skip(i).take(4).map(client.fetch));
-        results.addAll([for (final m in batch) (m, _registry.parse(m))]);
+        final reader = client;
+        results.addAll(await Future.wait(
+            ids.skip(i).take(4).map((id) => _read(reader, id))));
         if (mounted) setState(() => _report = 'Membaca ${results.length}/${ids.length}…');
       }
       if (mounted) setState(() => _report = _summary(results));
@@ -49,6 +50,23 @@ class _GmailDebugSectionState extends State<GmailDebugSection> {
     }
   }
 
+  /// Satu email yang gagal diambil tidak membatalkan seluruh run; masalah
+  /// token tetap dilempar.
+  static Future<(EmailMessage, ParserResult)> _read(GmailClient client, String id) async {
+    try {
+      final email = await client.fetch(id);
+      return (email, _registry.parse(email));
+    } on AccessDeniedException {
+      rethrow;
+    } catch (e) {
+      if (e is DetailedApiRequestError && e.status == 401) rethrow;
+      return (
+        EmailMessage(id: id, sender: '', subject: '(tidak bisa diambil)', body: ''),
+        ParseFailed('${e.runtimeType}'),
+      );
+    }
+  }
+
   static String _summary(List<(EmailMessage, ParserResult)> results) {
     final ok = results.where((r) => r.$2 is Parsed).length;
     final ignored = results.where((r) => r.$2 is Ignored).length;
@@ -56,7 +74,13 @@ class _GmailDebugSectionState extends State<GmailDebugSection> {
     final out = StringBuffer()
       ..writeln('${results.length} email bank (90 hari)')
       ..writeln('Berhasil $ok · Diabaikan $ignored · Gagal ${failed.length}')
-      ..writeln('\nPer bank (jumlah, contoh terbaru):');
+      ..writeln('\nAlasan diabaikan:');
+    final reasons = <String, int>{};
+    for (final (_, result) in results) {
+      if (result case Ignored(:final reason)) reasons[reason] = (reasons[reason] ?? 0) + 1;
+    }
+    reasons.forEach((reason, n) => out.writeln('$reason: $n'));
+    out.writeln('\nPer bank (jumlah, contoh terbaru):');
     for (final bank in Bank.values) {
       final mine = results
           .where((r) => r.$2 is Parsed && (r.$2 as Parsed).transaction.bank == bank)
@@ -70,12 +94,7 @@ class _GmailDebugSectionState extends State<GmailDebugSection> {
     }
     if (failed.isNotEmpty) {
       out.writeln('\nGagal (maks. 10):');
-      // Jago paling akhir: stub-nya menggagalkan semua email, termasuk promo.
-      final ordered = [
-        ...failed.where((r) => r.$1.senderAddress != 'info@jago.com'),
-        ...failed.where((r) => r.$1.senderAddress == 'info@jago.com'),
-      ];
-      for (final (email, result) in ordered.take(10)) {
+      for (final (email, result) in failed.take(10)) {
         final at = email.receivedAt;
         out.writeln('${_line(email, result)}'
             '${at == null ? '' : ' · diterima ${Fmt.date(at.toLocal())}'}');

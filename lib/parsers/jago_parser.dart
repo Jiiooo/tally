@@ -8,5 +8,5 @@ class JagoParser extends BankParser {
   List<String> get senders => const ['info@jago.com'];
 
   @override
-  ParserResult parse(EmailMessage email) => const ParseFailed('format Jago belum diketahui');
+  ParserResult parse(EmailMessage email) => const Ignored('format Jago belum diketahui');
 }

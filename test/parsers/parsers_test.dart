@@ -14,8 +14,14 @@ EmailMessage fixture(String name) {
     sender: head[0].substring('From: '.length),
     subject: head[1].substring('Subject: '.length),
     body: text.substring(split + 2),
+    authResults: auth(head[0].substring('From: '.length)),
   );
 }
+
+/// Header sintetis seperti yang ditambahkan Gmail untuk pengirim asli.
+String auth(String sender) =>
+    'mx.google.com; dkim=pass header.i=@${sender.split('@').last.replaceAll('>', '')} '
+    'header.s=s1; dmarc=pass (p=REJECT) header.from=${sender.split('@').last.replaceAll('>', '')}';
 
 ParsedTransaction parsed(String name) {
   final r = const ParserRegistry().parse(fixture(name));
@@ -125,7 +131,8 @@ void main() {
   });
 
   ParserResult run(String sender, String subject, [String body = '']) => const ParserRegistry()
-      .parse(EmailMessage(id: 'x', sender: sender, subject: subject, body: body));
+      .parse(EmailMessage(
+          id: 'x', sender: sender, subject: subject, body: body, authResults: auth(sender)));
 
   test('promo blu, notifikasi akun Livin, dan pengembalian dana diabaikan', () {
     expect(run('announcement@info.blubybcadigital.id', 'Promo'), isA<Ignored>());
@@ -138,8 +145,79 @@ void main() {
     expect(run('wondr <wondr@bni.co.id>', 'Transaksi berhasil!'), isA<ParseFailed>());
   });
 
-  test('Jago selalu gagal parse', () {
-    expect(run('info@jago.com', 'Apa pun', 'Rp 10.000'), isA<ParseFailed>());
+  test('Jago diabaikan sampai formatnya diketahui', () {
+    expect(run('info@jago.com', 'Apa pun', 'Rp 10.000'), isA<Ignored>());
+  });
+
+  group('pengirim', () {
+    final qris = fixture('wondr_qris');
+    ParserResult send(String sender, String? results) => const ParserRegistry().parse(EmailMessage(
+        id: 'x', sender: sender, subject: qris.subject, body: qris.body, authResults: results));
+    final good = auth('wondr@bni.co.id');
+
+    test('asli diterima, juga hanya DMARC atau hanya DKIM header.d', () {
+      expect(send('wondr <wondr@bni.co.id>', good), isA<Parsed>());
+      expect(send('wondr@bni.co.id', 'mx.google.com; dmarc=pass header.from=bni.co.id'),
+          isA<Parsed>());
+      expect(send('wondr@bni.co.id', 'mx.google.com; dkim=pass header.d=bni.co.id'),
+          isA<Parsed>());
+    });
+
+    test('alamat bank di display name ditolak', () {
+      for (final from in [
+        '"x <wondr@bni.co.id>" <evil@x.com>',
+        '<evil@x.com> (<wondr@bni.co.id>)',
+        'wondr@bni.co.id <evil@x.com>',
+        'evil@x.com@wondr@bni.co.id',
+      ]) {
+        expect(send(from, good), isA<Ignored>(), reason: from);
+      }
+    });
+
+    test('tanpa hasil autentikasi yang lulus ditolak', () {
+      for (final results in [
+        null,
+        'mx.google.com; dmarc=fail header.from=bni.co.id; dkim=pass header.i=@x.com',
+        'mx.google.com; dmarc=pass header.from=x.com',
+        'mx.google.com; dkim=pass header.i=@evilbni.co.id',
+        'mx.evil.com; dmarc=pass header.from=bni.co.id',
+      ]) {
+        final r = send('wondr@bni.co.id', results);
+        expect((r as Ignored).reason, 'pengirim tidak terverifikasi', reason: results);
+      }
+    });
+  });
+
+  test('nominal nol atau negatif = gagal parse', () {
+    final qris = fixture('wondr_qris');
+    for (final total in ['Rp0', '-Rp37.000', 'Rp -37.000']) {
+      expect(
+          run('wondr@bni.co.id', qris.subject,
+              qris.body.replaceFirst('| Total | Rp37.000 |', '| Total | $total |')),
+          isA<ParseFailed>(),
+          reason: total);
+    }
+    expect(parseRupiah('-Rp 5.000'), isNull);
+    expect(parseRupiah('Rp -5.000'), isNull);
+    expect(parseRupiah('Rp 1.2345'), isNull);
+    expect(parseRupiah('Rp37.000.'), 37000);
+  });
+
+  test('Livin: Total Transaksi tidak cocok = gagal parse', () {
+    final f = fixture('livin_bifast');
+    expect(
+        run(f.sender, f.subject, f.body.replaceFirst('Rp 502.500,00', 'Rp 600.000,00')),
+        isA<ParseFailed>());
+  });
+
+  test('wondr uang masuk tidak jadi pengeluaran', () {
+    final f = fixture('wondr_transfer');
+    expect(run(f.sender, 'Transfer berhasil diterima', f.body), isA<Ignored>());
+  });
+
+  test('tanggal mustahil ditolak, zona tidak peka huruf besar', () {
+    expect(parseIndonesianDateTime('31 Feb 2026', '10:00:00 WIB'), isNull);
+    expect(parseIndonesianDateTime('1 Des 2026', '10:00:00 wita'), DateTime.utc(2026, 12, 1, 2));
   });
 
   test('parsing Rupiah', () {

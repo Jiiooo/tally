@@ -14,12 +14,13 @@ class WondrParser extends BankParser {
     if (subject.contains('gagal') || subject.contains('tidak berhasil')) {
       return const Ignored('transaksi tidak berhasil');
     }
+    if (subject.contains('masuk') || subject.contains('terima')) {
+      return const Ignored('uang masuk');
+    }
     final isTransfer = subject.contains('transfer berhasil');
     if (!isTransfer && !subject.contains('transaksi berhasil')) {
       final looksLikeTx = body.value('Reference ID') != null &&
-          parseRupiah(body.value('Total')) != null &&
-          !subject.contains('masuk') &&
-          !subject.contains('terima');
+          parseRupiah(body.value('Total')) != null;
       return looksLikeTx
           ? const ParseFailed('jenis transaksi belum dikenal')
           : const Ignored('bukan email transaksi');
@@ -28,6 +29,7 @@ class WondrParser extends BankParser {
     // `Total` = yang keluar dari rekening (sudah termasuk biaya admin).
     final amount = parseRupiah(body.value('Total'));
     if (amount == null) return const ParseFailed('"Total" tidak ditemukan');
+    if (amount <= 0) return const ParseFailed('nominal tidak valid');
     final feeText = body.value('Biaya admin');
     final fee = feeText == null ? 0.0 : parseRupiah(feeText);
     if (fee == null) return const ParseFailed('biaya tidak terbaca');

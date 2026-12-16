@@ -59,6 +59,8 @@ class GmailClient {
       sender: header('from'),
       subject: header('subject'),
       body: extractPlainText(msg.payload),
+      // Yang pertama = tambahan Gmail; header di bawahnya bisa dipalsukan.
+      authResults: header('authentication-results'),
       receivedAt: ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
     );
   }

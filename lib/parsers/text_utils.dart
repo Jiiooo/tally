@@ -50,10 +50,12 @@ class EmailLines {
   }
 }
 
-/// `Rp 147.000,00`, `Rp37.000`, `IDR 305.146,00` -> angka.
+/// `Rp 147.000,00`, `Rp37.000`, `IDR 305.146,00` -> angka. Nominal negatif atau
+/// pemisah ribuan yang janggal -> null. Nol sah (biaya), parser menolaknya
+/// sebagai jumlah transaksi.
 double? parseRupiah(String? text) {
   if (text == null) return null;
-  final m = RegExp(r'(?:Rp|IDR)\.?\s*(\d{1,3}(?:\.\d{3})*|\d+)(,\d{1,2})?(?!\d)', caseSensitive: false)
+  final m = RegExp(r'(?<![-−]\s*)(?:Rp|IDR)\.?\s*(\d{1,3}(?:\.\d{3})*|\d+)(,\d{1,2})?(?![.,]?\d)', caseSensitive: false)
       .firstMatch(text);
   if (m == null) return null;
   return double.parse('${m[1]!.replaceAll('.', '')}${(m[2] ?? '').replaceAll(',', '.')}');
@@ -70,7 +72,8 @@ const _months = {
 DateTime? parseIndonesianDateTime(String? date, String? time) {
   if (date == null || time == null) return null;
   final d = RegExp(r'(\d{1,2})[\s-]+([A-Za-z]{3,})[\s-]+(\d{4})').firstMatch(date);
-  final t = RegExp(r'(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*(WIB|WITA|WIT)?').firstMatch(time);
+  final t = RegExp(r'(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?\s*(WIB|WITA|WIT)?', caseSensitive: false)
+      .firstMatch(time);
   if (d == null || t == null) return null;
   final month = _months[d[2]!.substring(0, 3).toLowerCase()];
   if (month == null) return null;
@@ -78,7 +81,9 @@ DateTime? parseIndonesianDateTime(String? date, String? time) {
   final hour = int.parse(t[1]!);
   final minute = int.parse(t[2]!);
   if (day < 1 || day > 31 || hour > 23 || minute > 59) return null;
-  final offset = switch (t[4]) { 'WITA' => 8, 'WIT' => 9, _ => 7 };
-  return DateTime.utc(
-      int.parse(d[3]!), month, day, hour - offset, minute, int.parse(t[3] ?? '0'));
+  final year = int.parse(d[3]!);
+  // 31 Feb dsb. tidak boleh bergeser diam-diam ke bulan berikutnya.
+  if (DateTime.utc(year, month, day).day != day) return null;
+  final offset = switch (t[4]?.toUpperCase()) { 'WITA' => 8, 'WIT' => 9, _ => 7 };
+  return DateTime.utc(year, month, day, hour - offset, minute, int.parse(t[3] ?? '0'));
 }

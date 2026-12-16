@@ -24,6 +24,7 @@ class BluParser extends BankParser {
 
     final amount = parseRupiah(body.value('Total Bayar'));
     if (amount == null) return const ParseFailed('"Total Bayar" tidak ditemukan');
+    if (amount <= 0) return const ParseFailed('nominal tidak valid');
     final dateTime = body.value('Tgl & Jam Transaksi');
     final at = parseIndonesianDateTime(dateTime, dateTime?.split(RegExp(r'\d{4} ')).last);
     if (at == null) return const ParseFailed('tanggal/jam tidak terbaca');

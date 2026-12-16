@@ -12,6 +12,7 @@ class EmailMessage {
     required this.subject,
     required this.body,
     this.receivedAt,
+    this.authResults,
   });
 
   final String id;
@@ -24,9 +25,41 @@ class EmailMessage {
   final String body;
   final DateTime? receivedAt;
 
+  /// Header `Authentication-Results` teratas (ditambahkan Gmail).
+  final String? authResults;
+
+  /// Alamat pengirim, ketat: `<...>` harus di akhir header, atau seluruh header
+  /// berupa satu alamat. Selain itu `''` (ditolak).
   String get senderAddress {
-    final m = RegExp(r'<([^>]*)>').firstMatch(sender);
-    return (m?.group(1) ?? sender).trim().toLowerCase();
+    final s = sender.trim();
+    final angle = RegExp(r'<([^<>]*)>$').firstMatch(s);
+    final address = (angle?.group(1) ?? s).trim().toLowerCase();
+    return RegExp(r'^[^\s<>@",]+@[^\s<>@",]+$').hasMatch(address) ? address : '';
+  }
+
+  /// Gmail menyatakan pengirim asli: `dmarc=pass` untuk domain pengirim, atau
+  /// `dkim=pass` yang ditandatangani domain tersebut.
+  bool get isAuthenticated {
+    final results = authResults?.toLowerCase().trim();
+    final address = senderAddress;
+    if (results == null || address.isEmpty) return false;
+    if (!results.startsWith('mx.google.com;')) return false;
+    final domain = address.split('@').last;
+    bool aligned(String? d) => d != null && (d == domain || d.endsWith('.$domain'));
+    for (final part in results.split(';')) {
+      final clause = part.trim();
+      if (clause.startsWith('dmarc=pass')) {
+        final from = RegExp(r'header\.from=([a-z0-9.-]+)').firstMatch(clause)?.group(1);
+        if (from != null && (domain == from || domain.endsWith('.$from'))) return true;
+      }
+      if (clause.startsWith('dkim=pass') &&
+          RegExp(r'header\.(?:d=|i=[^\s@]*@)([a-z0-9.-]+)')
+              .allMatches(clause)
+              .any((m) => aligned(m.group(1)))) {
+        return true;
+      }
+    }
+    return false;
   }
 }
 
