@@ -47,7 +47,7 @@ class SyncSection extends StatelessWidget {
             ),
           ] else if (result.needsAuth)
             Text(
-              'Izin Gmail diperlukan. Ketuk Sinkronkan untuk memberi izin.',
+              result.error ?? 'Izin Gmail diperlukan. Ketuk Sinkronkan untuk memberi izin.',
               style: TextStyle(color: theme.colorScheme.error),
             )
           else ...[

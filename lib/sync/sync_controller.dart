@@ -92,7 +92,7 @@ class SyncController extends ChangeNotifier {
     try {
       await _switchAccount();
     } catch (e) {
-      result = SyncResult(error: 'Akun Gmail belum diganti. ${describeError(e)}');
+      result = SyncResult(error: 'Akun Gmail belum diganti. ${describeGmailAuthError(e)}');
       _notify();
       return;
     }

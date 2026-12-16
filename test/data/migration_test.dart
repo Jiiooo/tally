@@ -40,6 +40,15 @@ void main() {
     }
   });
 
+  test('migrasi 0600: hapus hanya catatan manual milik sendiri', () {
+    final sql = File('supabase/migrations/20261216000600_delete_manual_only.sql')
+        .readAsStringSync();
+    expect(sql, contains('grant delete on public.transactions to authenticated;'));
+    expect(sql, contains('drop policy "transactions_delete_own" on public.transactions;'));
+    expect(sql, contains("using (user_id = (select auth.uid()) and source = 'manual');"));
+    expect(sql, contains('before update of source on public.transactions'));
+  });
+
   test('clip memotong per code point', () {
     expect(clip('ab😀cd', 3), 'ab😀');
     expect(clip('ab', 3), 'ab');

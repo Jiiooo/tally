@@ -33,6 +33,27 @@ bool isPermanentMessageError(Object e) => switch (e) {
       _ => !isAuthError(e) && !_isNetworkError(e),
     };
 
+const gmailNotAllowedMessage = 'Akun ini belum diizinkan membaca Gmail. Minta pemilik aplikasi '
+    'menambahkan email-mu sebagai pengguna uji.';
+
+/// Untuk kegagalan saat meminta izin Gmail. Akun yang bukan test user ditolak
+/// Google dengan access_denied/403; bila halaman "Akses diblokir" hanya ditutup,
+/// yang diterima cuma "dibatalkan", jadi petunjuknya disertakan.
+String describeGmailAuthError(Object e) {
+  if (e is GoogleSignInException) {
+    final detail = '${e.description} ${e.details}';
+    if (detail.contains('access_denied') || RegExp(r'\b403\b').hasMatch(detail)) {
+      return gmailNotAllowedMessage;
+    }
+    if (e.code == GoogleSignInExceptionCode.canceled) {
+      return 'Izin Gmail belum diberikan. Bila Google menampilkan "Akses diblokir", minta '
+          'pemilik aplikasi menambahkan email-mu sebagai pengguna uji.';
+    }
+  }
+  if (e is AccessDeniedException) return gmailNotAllowedMessage;
+  return describeError(e);
+}
+
 /// Pesan tetap untuk UI. Teks exception tidak pernah ditampilkan atau di-log
 /// (bisa memuat data); hanya jenisnya.
 String describeError(Object e) {

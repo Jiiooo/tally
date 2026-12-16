@@ -30,7 +30,7 @@ class _AppShellState extends State<AppShell> {
     final ledger = context.read<LedgerController>();
     sync.addListener(_onSync);
     ledger.load();
-    _lifecycle = AppLifecycleListener(onResume: sync.sync);
+    _lifecycle = AppLifecycleListener(onResume: sync.sync, onHide: ledger.flushDeletes);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await sync.load();
       await sync.sync();

@@ -140,7 +140,10 @@ class SyncService {
         } catch (_) {
           // Token tetap akan ditolak dan diminta ulang pada run berikutnya.
         }
-        return result(needsAuth: true);
+        // Gagal saat user diminta memberi izin: beri tahu sebabnya.
+        return result(
+            needsAuth: true,
+            error: interactive && client == null ? describeGmailAuthError(e) : null);
       }
       return result(error: describeError(e));
     } finally {

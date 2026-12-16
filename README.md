@@ -50,6 +50,13 @@ Tanpa define, app menampilkan pesan "Konfigurasi belum diisi".
 ### 4. Bank Jago
 Belum ada contoh email transaksi Jago. Aktifkan notifikasi email transaksi di aplikasi Jago, lalu tambahkan fixture asli sebelum parser dibuat (jangan menebak format).
 
+## Menambah pengguna
+Selama OAuth consent screen mode **Testing**, orang lain baru bisa membaca Gmail-nya setelah didaftarkan:
+1. Google Cloud Console → project ini → **Google Auth Platform → Audience → Test users → Add users**, isi alamat Gmail mereka (maksimal **100** test user).
+2. Mereka memasang APK, ketuk **Daftar dengan Google**, lalu di Pengaturan ketuk **Sinkronkan** dan izinkan akses Gmail.
+
+Bila belum didaftarkan, Google menolak izin Gmail (`access_denied`). Izin test user kedaluwarsa tiap 7 hari. Untuk dibuka ke publik, scope `gmail.readonly` (restricted) wajib lolos **verifikasi Google** termasuk penilaian keamanan **CASA**.
+
 ## Perintah
 ```bash
 flutter analyze

@@ -20,6 +20,8 @@ abstract class LedgerRepository {
   Future<void> resolveFailure(String id);
   Future<void> reopenFailure(String id);
   Future<void> addManual(ManualEntry entry);
+  /// Hanya catatan manual; melempar bila tidak ada baris yang terhapus.
+  Future<void> deleteManualTransaction(String id);
 }
 
 class SupabaseLedgerRepository implements LedgerRepository {
@@ -159,4 +161,16 @@ class SupabaseLedgerRepository implements LedgerRepository {
         'source': 'manual',
         'gmail_message_id': e.gmailMessageId,
       }, onConflict: 'user_id,gmail_message_id', ignoreDuplicates: true);
+
+  @override
+  Future<void> deleteManualTransaction(String id) async {
+    final rows = await _db
+        .from('transactions')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', userId)
+        .eq('source', 'manual')
+        .select('id');
+    if (rows.isEmpty) throw StateError('tidak ada transaksi manual yang terhapus');
+  }
 }

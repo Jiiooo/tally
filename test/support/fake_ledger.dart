@@ -20,6 +20,7 @@ Txn txn(
   String? categoryId = 'food',
   bool internal = false,
   double fee = 0,
+  bool manual = false,
 }) =>
     Txn(
       id: id,
@@ -27,6 +28,7 @@ Txn txn(
       type: type,
       amount: amount,
       fee: fee,
+      manual: manual,
       occurredAt: at,
       merchant: merchant,
       categoryId: categoryId,
@@ -108,5 +110,11 @@ class FakeLedger implements LedgerRepository {
   Future<void> addManual(ManualEntry entry) async {
     _write('manual');
     added.add(entry);
+  }
+
+  @override
+  Future<void> deleteManualTransaction(String id) async {
+    _write('delete $id');
+    items = items.where((t) => t.id != id).toList();
   }
 }

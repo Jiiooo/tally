@@ -66,6 +66,43 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
     }
   }
 
+  Future<void> _delete() async {
+    final t = widget.txn;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus transaksi ini?'),
+        content: Text('${t.title}, ${Fmt.rupiah(t.amount)}, akan dihapus dari catatanmu.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    final ledger = widget.ledger;
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    final done = ledger.deleteLater(t.id);
+    messenger.hideCurrentSnackBar();
+    final bar = messenger.showSnackBar(SnackBar(
+      content: const Text('Transaksi dihapus'),
+      duration: LedgerController.undoWindow,
+      // Tanpa ini snackbar beraksi tidak pernah hilang sendiri.
+      persist: false,
+      action: SnackBarAction(label: 'Urungkan', onPressed: () => ledger.undoDelete(t.id)),
+    ));
+    final error = await done;
+    if (error != null) {
+      bar.close();
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = widget.txn;
@@ -148,6 +185,17 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
             onPressed: _saving ? null : _save,
             child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
           ),
+          // Transaksi dari email tidak bisa dihapus.
+          if (t.manual) ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                  foregroundColor: cs.error, minimumSize: const Size.fromHeight(48)),
+              onPressed: _saving ? null : _delete,
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Hapus transaksi'),
+            ),
+          ],
         ],
       ),
     );

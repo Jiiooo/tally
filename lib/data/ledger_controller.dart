@@ -17,7 +17,18 @@ class LedgerController extends ChangeNotifier {
   /// Jam dinding WIB.
   final DateTime Function() now;
 
-  List<Txn> transactions = const [];
+  List<Txn> _all = const [];
+  /// Tanpa baris yang sedang menunggu dihapus.
+  List<Txn> get transactions => _pending.isEmpty
+      ? _all
+      : [
+          for (final t in _all)
+            if (!_pending.containsKey(t.id)) t
+        ];
+  final _pending = <String, ({Timer timer, Completer<String?> done})>{};
+
+  /// Lama "Urungkan" tersedia.
+  static const undoWindow = Duration(seconds: 5);
   List<Category> categories = const [];
   List<ParseFailure> failures = const [];
 
@@ -49,7 +60,7 @@ class LedgerController extends ChangeNotifier {
         repository.parseFailures(),
       ).wait;
       if (generation != _generation) return;
-      transactions = t;
+      _all = t;
       categories = c;
       failures = f;
       loaded = true;
@@ -97,6 +108,52 @@ class LedgerController extends ChangeNotifier {
 
   Future<String?> reopenFailure(String id) => _write(() => repository.reopenFailure(id));
 
+  /// Sembunyikan sekarang, hapus di server setelah [undoWindow]. Ditunda (bukan
+  /// hapus lalu insert ulang) agar data tidak pernah hilang bila urungkan gagal
+  /// atau aplikasi mati. Selesai dengan null, atau pesan bila hapus gagal.
+  Future<String?> deleteLater(String id) {
+    final done = Completer<String?>();
+    _pending[id] = (timer: Timer(undoWindow, () => _commitDelete(id)), done: done);
+    _notify();
+    return done.future;
+  }
+
+  void undoDelete(String id) {
+    if (_committing.contains(id)) return;
+    final pending = _pending.remove(id);
+    if (pending == null) return;
+    pending.timer.cancel();
+    pending.done.complete(null);
+    _notify();
+  }
+
+  /// Dipanggil saat aplikasi ditinggalkan, agar tidak batal bila proses dimatikan.
+  Future<void> flushDeletes() => Future.wait([..._pending.keys].map(_commitDelete));
+
+  Future<void> _commitDelete(String id) async {
+    final pending = _pending[id];
+    if (pending == null || _committing.contains(id)) return;
+    pending.timer.cancel();
+    _committing.add(id);
+    String? message;
+    try {
+      await repository.deleteManualTransaction(id);
+      _all = [
+        for (final t in _all)
+          if (t.id != id) t
+      ];
+    } catch (e) {
+      message = 'Belum terhapus. ${describeError(e)}';
+    }
+    _committing.remove(id);
+    _pending.remove(id);
+    _notify();
+    pending.done.complete(message);
+    await load();
+  }
+
+  final _committing = <String>{};
+
   Future<String?> _write(Future<void> Function() action) async {
     String? message;
     try {
@@ -116,6 +173,10 @@ class LedgerController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    // Belum dikirim = tidak dihapus.
+    for (final p in _pending.values) {
+      p.timer.cancel();
+    }
     super.dispose();
   }
 }

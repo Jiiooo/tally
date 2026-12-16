@@ -316,4 +316,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(out, 1);
   });
+
+  group('hapus transaksi', () {
+    testWidgets('email: tidak ada aksi hapus', (tester) async {
+      repo.items = [txn('e', 37000, fakeNow, merchant: 'Warung Contoh')];
+      await pump(tester, const TransactionsScreen());
+      await tester.tap(find.text('Warung Contoh'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TransactionDetailSheet), findsOneWidget);
+      expect(find.text('Hapus transaksi'), findsNothing);
+    });
+
+    testWidgets('manual: konfirmasi, batal, hapus, urungkan', (tester) async {
+      repo.items = [txn('m', 37000, fakeNow, merchant: 'Zzqa uji', manual: true)];
+      await pump(tester, const TransactionsScreen());
+
+      Future<void> askDelete() async {
+        await tester.tap(find.text('Zzqa uji'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Hapus transaksi'));
+        await tester.pumpAndSettle();
+      }
+
+      await askDelete();
+      expect(find.textContaining(RegExp(r'Zzqa uji, Rp.*37\.000')), findsOneWidget);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(repo.calls, isEmpty);
+      await tester.tap(find.text('Hapus transaksi'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hapus'));
+      await tester.pumpAndSettle();
+      expect(find.text('Zzqa uji'), findsNothing);
+      await tester.tap(find.text('Urungkan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Zzqa uji'), findsOneWidget);
+      expect(repo.calls, isEmpty);
+
+      await askDelete();
+      await tester.tap(find.text('Hapus'));
+      await tester.pumpAndSettle();
+      await tester.pump(LedgerController.undoWindow);
+      await tester.pumpAndSettle();
+      expect(repo.calls, ['delete m']);
+      expect(find.text('Urungkan'), findsNothing, reason: 'snackbar hilang sendiri');
+    });
+  });
 }

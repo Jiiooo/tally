@@ -5,10 +5,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../gmail/gmail_client.dart';
 import '../sync/errors.dart';
 import 'google_sign_in_init.dart';
+import 'registration.dart';
 
-/// Pola sama dengan Pod Tracker (google_sign_in v7 + signInWithIdToken),
-/// tetapi client ID dibaca dari --dart-define. Satu tombol Google: user baru
-/// otomatis terdaftar (Supabase membuat akun saat pertama kali login).
+/// Pola Pod Tracker (google_sign_in v7 + signInWithIdToken, Masuk dan Daftar
+/// terpisah), tetapi client ID dibaca dari --dart-define. Penanda terdaftar:
+/// metadata `registration_complete` (lihat registration.dart).
 class AuthProvider extends ChangeNotifier {
   AuthProvider() {
     _sub = Supabase.instance.client.auth.onAuthStateChange.listen((_) => notifyListeners());
@@ -17,10 +18,13 @@ class AuthProvider extends ChangeNotifier {
   late final dynamic _sub;
   SupabaseClient get _supabase => Supabase.instance.client;
   bool _isLoading = false;
+  /// true selagi status pendaftaran diperiksa: sesi sudah ada, tetapi layar
+  /// aplikasi belum boleh tampil.
+  bool _checking = false;
 
   bool get isLoading => _isLoading;
   Session? get session => _supabase.auth.currentSession;
-  User? get user => _supabase.auth.currentUser;
+  User? get user => _checking ? null : _supabase.auth.currentUser;
   bool get isSignedIn => session != null;
 
   void _setLoading(bool v) {
@@ -29,8 +33,13 @@ class AuthProvider extends ChangeNotifier {
   }
 
   /// Mengembalikan null bila sukses, 'SILENT_CANCEL' bila dibatalkan user,
-  /// atau pesan error.
-  Future<String?> signInWithGoogle() async {
+  /// atau pesan untuk ditampilkan.
+  Future<String?> signInWithGoogle() => _authenticate(register: false);
+
+  Future<String?> registerWithGoogle() => _authenticate(register: true);
+
+  Future<String?> _authenticate({required bool register}) async {
+    _checking = true;
     _setLoading(true);
     try {
       final gsi = GoogleSignIn.instance;
@@ -38,24 +47,60 @@ class AuthProvider extends ChangeNotifier {
       final googleUser = await gsi.authenticate();
       final idToken = googleUser.authentication.idToken;
       if (idToken == null) throw 'ID Token tidak ditemukan!';
-      await _supabase.auth.signInWithIdToken(
+      final res = await _supabase.auth.signInWithIdToken(
         provider: OAuthProvider.google,
         idToken: idToken,
       );
+      final account = res.user!;
+      final flagged = account.userMetadata?[registrationKey] == true;
+      final registered = await isRegistered(
+        metadata: account.userMetadata,
+        createdAt: DateTime.parse(account.createdAt),
+        hasData: () => _hasData(account.id),
+      );
+      // Akun lama yang belum bertanda ditandai sekarang.
+      if (registered && !flagged) await _markRegistered();
+      if (register == registered) {
+        await _leave();
+        return register ? alreadyRegisteredMessage : notRegisteredMessage;
+      }
+      if (register) await _markRegistered();
       return null;
     } catch (e) {
+      // Gagal di tengah: jangan tinggalkan sesi yang belum diperiksa.
+      if (session != null) await _leave();
       final s = e.toString();
       if (s.contains('canceled') || s.contains('Cancelled by user')) {
         return 'SILENT_CANCEL';
       }
       return describeError(e);
     } finally {
+      _checking = false;
       _setLoading(false);
     }
   }
 
+  Future<bool> _hasData(String userId) async {
+    for (final table in const ['categories', 'sync_state']) {
+      final rows = await _supabase.from(table).select('user_id').eq('user_id', userId).limit(1);
+      if (rows.isNotEmpty) return true;
+    }
+    return false;
+  }
+
+  Future<void> _markRegistered() =>
+      _supabase.auth.updateUser(UserAttributes(data: {registrationKey: true}));
+
   Future<void> signOut() async {
     _setLoading(true);
+    try {
+      await _leave();
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<void> _leave() async {
     // Tiap langkah berdiri sendiri: akses Gmail tetap dibuang walau offline.
     Future<void> step(Future<void> Function() action) async {
       try {
@@ -65,16 +110,12 @@ class AuthProvider extends ChangeNotifier {
       }
     }
 
-    try {
-      await step(_supabase.auth.signOut);
-      await step(() async {
-        await ensureGoogleSignInInitialized();
-        await GoogleSignIn.instance.signOut();
-      });
-    } finally {
-      GmailClient.forgetAccount();
-      _setLoading(false);
-    }
+    await step(_supabase.auth.signOut);
+    await step(() async {
+      await ensureGoogleSignInInitialized();
+      await GoogleSignIn.instance.signOut();
+    });
+    GmailClient.forgetAccount();
   }
 
   @override
