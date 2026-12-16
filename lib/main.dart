@@ -12,6 +12,7 @@ import 'core/app_shell.dart';
 import 'core/env.dart';
 import 'core/motion.dart';
 import 'core/theme.dart';
+import 'core/theme_controller.dart';
 import 'data/ledger_controller.dart';
 import 'data/ledger_repository.dart';
 import 'sync/sync_controller.dart';
@@ -24,7 +25,8 @@ Future<void> main() async {
     // ignore: deprecated_member_use -- anon key legacy tetap valid; ganti ke publishableKey nanti.
     await Supabase.initialize(url: Env.supabaseUrl, anonKey: Env.supabaseAnonKey);
   }
-  runApp(const ExpenseTrackerApp());
+  runApp(ChangeNotifierProvider.value(
+      value: await ThemeController.load(), child: const ExpenseTrackerApp()));
 }
 
 Stream<LicenseEntry> _fontLicenses() async* {
@@ -47,12 +49,21 @@ class ExpenseTrackerApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
+      themeMode: context.watch<ThemeController?>()?.mode ?? ThemeMode.dark,
       themeAnimationDuration: const Duration(milliseconds: 300),
       // Widget yang membaca MediaQuery juga tidak boleh memotong animasi.
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(disableAnimations: false),
-        child: child!,
+      // Ikon status bar mengikuti tema aplikasi, juga di layar tanpa AppBar.
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: (Theme.of(context).brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark)
+            .copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: Theme.of(context).colorScheme.surfaceContainerLow),
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: false),
+          child: child!,
+        ),
       ),
       locale: const Locale('id', 'ID'),
       supportedLocales: const [Locale('id', 'ID')],

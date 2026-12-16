@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:expense_tracker/core/motion.dart';
 import 'package:expense_tracker/core/theme.dart';
+import 'package:expense_tracker/core/theme_controller.dart';
+import 'package:expense_tracker/features/settings/theme_section.dart';
 import 'package:expense_tracker/data/ledger_controller.dart';
 import 'package:expense_tracker/features/dashboard/card_stack.dart';
 import 'package:expense_tracker/features/dashboard/dashboard_screen.dart';
@@ -13,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_ledger.dart';
 import '../sync/sync_service_test.dart' show FakeGmail, FakeRepo;
@@ -155,5 +158,20 @@ void main() {
     // Baris terakhir tidak tertutup tombol.
     expect(tester.getBottomLeft(find.text('Toko Rekaan 29')).dy,
         lessThan(tester.getTopLeft(find.byType(FloatingActionButton)).dy));
+  });
+
+  testWidgets('tema: default gelap, pilihan tersimpan di perangkat', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final theme = await ThemeController.load();
+    expect(theme.mode, ThemeMode.dark);
+
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: ListenableBuilder(
+                listenable: theme, builder: (_, _) => ThemeSection(controller: theme)))));
+    await tester.tap(find.text('Ikuti sistem'));
+    await tester.pump();
+    expect(theme.mode, ThemeMode.system);
+    expect((await ThemeController.load()).mode, ThemeMode.system);
   });
 }

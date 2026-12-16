@@ -11,7 +11,7 @@ Dompet di malam hari: latar hampir hitam, satu kartu berwarna per bank, satu aks
 4. **Gerak menjelaskan.** Setiap animasi menunjukkan apa yang berubah; tidak ada loop hiasan.
 
 ## 2. Warna (`lib/core/theme.dart`)
-Tema mengikuti pengaturan sistem; gelap adalah desain utama.
+Gelap adalah desain utama dan default. Di Pengaturan bisa dipilih "Gelap", "Terang", atau "Ikuti sistem" (disimpan di perangkat); splash selalu gelap.
 
 | Token | Gelap | Terang | Pakai |
 |---|---|---|---|
@@ -59,6 +59,7 @@ Radius: kartu 28, panel 24, tombol 18, FAB 20, input/chip filter 16, chip katego
 | Tarik-untuk-sinkron | garis tally muncul sesuai tarikan, berulang selagi sinkron |
 | Geser baris | buka pilihan kategori, snackbar "Urungkan" |
 | Tekan | tombol mengecil ke 96% |
+| Gulir | FAB menyusut saat gulir turun, muncul saat naik atau di ujung |
 | Kosong | ikon memantul sekali |
 
 Alternatif tanpa geser: chip bank di bawah kartu, dan pilihan kategori di detail.

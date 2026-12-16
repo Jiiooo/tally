@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../../auth/auth_provider.dart';
 import '../../core/motion.dart';
 import '../../core/tally_logo.dart';
+import '../../core/theme_controller.dart';
 import '../../sync/sync_controller.dart';
 import 'sync_section.dart';
+import 'theme_section.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, this.onSignOut});
@@ -33,6 +35,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final email = context.watch<SyncController>().userEmail;
     final theme = Theme.of(context);
+    final themeController = context.watch<ThemeController?>();
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
       body: ListView(
@@ -64,6 +67,12 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           const Entrance(delay: 80, child: _Panel(children: [SyncSection()])),
+          if (themeController != null) ...[
+            const SizedBox(height: 16),
+            Entrance(
+                delay: 160,
+                child: _Panel(children: [ThemeSection(controller: themeController)])),
+          ],
         ],
       ),
     );
