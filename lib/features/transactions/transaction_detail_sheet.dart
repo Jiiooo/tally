@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/category_style.dart';
 import '../../core/formatters.dart';
+import '../../data/categorizer.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import '../../parsers/bank_parser.dart';
@@ -40,6 +41,7 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     setState(() {
       _saving = true;
       _error = null;
@@ -112,10 +114,12 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
-              value: _rule,
-              onChanged: (v) => setState(() => _rule = v!),
+              value: _rule && canBeRule(merchant),
+              onChanged: canBeRule(merchant) ? (v) => setState(() => _rule = v!) : null,
               title: Text('Selalu kategorikan $merchant sebagai ${category.name}'),
-              subtitle: const Text('Berlaku untuk transaksi yang masuk berikutnya.'),
+              subtitle: Text(canBeRule(merchant)
+                  ? 'Berlaku juga untuk transaksi lama yang kategorinya belum kamu ubah.'
+                  : 'Nama terlalu pendek untuk dijadikan aturan (minimal $minRuleLength karakter).'),
             ),
           const SizedBox(height: 16),
           TextField(

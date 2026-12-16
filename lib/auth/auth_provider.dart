@@ -56,14 +56,23 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> signOut() async {
     _setLoading(true);
+    // Tiap langkah berdiri sendiri: akses Gmail tetap dibuang walau offline.
+    Future<void> step(Future<void> Function() action) async {
+      try {
+        await action();
+      } catch (e) {
+        debugPrint('Error sign out: ${e.runtimeType}');
+      }
+    }
+
     try {
-      await _supabase.auth.signOut();
-      await ensureGoogleSignInInitialized();
-      await GoogleSignIn.instance.signOut();
-      GmailClient.forgetAccount();
-    } catch (e) {
-      debugPrint('Error sign out: ${e.runtimeType}');
+      await step(_supabase.auth.signOut);
+      await step(() async {
+        await ensureGoogleSignInInitialized();
+        await GoogleSignIn.instance.signOut();
+      });
     } finally {
+      GmailClient.forgetAccount();
       _setLoading(false);
     }
   }

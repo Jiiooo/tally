@@ -1,6 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../parsers/bank_parser.dart';
+import '../core/wib.dart';
+import 'categorizer.dart';
 import 'models.dart';
 import 'transaction_repository.dart';
 
@@ -9,10 +11,13 @@ abstract class LedgerRepository {
   Future<List<Txn>> transactions();
   Future<List<Category>> categories();
   Future<List<ParseFailure>> parseFailures();
-  Future<void> updateTransaction(String id, {required String? categoryId, required String? note});
+  /// [categoryChanged] mengunci kategori dari kategorisasi otomatis.
+  Future<void> updateTransaction(String id,
+      {required String? categoryId, required String? note, required bool categoryChanged});
   Future<void> setInternal(String id, bool value);
   Future<void> addMerchantRule(String pattern, String categoryId);
   Future<void> resolveFailure(String id);
+  Future<void> reopenFailure(String id);
   Future<void> addManual(ManualEntry entry);
 }
 
@@ -69,29 +74,71 @@ class SupabaseLedgerRepository implements LedgerRepository {
 
   @override
   Future<void> updateTransaction(String id,
-          {required String? categoryId, required String? note}) =>
+          {required String? categoryId,
+          required String? note,
+          required bool categoryChanged}) =>
       _db
           .from('transactions')
-          .update({'category_id': categoryId, 'note': note})
+          .update({
+            'category_id': categoryId,
+            'note': note,
+            if (categoryChanged) 'category_source': 'manual',
+          })
           .eq('id', id)
           .eq('user_id', userId);
 
   @override
   Future<void> setInternal(String id, bool value) => _sync.setInternal(id, value);
 
-  /// Satu aturan per pola: aturan lama untuk pola yang sama diganti.
+  /// Satu aturan per pola, juga diterapkan ke transaksi lama dengan merchant
+  /// yang sama selama kategorinya belum dipilih user.
   @override
   Future<void> addMerchantRule(String pattern, String categoryId) async {
-    await _db.from('merchant_rules').delete().eq('user_id', userId).eq('pattern', pattern);
-    await _db
-        .from('merchant_rules')
-        .insert({'user_id': userId, 'pattern': pattern, 'category_id': categoryId});
+    final key = normalizePattern(pattern);
+    await _db.from('merchant_rules').upsert(
+        {'user_id': userId, 'pattern': key, 'category_id': categoryId},
+        onConflict: 'user_id,pattern');
+    final ids = [
+      for (final t in await _autoMerchants())
+        if (normalizePattern(t.merchant) == key) t.id
+    ];
+    for (var i = 0; i < ids.length; i += 100) {
+      await _db
+          .from('transactions')
+          .update({'category_id': categoryId})
+          .eq('user_id', userId)
+          .eq('category_source', 'auto')
+          .inFilter('id', ids.skip(i).take(100).toList());
+    }
+  }
+
+  Future<List<({String id, String merchant})>> _autoMerchants() async {
+    const page = 1000;
+    final out = <({String id, String merchant})>[];
+    while (true) {
+      final rows = await _db
+          .from('transactions')
+          .select('id, merchant')
+          .eq('user_id', userId)
+          .eq('category_source', 'auto')
+          .order('id')
+          .range(out.length, out.length + page - 1);
+      if (rows.isEmpty) return out;
+      out.addAll([
+        for (final r in rows) (id: r['id'] as String, merchant: r['merchant'] as String? ?? '')
+      ]);
+    }
   }
 
   @override
-  Future<void> resolveFailure(String id) => _db
+  Future<void> resolveFailure(String id) => _setResolved(id, true);
+
+  @override
+  Future<void> reopenFailure(String id) => _setResolved(id, false);
+
+  Future<void> _setResolved(String id, bool value) => _db
       .from('parse_failures')
-      .update({'resolved': true})
+      .update({'resolved': value})
       .eq('id', id)
       .eq('user_id', userId);
 
@@ -103,8 +150,9 @@ class SupabaseLedgerRepository implements LedgerRepository {
         'amount': e.amount,
         'direction': (e.type == TxType.refund ? Direction.inbound : Direction.out).db,
         'merchant': e.merchant,
-        'occurred_at': e.occurredAt.toUtc().toIso8601String(),
+        'occurred_at': fromWib(e.occurredAt).toIso8601String(),
         'category_id': e.categoryId,
+        if (e.categoryId != null) 'category_source': 'manual',
         'note': e.note,
         'source': 'manual',
         'gmail_message_id': e.gmailMessageId,

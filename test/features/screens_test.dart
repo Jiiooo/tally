@@ -109,7 +109,7 @@ void main() {
   testWidgets('Ringkasan: total, perbandingan, kategori, ganti bulan', (tester) async {
     await pump(tester, const DashboardScreen());
     expect(find.text('Rp 137.000'), findsOneWidget);
-    expect(find.text('37% lebih tinggi dari November'), findsOneWidget);
+    expect(find.text('Belum ada pembanding dari periode yang sama bulan lalu'), findsOneWidget);
     expect(find.text('Rp 100.000'), findsOneWidget);
     expect(find.text('Tertinggi Rp 100.000 pada tanggal 14.'), findsOneWidget);
     await tester.tap(find.byTooltip('Bulan sebelumnya'));
@@ -172,7 +172,7 @@ void main() {
     await tester.tap(find.text('Simpan'));
     await tester.pumpAndSettle();
     expect(repo.calls,
-        ['update 1 shop makan siang', 'internal 1 true', 'rule Warung Contoh shop']);
+        ['update 1 shop makan siang manual', 'internal 1 true', 'rule Warung Contoh shop']);
     expect(find.byType(TransactionDetailSheet), findsNothing);
   });
 
@@ -200,6 +200,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.calls, ['resolve f1']);
     expect(find.text('Semuanya beres'), findsOneWidget);
+    await tester.tap(find.text('Urungkan'));
+    await tester.pumpAndSettle();
+    expect(repo.calls, ['resolve f1', 'reopen f1']);
   });
 
   testWidgets('Perlu dicek: catat manual mengisi awal dan menutup kegagalan', (tester) async {
@@ -243,6 +246,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.added.single.merchant, 'Kios Fiktif');
     expect(find.byType(ManualFormSheet), findsNothing);
+  });
+
+  testWidgets('Tambah manual: titik desimal dan waktu depan ditolak', (tester) async {
+    await pump(tester, const TransactionsScreen());
+    await tester.tap(find.byTooltip('Tambah manual'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('amount')), '12.50');
+    await tester.pump();
+    expect(find.text('Titik hanya untuk ribuan; desimal pakai koma.'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Simpan')).onPressed,
+        isNull);
+  });
+
+  testWidgets('Tambah manual: email bertanggal depan tidak bisa disimpan', (tester) async {
+    repo.failures = [
+      ParseFailure(
+          id: 'f2',
+          gmailMessageId: 'g2',
+          sender: 'wondr@bni.co.id',
+          subject: 'Transfer berhasil!',
+          receivedAt: DateTime(2026, 12, 16))
+    ];
+    await pump(tester, const ReviewScreen());
+    await tester.tap(find.text('Catat manual'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('amount')), '1000');
+    await tester.pump();
+    expect(find.text('Waktu tidak boleh di masa depan.'), findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Simpan')).onPressed,
+        isNull);
+  });
+
+  testWidgets('Detail: merchant pendek tidak bisa jadi aturan', (tester) async {
+    repo.items = [txn('s', 1000, DateTime(2026, 12, 15), merchant: 'BCA')];
+    await openDetail(tester, 'BCA');
+    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).onChanged, isNull);
   });
 
   testWidgets('Pengaturan: akun tampil; keluar minta konfirmasi', (tester) async {

@@ -2,15 +2,19 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' hide Category;
 
+import '../core/wib.dart';
 import '../sync/errors.dart';
+import 'categorizer.dart';
 import 'ledger_repository.dart';
 import 'models.dart';
 
 /// State data untuk semua layar, hidup selama user login.
 class LedgerController extends ChangeNotifier {
-  LedgerController(this.repository, {DateTime Function()? now}) : now = now ?? DateTime.now;
+  LedgerController(this.repository, {DateTime Function()? now})
+      : now = now ?? (() => toWib(DateTime.now()));
 
   final LedgerRepository repository;
+  /// Jam dinding WIB.
   final DateTime Function() now;
 
   List<Txn> transactions = const [];
@@ -71,11 +75,14 @@ class LedgerController extends ChangeNotifier {
     required bool makeRule,
   }) =>
       _write(() async {
-        await repository.updateTransaction(txn.id, categoryId: categoryId, note: note);
+        await repository.updateTransaction(txn.id,
+            categoryId: categoryId,
+            note: note,
+            categoryChanged: categoryId != txn.categoryId);
         // Hanya bila diubah: menandai 'manual' mengunci baris dari aturan otomatis.
         if (isInternal != txn.isInternal) await repository.setInternal(txn.id, isInternal);
         final merchant = txn.merchant?.trim() ?? '';
-        if (makeRule && merchant.isNotEmpty && categoryId != null) {
+        if (makeRule && canBeRule(merchant) && categoryId != null) {
           await repository.addMerchantRule(merchant, categoryId);
         }
       });
@@ -87,6 +94,8 @@ class LedgerController extends ChangeNotifier {
       });
 
   Future<String?> resolveFailure(String id) => _write(() => repository.resolveFailure(id));
+
+  Future<String?> reopenFailure(String id) => _write(() => repository.reopenFailure(id));
 
   Future<String?> _write(Future<void> Function() action) async {
     String? message;

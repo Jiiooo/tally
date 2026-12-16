@@ -83,8 +83,10 @@ class FakeLedger implements LedgerRepository {
 
   @override
   Future<void> updateTransaction(String id,
-          {required String? categoryId, required String? note}) async =>
-      _write('update $id $categoryId $note');
+          {required String? categoryId,
+          required String? note,
+          required bool categoryChanged}) async =>
+      _write('update $id $categoryId $note${categoryChanged ? ' manual' : ''}');
 
   @override
   Future<void> setInternal(String id, bool value) async => _write('internal $id $value');
@@ -98,6 +100,9 @@ class FakeLedger implements LedgerRepository {
     _write('resolve $id');
     failures = failures.where((f) => f.id != id).toList();
   }
+
+  @override
+  Future<void> reopenFailure(String id) async => _write('reopen $id');
 
   @override
   Future<void> addManual(ManualEntry entry) async {

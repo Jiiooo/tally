@@ -14,7 +14,20 @@ class ReviewScreen extends StatelessWidget {
   Future<void> _resolve(BuildContext context, LedgerController ledger, ParseFailure f) async {
     final messenger = ScaffoldMessenger.of(context);
     final error = await ledger.resolveFailure(f.id);
-    messenger.showSnackBar(SnackBar(content: Text(error ?? 'Ditandai selesai.')));
+    messenger.showSnackBar(SnackBar(
+      content: Text(error ?? 'Ditandai selesai.'),
+      // Snackbar beraksi defaultnya menetap; biarkan hilang sendiri.
+      persist: false,
+      action: error != null
+          ? null
+          : SnackBarAction(
+              label: 'Urungkan',
+              onPressed: () async {
+                final failed = await ledger.reopenFailure(f.id);
+                if (failed != null) messenger.showSnackBar(SnackBar(content: Text(failed)));
+              },
+            ),
+    ));
   }
 
   @override

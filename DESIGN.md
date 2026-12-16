@@ -90,9 +90,7 @@ Minimum teks 12sp; hormati text scale sistem (uji 1.3×, tidak boleh terpotong p
 ```
 BULAN INI · DESEMBER 2026                 (labelMedium, onSurfaceVariant, caps)
 Rp 3.482.500                               (displayAmount; "Rp" 18sp, tidak tabular-besar)
-▲ 12% lebih tinggi dari November           (secondary bila naik, primary bila turun; + ikon panah)
-────────────────────────────────────────  (bar tersegmentasi proporsi kategori, tinggi 8dp, jeda 2dp)
-● Makan 38%   ● Transport 21%   ● Belanja 17%
+▲ 12% lebih tinggi dari periode yang sama bulan lalu   (secondary bila naik, primary bila turun; + ikon panah)
 ```
 **Item transaksi** (tanpa kartu; hairline di bawah; tinggi 64+)
 ```

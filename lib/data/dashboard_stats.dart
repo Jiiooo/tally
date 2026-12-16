@@ -8,9 +8,12 @@ double netTotal(Iterable<Txn> items) => spendingTotal(items.map((t) => t.spendin
 
 /// Angka-angka Ringkasan untuk satu bulan.
 class MonthStats {
-  MonthStats._(this.month, this.total, this.previousTotal, this.categories, this.daily);
+  MonthStats._(
+      this.month, this.total, this.previousTotal, this.partial, this.categories, this.daily);
 
-  factory MonthStats.of(List<Txn> all, DateTime month) {
+  /// Bila [month] adalah bulan [today], pembandingnya tanggal 1 s.d. tanggal hari
+  /// ini di bulan lalu; bulan yang sudah lewat dibandingkan penuh.
+  factory MonthStats.of(List<Txn> all, DateTime month, {DateTime? today}) {
     final first = DateTime(month.year, month.month);
     final previous = DateTime(month.year, month.month - 1);
     final current = all.where((t) => sameMonth(t.occurredAt, first)).toList();
@@ -29,9 +32,13 @@ class MonthStats {
     final daily = [
       for (var d = 1; d <= days; d++) netTotal(byDay[d] ?? const []).clamp(0, double.infinity).toDouble()
     ];
-    final before = all.where((t) => sameMonth(t.occurredAt, previous)).toList();
-    return MonthStats._(
-        first, netTotal(current), before.isEmpty ? null : netTotal(before), categories, daily);
+    final partial = today != null && sameMonth(today, first);
+    final before = all
+        .where((t) =>
+            sameMonth(t.occurredAt, previous) && (!partial || t.occurredAt.day <= today.day))
+        .toList();
+    return MonthStats._(first, netTotal(current), before.isEmpty ? null : netTotal(before),
+        partial, categories, daily);
   }
 
   final DateTime month;
@@ -39,6 +46,9 @@ class MonthStats {
 
   /// null bila bulan lalu tidak punya transaksi.
   final double? previousTotal;
+
+  /// true bila pembandingnya hanya sampai tanggal hari ini.
+  final bool partial;
 
   /// Terbesar dulu; hanya yang bernilai positif.
   final List<({String? id, double amount})> categories;

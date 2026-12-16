@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/category_style.dart';
 import '../../core/formatters.dart';
+import '../../core/wib.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import '../../parsers/bank_parser.dart';
@@ -18,11 +19,15 @@ Future<void> showManualForm(BuildContext context, LedgerController ledger,
       builder: (_) => ManualFormSheet(ledger: ledger, failure: failure),
     );
 
-/// "1.250.000,50" -> 1250000.5. null bila bukan angka positif yang muat di DB.
+/// Titik hanya pemisah ribuan, koma desimal.
+final _amountFormat = RegExp(r'^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$');
+
+/// "1.250.000,50" -> 1250000.5. null bila format salah ("1.5"), tidak positif,
+/// atau tidak muat di DB.
 double? parseAmount(String input) {
-  final s = input.trim().replaceAll('.', '');
-  if (!RegExp(r'^\d+(,\d{1,2})?$').hasMatch(s)) return null;
-  final v = double.parse(s.replaceFirst(',', '.'));
+  final s = input.trim();
+  if (!_amountFormat.hasMatch(s)) return null;
+  final v = double.parse(s.replaceAll('.', '').replaceFirst(',', '.'));
   return v > 0 && v < 1e12 ? v : null;
 }
 
@@ -56,11 +61,12 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
   }
 
   Future<void> _pickDate() async {
+    final today = DateUtils.dateOnly(widget.ledger.now());
     final d = await showDatePicker(
       context: context,
-      initialDate: _at,
+      initialDate: DateUtils.dateOnly(_at).isAfter(today) ? today : _at,
       firstDate: DateTime(2020),
-      lastDate: DateTime(widget.ledger.now().year + 1, 12, 31),
+      lastDate: today,
     );
     if (d != null && mounted) {
       setState(() => _at = DateTime(d.year, d.month, d.day, _at.hour, _at.minute));
@@ -75,6 +81,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
   }
 
   Future<void> _save(double amount) async {
+    if (_saving) return;
     setState(() {
       _saving = true;
       _error = null;
@@ -109,6 +116,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
     final theme = Theme.of(context);
     final amount = parseAmount(_amount.text);
     final failure = widget.failure;
+    final future = fromWib(_at).isAfter(fromWib(widget.ledger.now()));
     final secondary = OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48));
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -135,7 +143,9 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
               labelText: 'Nominal',
               prefixText: 'Rp ',
               errorText: _amount.text.isNotEmpty && amount == null
-                  ? 'Isi angka lebih dari 0.'
+                  ? (_amountFormat.hasMatch(_amount.text.trim()) || !_amount.text.contains('.')
+                      ? 'Isi angka lebih dari 0.'
+                      : 'Titik hanya untuk ribuan; desimal pakai koma.')
                   : null,
             ),
           ),
@@ -190,6 +200,11 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
               ),
             ),
           ]),
+          if (future) ...[
+            const SizedBox(height: 8),
+            Text('Waktu tidak boleh di masa depan.',
+                style: TextStyle(color: theme.colorScheme.error)),
+          ],
           const SizedBox(height: 16),
           Text('Kategori', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
@@ -210,7 +225,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
           ],
           const SizedBox(height: 16),
           FilledButton(
-            onPressed: amount == null || _saving ? null : () => _save(amount),
+            onPressed: amount == null || future || _saving ? null : () => _save(amount),
             child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
           ),
         ],

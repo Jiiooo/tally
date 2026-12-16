@@ -5,6 +5,7 @@ import '../data/transaction_repository.dart';
 import '../gmail/gmail_client.dart';
 import '../parsers/bank_parser.dart';
 import '../parsers/parser_registry.dart';
+import 'category_rule.dart';
 import 'errors.dart';
 import 'internal_rule.dart';
 
@@ -93,10 +94,8 @@ class SyncService {
       final last = await repository.lastSyncedAt();
       final after = last == null ? startedAt.subtract(_firstWindow) : last.subtract(_overlap);
       final context = _Context(
-        // Aturan terpanjang (paling spesifik) menang.
-        rules: (await repository.merchantRules())
-          ..sort((a, b) => b.pattern.length.compareTo(a.pattern.length)),
-        fallbackCategory: await repository.categoryId('Lainnya'),
+        rules: await repository.merchantRules(),
+        categoryIds: await repository.categoryIds(),
         ownNames: [ownerName, ...await repository.aliases()],
       );
       final ids = await client.searchIds(GmailClient.bankQuery(registry.senders, after));
@@ -130,6 +129,7 @@ class SyncService {
       // Checkpoint tidak maju bila ada email yang harus dicoba lagi.
       if (messageError == null) await repository.saveLastSyncedAt(startedAt);
       await recomputeInternal(repository, ownerName);
+      await recategorize(repository);
       if (messageError != null) {
         return result(
             error: 'Sebagian email belum tersimpan dan akan dicoba lagi. '
@@ -191,15 +191,13 @@ class SyncService {
         );
         return _Outcome.failed;
       case Parsed(transaction: final t):
-        final merchant = t.merchant?.toLowerCase() ?? '';
-        final rule = context.rules
-            .where((r) => r.pattern.isNotEmpty && merchant.contains(r.pattern.toLowerCase()))
-            .firstOrNull;
+        final internal = isInternalTransfer(t.type, t.merchant, context.ownNames);
         final added = await repository.insertTransaction(
           t,
           gmailMessageId: id,
-          categoryId: rule?.categoryId ?? context.fallbackCategory,
-          isInternal: isInternalTransfer(t.type, t.merchant, context.ownNames),
+          categoryId: categoryFor(t.type, t.merchant,
+              isInternal: internal, rules: context.rules, categoryIds: context.categoryIds),
+          isInternal: internal,
         );
         return added ? _Outcome.inserted : _Outcome.duplicate;
     }
@@ -207,9 +205,9 @@ class SyncService {
 }
 
 class _Context {
-  const _Context({required this.rules, required this.fallbackCategory, required this.ownNames});
+  const _Context({required this.rules, required this.categoryIds, required this.ownNames});
 
   final List<MerchantRule> rules;
-  final String? fallbackCategory;
+  final Map<String, String> categoryIds;
   final List<String?> ownNames;
 }

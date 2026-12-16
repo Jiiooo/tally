@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../parsers/bank_parser.dart';
 
 typedef MerchantRule = ({String pattern, String categoryId});
+typedef CategoryRow = ({String id, TxType type, String? merchant, bool isInternal});
 typedef TransferRow = ({String id, TxType type, String? merchant, bool isInternal});
 
 /// Akses tabel milik user (RLS). Semua tulis dari sync bersifat
@@ -76,14 +77,48 @@ class TransactionRepository {
     ];
   }
 
-  Future<String?> categoryId(String name) async {
-    final row = await _db
-        .from('categories')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('name', name)
-        .maybeSingle();
-    return row?['id'] as String?;
+  /// Nama kategori -> id.
+  Future<Map<String, String>> categoryIds() async {
+    final rows = await _db.from('categories').select('id, name').eq('user_id', userId);
+    return {for (final r in rows) r['name'] as String: r['id'] as String};
+  }
+
+  /// Baris berkategori [categoryId] yang kategorinya belum diubah user.
+  Future<List<CategoryRow>> autoCategoryRows(String categoryId) async {
+    const page = 1000;
+    final out = <CategoryRow>[];
+    while (true) {
+      final rows = await _db
+          .from('transactions')
+          .select('id, type, merchant, is_internal')
+          .eq('user_id', userId)
+          .eq('category_source', 'auto')
+          .eq('category_id', categoryId)
+          .order('id')
+          .range(out.length, out.length + page - 1);
+      if (rows.isEmpty) return out;
+      out.addAll([
+        for (final r in rows)
+          (
+            id: r['id'] as String,
+            type: TxType.values.byName(r['type'] as String),
+            merchant: r['merchant'] as String?,
+            isInternal: r['is_internal'] as bool,
+          )
+      ]);
+    }
+  }
+
+  /// Tidak menyentuh baris yang kategorinya dipilih user.
+  Future<void> setAutoCategory(List<String> ids, String categoryId) async {
+    for (var i = 0; i < ids.length; i += 100) {
+      await _db
+          .from('transactions')
+          .update({'category_id': categoryId})
+          .eq('user_id', userId)
+          .eq('category_source', 'auto')
+          .inFilter('id', ids.skip(i).take(100).toList());
+    }
   }
 
   Future<List<String>> aliases() async {

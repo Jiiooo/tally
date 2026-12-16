@@ -1,8 +1,9 @@
+import '../core/wib.dart';
 import '../parsers/bank_parser.dart';
 
 typedef SpendingItem = ({double amount, TxType type, Direction direction, bool isInternal});
 
-/// Satu baris `transactions`. [occurredAt] sudah waktu lokal perangkat.
+/// Satu baris `transactions`. [occurredAt] adalah jam dinding WIB.
 class Txn {
   const Txn({
     required this.id,
@@ -30,7 +31,7 @@ class Txn {
         direction: r['direction'] == 'in' ? Direction.inbound : Direction.out,
         isInternal: r['is_internal'] as bool,
         merchant: r['merchant'] as String?,
-        occurredAt: DateTime.parse(r['occurred_at'] as String).toLocal(),
+        occurredAt: toWib(DateTime.parse(r['occurred_at'] as String)),
         referenceNo: r['reference_no'] as String?,
         foreignAmount: r['foreign_amount'] as String?,
         categoryId: r['category_id'] as String?,
@@ -99,7 +100,7 @@ class ParseFailure {
         subject: r['subject'] as String? ?? '(tanpa subjek)',
         receivedAt: r['received_at'] == null
             ? null
-            : DateTime.parse(r['received_at'] as String).toLocal(),
+            : toWib(DateTime.parse(r['received_at'] as String)),
       );
 
   final String id;

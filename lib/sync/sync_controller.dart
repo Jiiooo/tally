@@ -72,9 +72,13 @@ class SyncController extends ChangeNotifier {
       _runningInteractive = next;
       _queued = false;
       _notify();
-      result = await _service.run(
-          userEmail: userEmail, ownerName: ownerName, interactive: next);
-      dataVersion++;
+      try {
+        result = await _service.run(
+            userEmail: userEmail, ownerName: ownerName, interactive: next);
+      } finally {
+        // Run yang gagal di tengah tetap bisa sudah menyimpan sebagian.
+        dataVersion++;
+      }
       await _loadLastSynced();
       next = true;
     } while (_queued && !_disposed);
@@ -112,8 +116,11 @@ class SyncController extends ChangeNotifier {
       aliasError = null;
       _notify();
       if (recompute) {
-        await recomputeInternal(repository, ownerName);
-        dataVersion++;
+        try {
+          await recomputeInternal(repository, ownerName);
+        } finally {
+          dataVersion++;
+        }
       }
     } catch (e) {
       aliasError = 'Nama rekening belum tersimpan sepenuhnya. ${describeError(e)}';

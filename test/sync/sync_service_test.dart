@@ -4,6 +4,7 @@ import 'package:expense_tracker/data/totals.dart';
 import 'package:expense_tracker/data/transaction_repository.dart';
 import 'package:expense_tracker/gmail/gmail_client.dart';
 import 'package:expense_tracker/parsers/bank_parser.dart';
+import 'package:expense_tracker/sync/category_rule.dart';
 import 'package:expense_tracker/sync/internal_rule.dart';
 import 'package:expense_tracker/sync/sync_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,6 +59,7 @@ class FakeRepo implements TransactionRepository {
   final own = <String>[];
   DateTime? synced;
   final manual = <String>{};
+  final manualCategory = <String>{};
   Object? insertError;
 
   @override
@@ -90,7 +92,23 @@ class FakeRepo implements TransactionRepository {
   @override
   Future<List<MerchantRule>> merchantRules() async => [...rules];
   @override
-  Future<String?> categoryId(String name) async => 'cat-$name';
+  Future<Map<String, String>> categoryIds() async => {
+        for (final n in ['Makan & Minum', 'Belanja', 'Transfer', 'Lainnya']) n: 'cat-$n'
+      };
+  @override
+  Future<List<CategoryRow>> autoCategoryRows(String categoryId) async => [
+        for (final e in transactions.entries)
+          if (e.value.category == categoryId && !manualCategory.contains(e.key))
+            (id: e.key, type: e.value.t.type, merchant: e.value.t.merchant,
+                isInternal: e.value.isInternal)
+      ];
+  @override
+  Future<void> setAutoCategory(List<String> ids, String categoryId) async {
+    for (final id in ids.where((id) => !manualCategory.contains(id))) {
+      final row = transactions[id]!;
+      transactions[id] = (t: row.t, category: categoryId, isInternal: row.isInternal);
+    }
+  }
   @override
   Future<List<String>> aliases() async => [...own];
   @override
@@ -144,6 +162,24 @@ void main() {
 
   int epoch(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
 
+  test('backfill hanya baris Lainnya yang belum diubah user', () async {
+    final repo = FakeRepo();
+    ParsedTransaction t(String merchant) => ParsedTransaction(
+        bank: Bank.mandiri,
+        type: TxType.qris,
+        amount: 1000,
+        merchant: merchant,
+        occurredAt: DateTime.utc(2026, 12, 1));
+    for (final (id, m) in [('a', 'Kopi Rekaan'), ('b', 'Kopi Pilihan'), ('c', 'Tanpa Kata')]) {
+      await repo.insertTransaction(t(m),
+          gmailMessageId: id, categoryId: 'cat-Lainnya', isInternal: false);
+    }
+    repo.manualCategory.add('b');
+    await recategorize(repo);
+    expect([for (final id in ['a', 'b', 'c']) repo.transactions[id]!.category],
+        ['cat-Makan & Minum', 'cat-Lainnya', 'cat-Lainnya']);
+  });
+
   test('happy path: parsed disimpan, ignored tidak, checkpoint = awal run', () async {
     repo.rules.addAll([
       (pattern: 'coffee', categoryId: 'makan'),
@@ -153,7 +189,7 @@ void main() {
     expect((r.inserted, r.ignored, r.failed, r.error), (2, 1, 0, null));
     expect(repo.transactions.keys, ['livin_qris', 'livin_transfer']);
     expect(repo.transactions['livin_qris']!.category, 'kopi');
-    expect(repo.transactions['livin_transfer']!.category, 'cat-Lainnya');
+    expect(repo.transactions['livin_transfer']!.category, 'cat-Transfer');
     expect(repo.failures, isEmpty);
     expect(repo.synced, now);
     expect(gmail.queries.single, endsWith('after:${epoch(now.subtract(const Duration(days: 90)))}'));

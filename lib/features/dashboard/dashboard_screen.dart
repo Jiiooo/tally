@@ -64,7 +64,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: LedgerBody(
         ledger: ledger,
         builder: (context) {
-          final stats = MonthStats.of(ledger.transactions, month);
+          final stats = MonthStats.of(ledger.transactions, month, today: now);
           final items =
               ledger.transactions.where((t) => sameMonth(t.occurredAt, month)).toList();
           final theme = Theme.of(context);
@@ -101,7 +101,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 )
               else ...[
-                _SummaryCard(ledger: ledger, stats: stats),
+                _SummaryCard(stats: stats),
                 const _Heading('Pengeluaran harian'),
                 _DailyChart(stats: stats, now: now),
                 if (stats.categories.isNotEmpty) ...[
@@ -139,9 +139,8 @@ class _Heading extends StatelessWidget {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.ledger, required this.stats});
+  const _SummaryCard({required this.stats});
 
-  final LedgerController ledger;
   final MonthStats stats;
 
   @override
@@ -150,11 +149,12 @@ class _SummaryCard extends StatelessWidget {
     final cs = theme.colorScheme;
     final previous = DateTime(stats.month.year, stats.month.month - 1).monthLabel.split(' ').first;
     final change = stats.changePercent;
+    final versus = stats.partial ? 'periode yang sama bulan lalu' : previous;
     final (icon, color, text) = switch (change) {
-      null => (Icons.remove, cs.onSurfaceVariant, 'Belum ada pembanding dari $previous'),
-      0 => (Icons.remove, cs.onSurfaceVariant, 'Sama dengan $previous'),
-      > 0 => (Icons.arrow_upward, cs.secondary, '$change% lebih tinggi dari $previous'),
-      _ => (Icons.arrow_downward, cs.primary, '${-change}% lebih rendah dari $previous'),
+      null => (Icons.remove, cs.onSurfaceVariant, 'Belum ada pembanding dari $versus'),
+      0 => (Icons.remove, cs.onSurfaceVariant, 'Sama dengan $versus'),
+      > 0 => (Icons.arrow_upward, cs.secondary, '$change% lebih tinggi dari $versus'),
+      _ => (Icons.arrow_downward, cs.primary, '${-change}% lebih rendah dari $versus'),
     };
     final still = MediaQuery.disableAnimationsOf(context);
     return Card(
@@ -188,26 +188,6 @@ class _SummaryCard extends StatelessWidget {
             const SizedBox(width: 6),
             Expanded(child: Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: color))),
           ]),
-          if (stats.categories.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            // Proporsi kategori; label dan angkanya ada di "Kategori teratas".
-            ExcludeSemantics(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: SizedBox(
-                  height: 8,
-                  child: Row(spacing: 2, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    for (final c in stats.categories)
-                      Expanded(
-                        flex: (c.amount / stats.categories.first.amount * 1000).round() + 1,
-                        child: ColoredBox(
-                            color: categoryColor(ledger.category(c.id), theme.brightness)),
-                      ),
-                  ]),
-                ),
-              ),
-            ),
-          ],
         ]),
       ),
     );
