@@ -31,15 +31,8 @@ class LoginScreen extends StatelessWidget {
               Text('Catat pengeluaran non-tunai otomatis dari email m-banking.',
                   style: tt.headlineMedium?.copyWith(fontSize: 30, height: 1.2)),
               const SizedBox(height: 32),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: const [
-                  _BankTag('Livin\' Mandiri'),
-                  _BankTag('wondr BNI'),
-                  _BankTag('blu BCA Digital'),
-                ],
-              ),
+              Text('Mendukung Livin\' Mandiri, wondr BNI, dan blu BCA Digital.',
+                  style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
               const Spacer(),
               GoogleButton(
                 label: 'Masuk dengan Google',
@@ -106,22 +99,4 @@ class GoogleButton extends StatelessWidget {
             : const Icon(Icons.account_circle_outlined),
         label: Text(label),
       );
-}
-
-class _BankTag extends StatelessWidget {
-  const _BankTag(this.label);
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(label, style: Theme.of(context).textTheme.labelMedium),
-    );
-  }
 }

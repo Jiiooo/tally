@@ -114,6 +114,11 @@ void main() {
       expect(find.textContaining('Jago'), findsNothing);
     });
 
+    testWidgets('bank yang didukung berupa satu kalimat, bukan chip', (tester) async {
+      await pump(tester);
+      expect(find.text("Mendukung Livin' Mandiri, wondr BNI, dan blu BCA Digital."), findsOneWidget);
+    });
+
     testWidgets('huruf 1.3x di layar kecil tidak meluap', (tester) async {
       await pump(tester, textScale: 1.3);
       expect(tester.takeException(), isNull);
