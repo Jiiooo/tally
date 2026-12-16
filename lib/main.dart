@@ -10,13 +10,14 @@ import 'auth/auth_provider.dart';
 import 'auth/login_screen.dart';
 import 'core/app_shell.dart';
 import 'core/env.dart';
+import 'core/motion.dart';
 import 'core/theme.dart';
 import 'data/ledger_controller.dart';
 import 'data/ledger_repository.dart';
 import 'sync/sync_controller.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  TallyBinding.ensureInitialized();
   LicenseRegistry.addLicense(_fontLicenses);
   await initializeDateFormatting('id_ID');
   if (Env.isConfigured) {
@@ -47,6 +48,12 @@ class ExpenseTrackerApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
+      themeAnimationDuration: const Duration(milliseconds: 300),
+      // Widget yang membaca MediaQuery juga tidak boleh memotong animasi.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: false),
+        child: child!,
+      ),
       locale: const Locale('id', 'ID'),
       supportedLocales: const [Locale('id', 'ID')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
