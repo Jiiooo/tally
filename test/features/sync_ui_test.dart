@@ -74,7 +74,7 @@ void main() {
   });
 
   testWidgets(
-    'tombol Sinkronkan menampilkan jumlah; alias bisa ditambah dan dihapus',
+    'tombol Sinkronkan menampilkan jumlah',
     (tester) async {
       await tester.pumpWidget(app(const SettingsScreen()));
       expect(find.text('Belum pernah sinkron'), findsOneWidget);
@@ -83,14 +83,6 @@ void main() {
       expect(calls, [true]);
       expect(find.text('Baru 1 · Diabaikan 0 · Gagal 0'), findsOneWidget);
       expect(find.textContaining('Sinkron terakhir'), findsOneWidget);
-
-      await tester.enterText(find.byType(TextField), '  Nama Lain ');
-      await tester.tap(find.byTooltip('Tambah nama'));
-      await tester.pumpAndSettle();
-      expect(repo.own, ['Nama Lain']);
-      await tester.tap(find.byTooltip('Hapus Nama Lain'));
-      await tester.pumpAndSettle();
-      expect(repo.own, isEmpty);
     },
   );
 

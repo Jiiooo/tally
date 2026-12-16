@@ -122,18 +122,6 @@ class TransactionRepository {
     }
   }
 
-  Future<List<String>> aliases() async {
-    final rows = await _db.from('own_aliases').select('alias').eq('user_id', userId).order('alias');
-    return [for (final r in rows) r['alias'] as String];
-  }
-
-  Future<void> addAlias(String alias) => _db.from('own_aliases').upsert(
-      {'user_id': userId, 'alias': alias},
-      onConflict: 'user_id,alias', ignoreDuplicates: true);
-
-  Future<void> removeAlias(String alias) =>
-      _db.from('own_aliases').delete().eq('user_id', userId).eq('alias', alias);
-
   /// Koreksi user per transaksi (dipakai layar transaksi di M5).
   Future<void> setInternal(String transactionId, bool value) => _db
       .from('transactions')

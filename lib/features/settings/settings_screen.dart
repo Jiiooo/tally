@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../../auth/auth_provider.dart';
 import '../../sync/sync_controller.dart';
-import 'alias_section.dart';
 import 'sync_section.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -49,8 +48,6 @@ class SettingsScreen extends StatelessWidget {
           ),
           const Divider(height: 48),
           const SyncSection(),
-          const Divider(height: 48),
-          const AliasSection(),
         ],
       ),
     );

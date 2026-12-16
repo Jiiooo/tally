@@ -3,7 +3,6 @@ const maxMerchant = 200;
 const maxNote = 500;
 const maxReferenceNo = 100;
 const maxForeignAmount = 50;
-const maxAlias = 100;
 const maxRulePattern = 100;
 const maxSubject = 300;
 const maxSender = 200;

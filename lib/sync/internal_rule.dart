@@ -12,7 +12,7 @@ String normalizeName(String name) => name
 
 bool _twoWords(String name) => name.contains(' ');
 
-/// Penerima = nama pemilik atau alias: persis, terpotong oleh bank (minimal dua
+/// Penerima = nama pemilik: persis, terpotong oleh bank (minimal dua
 /// kata), atau lebih lengkap dari nama yang dikenal (minimal dua kata).
 bool isInternalTransfer(TxType type, String? recipient, Iterable<String?> ownNames) {
   if (!internalTypes.contains(type) || recipient == null) return false;
@@ -26,7 +26,7 @@ bool isInternalTransfer(TxType type, String? recipient, Iterable<String?> ownNam
 
 /// Hitung ulang `is_internal` baris yang belum dikoreksi user (`auto`).
 Future<void> recomputeInternal(TransactionRepository repository, String? ownerName) async {
-  final ownNames = [ownerName, ...await repository.aliases()];
+  final ownNames = [ownerName];
   final changes = <bool, List<String>>{true: [], false: []};
   for (final row in await repository.autoTransferRows()) {
     final internal = isInternalTransfer(row.type, row.merchant, ownNames);

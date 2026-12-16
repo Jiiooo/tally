@@ -1,10 +1,10 @@
-# DESIGN — Expense Tracker (Android, Material 3)
+# DESIGN — Tally (Android, Material 3)
 
 Mode: **Operate** (alat harian, dibuka sekilas). Keunggulan = keterbacaan angka, kecepatan scan, detail presisi — bukan dekorasi.
 
 > Catatan proses: `ui-ux-pro-max --design-system` mengembalikan rekomendasi generik (glassmorphism biru + font tulisan tangan, berorientasi landing page) yang tidak cocok untuk app pencatat pengeluaran; hanya dipakai untuk checklist (kontras 4.5:1, target sentuh ≥48dp, tanpa emoji sebagai ikon, reduced motion). Arah visual di bawah adalah keputusan sendiri dengan acuan `impeccable`/`frontend-design`: hindari template "biru-fintech + kartu gradasi + glass".
 
-## 1. Arah visual: "Buku Kas"
+## 1. Arah visual: "Tally"
 
 Metafora buku kas / struk kertas yang dirapikan: latar kertas hangat, tinta hijau-pinus sebagai warna merek, satu aksen terakota untuk uang keluar. Angka adalah tokoh utama (besar, tabular, rapat). Tidak ada gradasi, tidak ada blur, tidak ada bayangan besar; kedalaman lewat tonal surface + garis tipis (hairline) seperti garis buku.
 
@@ -116,10 +116,10 @@ Header grup hari: `Hari ini · Sel, 15 Des` kiri, total hari kanan, labelMedium 
 ```
 ┌──────────────────────────┐
 │                          │
-│  Buku Kas                │  logo teks Bricolage 28 (tanpa ikon generik)
-│  Catat pengeluaran       │
-│  non-tunai otomatis      │  headline 32, 2 baris
-│  dari email m-banking.   │
+│  Tally                   │  logo teks Bricolage 28 (tanpa ikon generik)
+│  Pengeluaran tercatat    │
+│  otomatis dari email     │  headline 32, 2 baris
+│  m-banking.              │
 │                          │
 │  ▢ Livin'  ▢ wondr       │  4 monogram bank kecil (info, bukan tombol)
 │  ▢ blu     ▢ Jago        │

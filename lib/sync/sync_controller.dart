@@ -4,7 +4,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/transaction_repository.dart';
 import '../gmail/gmail_client.dart';
 import 'errors.dart';
-import 'internal_rule.dart';
 import 'sync_service.dart';
 
 /// State sync untuk UI, hidup selama user login.
@@ -44,17 +43,12 @@ class SyncController extends ChangeNotifier {
   bool get autoRunning => busy && canSync;
   SyncResult? result;
   DateTime? lastSyncedAt;
-  List<String> aliases = const [];
-  String? aliasError;
   bool _disposed = false;
 
   /// Naik setiap kali sync atau hitung ulang mungkin mengubah data.
   int dataVersion = 0;
 
-  Future<void> load() async {
-    await _loadLastSynced();
-    await _editAliases(() async {});
-  }
+  Future<void> load() => _loadLastSynced();
 
   /// Permintaan manual selagi sync otomatis berjalan diantrekan, lalu
   /// dijalankan interaktif setelahnya.
@@ -97,35 +91,6 @@ class SyncController extends ChangeNotifier {
       return;
     }
     await sync(interactive: true);
-  }
-
-  Future<void> addAlias(String alias) async {
-    final value = alias.trim();
-    if (value.isEmpty) return;
-    await _editAliases(() => repository.addAlias(value), recompute: true);
-  }
-
-  Future<void> removeAlias(String alias) =>
-      _editAliases(() => repository.removeAlias(alias), recompute: true);
-
-  Future<void> _editAliases(Future<void> Function() change,
-      {bool recompute = false}) async {
-    try {
-      await change();
-      aliases = await repository.aliases();
-      aliasError = null;
-      _notify();
-      if (recompute) {
-        try {
-          await recomputeInternal(repository, ownerName);
-        } finally {
-          dataVersion++;
-        }
-      }
-    } catch (e) {
-      aliasError = 'Nama rekening belum tersimpan sepenuhnya. ${describeError(e)}';
-    }
-    _notify();
   }
 
   Future<void> _loadLastSynced() async {

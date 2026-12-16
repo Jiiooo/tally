@@ -34,7 +34,7 @@ class LoginScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Buku Kas',
+                      'Tally',
                       style: tt.headlineMedium?.copyWith(
                         fontSize: 28,
                         color: cs.primary,
@@ -42,7 +42,7 @@ class LoginScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 24),
                     Text(
-                      'Catat pengeluaran non-tunai otomatis dari email m-banking.',
+                      'Pengeluaran tercatat otomatis dari email m-banking.',
                       style: tt.headlineMedium?.copyWith(
                         fontSize: 30,
                         height: 1.2,

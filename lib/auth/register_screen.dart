@@ -40,12 +40,12 @@ class RegisterScreen extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: Text('Daftar di Buku Kas',
+                  child: Text('Daftar di Tally',
                       style: theme.textTheme.headlineMedium?.copyWith(fontSize: 30)),
                 ),
                 const SizedBox(height: 8),
                 point(Icons.mark_email_read_outlined, 'Membaca email bank',
-                    'Buku Kas membaca email notifikasi bank di Gmail-mu. Hanya baca: tidak bisa mengirim atau menghapus email.'),
+                    'Tally membaca email notifikasi bank di Gmail-mu. Hanya baca: tidak bisa mengirim atau menghapus email.'),
                 const Divider(),
                 point(Icons.phone_android_outlined, 'Diproses di HP-mu',
                     'Isi email tidak dikirim ke server. Yang disimpan hanya catatan hasilnya, seperti nominal, penerima, dan waktu.'),

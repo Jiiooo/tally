@@ -93,7 +93,7 @@ class SyncService {
         account: gmail,
         rules: await repository.merchantRules(),
         categoryIds: await repository.categoryIds(),
-        ownNames: [ownerName, ...await repository.aliases()],
+        ownNames: [ownerName],
       );
       final ids = await client.searchIds(GmailClient.bankQuery(registry.senders, after));
 

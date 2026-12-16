@@ -56,7 +56,6 @@ class FakeRepo implements TransactionRepository {
   final transactions = <String, ({ParsedTransaction t, String? category, bool isInternal})>{};
   final failures = <String, String>{};
   final rules = <MerchantRule>[];
-  final own = <String>[];
   DateTime? synced;
   final manual = <String>{};
   final manualCategory = <String>{};
@@ -109,12 +108,6 @@ class FakeRepo implements TransactionRepository {
       transactions[id] = (t: row.t, category: categoryId, isInternal: row.isInternal);
     }
   }
-  @override
-  Future<List<String>> aliases() async => [...own];
-  @override
-  Future<void> addAlias(String alias) async => own.add(alias);
-  @override
-  Future<void> removeAlias(String alias) async => own.remove(alias);
   @override
   Future<void> setInternal(String transactionId, bool value) async {
     manual.add(transactionId);
@@ -286,12 +279,6 @@ void main() {
     expect(repo.transactions['livin_qris']!.isInternal, isFalse);
   });
 
-  test('alias dari pengaturan dipakai', () async {
-    repo.own.add('Penerima Satu');
-    await run(ownerName: 'Orang Lain');
-    expect(repo.transactions['livin_transfer']!.isInternal, isTrue);
-  });
-
   group('aturan internal', () {
     bool internal(String recipient, {TxType type = TxType.transfer, List<String>? names}) =>
         isInternalTransfer(type, recipient, names ?? ['Budi Santoso Wijaya']);
@@ -330,14 +317,12 @@ void main() {
   test('backfill: baris auto dihitung ulang, manual dibiarkan', () async {
     gmail.emails['livin_bifast'] = fixture('livin_bifast');
     await run();
-    await repo.setInternal('livin_bifast', false);
-    repo.own.addAll(['Penerima Satu', 'Penerima Dua']);
-    await run();
+    await repo.setInternal('livin_bifast', true);
+    await run(ownerName: 'Penerima Satu');
     expect(repo.transactions['livin_transfer']!.isInternal, isTrue);
-    expect(repo.transactions['livin_bifast']!.isInternal, isFalse);
-    repo.own.clear();
     await recomputeInternal(repo, null);
     expect(repo.transactions['livin_transfer']!.isInternal, isFalse);
+    expect(repo.transactions['livin_bifast']!.isInternal, isTrue);
   });
 
   test('akun tanpa email ditolak, googlemail = gmail', () async {

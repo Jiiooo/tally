@@ -22,7 +22,6 @@ void main() {
       ('note', maxNote),
       ('reference_no', maxReferenceNo),
       ('foreign_amount', maxForeignAmount),
-      ('alias', maxAlias),
       ('pattern', maxRulePattern),
       ('subject', maxSubject),
       ('sender', maxSender),
@@ -32,7 +31,6 @@ void main() {
     for (final (table, max) in [
       ('transactions', 50000),
       ('merchant_rules', 500),
-      ('own_aliases', 50),
       ('categories', 100),
     ]) {
       expect(sql, contains('create trigger ${table}_row_limit after insert on public.$table'));

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Tema "Buku Kas" — lihat DESIGN.md.
+/// Tema "Tally" — lihat DESIGN.md.
 class AppTheme {
   static const _light = ColorScheme(
     brightness: Brightness.light,
