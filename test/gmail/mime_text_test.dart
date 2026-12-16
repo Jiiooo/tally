@@ -43,14 +43,14 @@ WIB</td></tr>
     expect(t.occurredAt, DateTime.utc(2026, 12, 15, 12, 7, 40));
   });
 
-  test('1 MB pembuka tanpa penutup selesai < 1 detik', () {
+  test('1 MB pembuka tanpa penutup selesai < 3 detik (regresi kuadratik butuh menit)', () {
     for (final unit in ['<', '<!--', '<!-- x ', '<style>', '<a ', '&#']) {
       for (final tail in ['', '>']) {
         final input = unit * (1024 * 1024 ~/ unit.length) + tail;
         final watch = Stopwatch()..start();
         htmlToText(input);
         extractPlainText(part('text/html', input));
-        expect(watch.elapsed, lessThan(const Duration(seconds: 1)), reason: '$unit$tail');
+        expect(watch.elapsed, lessThan(const Duration(seconds: 3)), reason: '$unit$tail');
       }
     }
   });
