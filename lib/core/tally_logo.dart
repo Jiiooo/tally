@@ -46,9 +46,8 @@ class TallyLogo extends StatelessWidget {
   final double progress;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        label: 'Logo Tally',
-        image: true,
+  // Hiasan: nama aplikasi sudah tertulis di dekatnya, jadi tidak dibacakan.
+  Widget build(BuildContext context) => ExcludeSemantics(
         child: Container(
           width: size,
           height: size,

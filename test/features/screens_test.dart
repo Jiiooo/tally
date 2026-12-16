@@ -118,6 +118,50 @@ void main() {
     expect(find.text('Belum ada pembanding dari Oktober'), findsOneWidget);
   });
 
+  testWidgets('teks 1.3x di layar sempit: semua layar dan lembar tanpa overflow', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    repo.failures = [
+      const ParseFailure(
+          id: 'f1',
+          gmailMessageId: 'g1',
+          sender: 'wondr@bni.co.id',
+          subject: 'Transaksi contoh yang subjeknya cukup panjang sekali'),
+    ];
+    Future<void> narrow(Widget screen) async {
+      await pump(tester, screen, theme: AppTheme.dark());
+      tester.view.physicalSize = const Size(360, 640);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: '$screen');
+    }
+
+    await narrow(const ReviewScreen());
+    await narrow(const SettingsScreen());
+    await narrow(const TransactionsScreen());
+
+    await tester.ensureVisible(find.text('Warung Contoh'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Warung Contoh'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'detail');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.text('Warung Contoh'), const Offset(-200, 0));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'pilih kategori');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    // Gulir ke atas agar tombol tambah muncul lagi.
+    await tester.drag(find.byType(ListView), const Offset(0, 2000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Tambah pengeluaran'), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'form');
+  });
+
   testWidgets('Ringkasan tema gelap dengan teks 1.3x tidak overflow', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);

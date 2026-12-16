@@ -19,7 +19,8 @@ class SyncSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Sinkronisasi', style: theme.textTheme.titleLarge),
+        Semantics(
+            header: true, child: Text('Sinkronisasi', style: theme.textTheme.titleLarge)),
         const SizedBox(height: 8),
         Text(last == null
             ? 'Belum pernah sinkron'

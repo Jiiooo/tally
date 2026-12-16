@@ -43,7 +43,7 @@ class SettingsScreen extends StatelessWidget {
         children: [
           Entrance(
             child: _Panel(children: [
-              Text('Akun', style: theme.textTheme.titleLarge),
+              Semantics(header: true, child: Text('Akun', style: theme.textTheme.titleLarge)),
               const SizedBox(height: 16),
               Row(children: [
                 const TallyLogo(size: 48),

@@ -85,6 +85,7 @@ class _SwipeActionState extends State<SwipeAction> with SingleTickerProviderStat
 Future<void> pickCategory(BuildContext context, LedgerController ledger, Txn txn) async {
   final messenger = ScaffoldMessenger.of(context);
   final id = await showModalBottomSheet<String>(
+    barrierLabel: 'Tutup',
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

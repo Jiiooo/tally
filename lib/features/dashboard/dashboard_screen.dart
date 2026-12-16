@@ -328,6 +328,7 @@ class _BankCard extends StatelessWidget {
         Row(children: [
           Expanded(
             child: Text(bankCardName(bank),
+                semanticsLabel: 'Kartu ${bankCardName(bank)}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(color: colors.ink)),
@@ -413,35 +414,40 @@ class _CategoryRow extends StatelessWidget {
     final theme = Theme.of(context);
     final category = ledger.category(id);
     final share = total <= 0 ? 0.0 : (amount / total).clamp(0.0, 1.0);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(children: [
-        CategoryAvatar(category),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Expanded(child: Text(categoryName(category))),
-              const SizedBox(width: 8),
-              Text(Fmt.rupiah(amount), style: theme.textTheme.amountRow),
-            ]),
-            const SizedBox(height: 8),
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: share),
-              duration: const Duration(milliseconds: 700),
-              curve: Curves.easeOutCubic,
-              builder: (context, value, _) => LinearProgressIndicator(
-                value: value,
-                minHeight: 6,
-                borderRadius: BorderRadius.circular(3),
-                color: categoryColor(category, theme.brightness),
-                backgroundColor: theme.colorScheme.surfaceContainer,
-                semanticsLabel: '${categoryName(category)}, ${(share * 100).round()} persen',
+    // Dibaca sekali sebagai satu baris, bukan teks lalu batang kemajuan.
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: '${categoryName(category)}, ${Fmt.rupiah(amount)}, ${(share * 100).round()} persen',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(children: [
+          CategoryAvatar(category),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                Expanded(child: Text(categoryName(category))),
+                const SizedBox(width: 8),
+                Text(Fmt.rupiah(amount), style: theme.textTheme.amountRow),
+              ]),
+              const SizedBox(height: 8),
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: share),
+                duration: const Duration(milliseconds: 700),
+                curve: Curves.easeOutCubic,
+                builder: (context, value, _) => LinearProgressIndicator(
+                  value: value,
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(3),
+                  color: categoryColor(category, theme.brightness),
+                  backgroundColor: theme.colorScheme.surfaceContainer,
+                ),
               ),
-            ),
-          ]),
-        ),
-      ]),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 }

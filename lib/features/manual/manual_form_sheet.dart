@@ -14,6 +14,7 @@ import '../../parsers/bank_parser.dart';
 Future<void> showManualForm(BuildContext context, LedgerController ledger,
         {ParseFailure? failure}) =>
     showModalBottomSheet<void>(
+      barrierLabel: 'Tutup',
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

@@ -207,27 +207,30 @@ class _FilterMenu<T> extends StatelessWidget {
         for (final v in values)
           MenuItemButton(onPressed: () => onSelected(v), child: Text(labelOf(v))),
       ],
-      builder: (context, menu, _) => PressableScale(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          height: 48,
-          decoration: BoxDecoration(
-            color: active ? cs.primaryContainer : cs.surfaceContainer,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
+      builder: (context, menu, _) => Semantics(
+        button: true,
+        child: PressableScale(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            height: 48,
+            decoration: BoxDecoration(
+              color: active ? cs.primaryContainer : cs.surfaceContainer,
               borderRadius: BorderRadius.circular(16),
-              onTap: () => menu.isOpen ? menu.close() : menu.open(),
-              child: Padding(
-                padding: const EdgeInsets.only(left: 14, right: 8),
-                child: AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(label, style: theme.textTheme.labelMedium?.copyWith(color: ink)),
-                    Icon(Icons.arrow_drop_down_rounded, size: 20, color: ink),
-                  ]),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => menu.isOpen ? menu.close() : menu.open(),
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 14, right: 8),
+                  child: AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(label, style: theme.textTheme.labelMedium?.copyWith(color: ink)),
+                      Icon(Icons.arrow_drop_down_rounded, size: 20, color: ink),
+                    ]),
+                  ),
                 ),
               ),
             ),
