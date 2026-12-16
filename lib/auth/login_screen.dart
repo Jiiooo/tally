@@ -38,7 +38,6 @@ class LoginScreen extends StatelessWidget {
                   _BankTag('Livin\' Mandiri'),
                   _BankTag('wondr BNI'),
                   _BankTag('blu BCA Digital'),
-                  _BankTag('Bank Jago'),
                 ],
               ),
               const Spacer(),

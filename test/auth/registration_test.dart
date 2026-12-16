@@ -109,6 +109,11 @@ void main() {
       expect(find.text(alreadyRegisteredMessage), findsOneWidget);
     });
 
+    testWidgets('Masuk tidak mengiklankan bank tanpa parser', (tester) async {
+      await pump(tester);
+      expect(find.textContaining('Jago'), findsNothing);
+    });
+
     testWidgets('huruf 1.3x di layar kecil tidak meluap', (tester) async {
       await pump(tester, textScale: 1.3);
       expect(tester.takeException(), isNull);
