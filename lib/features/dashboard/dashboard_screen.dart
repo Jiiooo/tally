@@ -111,7 +111,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ? theme.colorScheme.secondary
                     : bankCardColors(bank, theme.brightness).fill;
             return ListView(
-              padding: const EdgeInsets.only(bottom: 96),
+              padding: EdgeInsets.only(bottom: 96 + MediaQuery.paddingOf(context).bottom),
               children: [
                 _MonthSwitcher(
                   month: month,

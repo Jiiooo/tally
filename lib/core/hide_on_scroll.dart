@@ -52,7 +52,10 @@ class _HideFabOnScrollState extends State<HideFabOnScroll> {
             context,
             ValueListenableBuilder<bool>(
               valueListenable: _visible,
-              child: widget.fab,
+              // Scaffold dalam mengabaikan padding bawah; angkat FAB di atas dok.
+              child: Padding(
+                  padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                  child: widget.fab),
               builder: (context, visible, child) => IgnorePointer(
                 ignoring: !visible,
                 child: ExcludeSemantics(

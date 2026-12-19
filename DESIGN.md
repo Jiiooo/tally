@@ -16,11 +16,11 @@ Gelap adalah desain utama dan default. Di Pengaturan bisa dipilih "Gelap", "Tera
 | Token | Gelap | Terang | Pakai |
 |---|---|---|---|
 | surface | `#101114` | `#F2F3EF` | latar |
-| surfaceContainerLow | `#1C1E23` | `#FFFFFF` | panel, sheet, nav |
+| surfaceContainerLow | `#1C1E23` | `#FFFFFF` | panel, sheet, dok navigasi |
 | surfaceContainer | `#23262C` | `#E8EBE3` | input, chip |
 | onSurface | `#F2F2F2` | `#15171A` | teks |
 | onSurfaceVariant | `#9BA0AA` | `#545A63` | teks sekunder |
-| primaryContainer / on | `#C8F560` / `#14170A` | sama | tombol utama, FAB, nav aktif |
+| primaryContainer / on | `#C8F560` / `#14170A` | sama | tombol utama, FAB, pil tab aktif |
 | primary (teks aksen) | `#C8F560` | `#456000` | tautan, grafik "Semua" |
 | secondary | `#FF9466` | `#AD3F14` | perhatian |
 
@@ -44,7 +44,8 @@ Bricolage Grotesque (angka & judul, `wght` 600–700) dan Plus Jakarta Sans (tek
 | bodyMedium / labelMedium | 14/20 · 12/16 |
 
 ## 5. Bentuk
-Radius: kartu 28, panel 24, tombol 18, FAB 20, input/chip filter 16, chip kategori 12. Margin layar 16. Target sentuh ≥ 48dp. Daftar transaksi tanpa garis dan tanpa kartu (dipisah header hari).
+Radius: kartu 28, panel 24, tombol 18, FAB 20, input/chip filter 16, chip kategori 12. Margin layar 16. Target sentuh ≥ 48dp. Dok navigasi: pil penuh (radius 32), tinggi 64.
+Daftar transaksi tanpa garis dan tanpa kartu (dipisah header hari).
 
 ## 6. Gerak
 **Keputusan pengguna: animasi TIDAK dikurangi walau Android diatur "hapus/kurangi animasi".** Kode tidak membaca `MediaQuery.disableAnimations`/`accessibleNavigation` untuk mematikan animasi; `TallyBinding.disableAnimations => false` (`lib/core/motion.dart`) dan controller memakai `AnimationBehavior.preserve`. Ini bertentangan dengan panduan Android dan aksesibilitas umum; disengaja.
@@ -55,6 +56,7 @@ Radius: kartu 28, panel 24, tombol 18, FAB 20, input/chip filter 16, chip katego
 | Count-up total | 900ms easeOutExpo, saat muncul, ganti kartu, ganti bulan |
 | Batang harian | tumbuh berurutan, 900ms total |
 | Antar tab | fade-through 320ms; rute memakai FadeForwards |
+| Dok navigasi | pil lime berpindah, ~450ms, kurva `cubic-bezier(.34,1.56,.64,1)`: lebar, warna latar, warna ikon, dan label (fade + geser) bersamaan; ikon tab baru "pop"; haptic ringan; lencana angka berganti dengan skala; dok meluncur turun saat gulir turun, kembali saat naik |
 | Detail | sheet `HeroSheetRoute`; nominal terbang (Hero) dari baris ke kartu |
 | Tarik-untuk-sinkron | garis tally muncul sesuai tarikan, berulang selagi sinkron |
 | Geser baris | buka pilihan kategori, snackbar "Urungkan" |
@@ -63,6 +65,9 @@ Radius: kartu 28, panel 24, tombol 18, FAB 20, input/chip filter 16, chip katego
 | Kosong | ikon memantul sekali |
 
 Alternatif tanpa geser: chip bank di bawah kartu, dan pilihan kategori di detail.
+
+## 6b. Dok navigasi (`lib/core/floating_dock.dart`)
+Dok melayang, bukan bilah penuh: jarak 16dp dari sisi dan 12dp + safe area dari bawah, permukaan `surfaceContainerLow`, garis tipis `outlineVariant`, bayangan lembut. Empat tab (Ringkasan, Transaksi, Perlu dicek, Pengaturan), ikon garis 24dp. Tab aktif melebar menjadi pil `primaryContainer` berisi ikon + label penuh (teks `onPrimaryContainer`); tab lain hanya ikon `onSurfaceVariant`, lebar 56dp, tinggi sentuh 48dp. Lencana "Perlu dicek" memakai `secondary`. Shell memberi layar anak padding bawah seukuran dok (`FloatingDock.reserved` + safe area): FAB duduk di atas dok dan daftar punya ruang akhir. Gerak dok tidak dikurangi oleh pengaturan Android (§6). Semantics: tiap tab `role: tab`, `selected`, label lengkap (lencana: "Perlu dicek, 3 belum selesai"); bilah `role: tabBar`.
 
 ## 7. Aksesibilitas
 Kontras teks ≥ 4.5:1 di kedua tema, ikuti ukuran huruf sistem, status tidak hanya warna (panah + teks), nominal punya label Semantics nilai akhir (bukan nilai yang sedang menghitung). Format Rupiah `Rp 1.234.567`, tanggal Indonesia.

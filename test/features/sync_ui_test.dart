@@ -107,7 +107,7 @@ void main() {
     gmail.gate = gate.future;
     await tester.pumpWidget(app(const AppShell()));
     await tester.pump();
-    await tester.tap(find.text('Pengaturan').last);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pump();
     await tester.tap(find.text('Sinkronkan'));
     await tester.pump();

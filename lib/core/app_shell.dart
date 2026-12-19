@@ -7,6 +7,7 @@ import '../features/review/review_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/transactions/transactions_screen.dart';
 import '../sync/sync_controller.dart';
+import 'floating_dock.dart';
 
 /// Shell navigasi bawah: Ringkasan, Transaksi, Perlu dicek, Pengaturan.
 class AppShell extends StatefulWidget {
@@ -30,7 +31,25 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
   void _select(int i) {
     if (i == _index) return;
     setState(() => _index = i);
+    _dockVisible.value = true;
     _fade.forward(from: 0);
+  }
+
+  final _dockVisible = ValueNotifier(true);
+
+  /// Dok ikut tersembunyi saat daftar digulir turun, kembali saat naik atau di ujung
+  /// (aturan sama dengan FAB di hide_on_scroll.dart).
+  bool _onScroll(ScrollNotification n) {
+    final m = n.metrics;
+    if (m.axis != Axis.vertical) return false;
+    final visible = switch (n) {
+      ScrollUpdateNotification(scrollDelta: final d?) when d > 0 && m.extentAfter > 0 => false,
+      ScrollUpdateNotification(scrollDelta: final d?) when d < 0 => true,
+      ScrollEndNotification() when m.extentAfter <= 0 || m.extentBefore <= 0 => true,
+      _ => null,
+    };
+    if (visible != null) _dockVisible.value = visible;
+    return false;
   }
   int _dataVersion = 0;
   late final SyncController _sync;
@@ -61,6 +80,7 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
   void dispose() {
     _sync.removeListener(_onSync);
     _lifecycle.dispose();
+    _dockVisible.dispose();
     _curve.dispose();
     _fade.dispose();
     super.dispose();
@@ -69,50 +89,69 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     final pending = context.select<LedgerController, int>((l) => l.failures.length);
+    final mq = MediaQuery.of(context);
+    final dockSpace = FloatingDock.reserved + mq.padding.bottom;
     return Scaffold(
-      body: FadeTransition(
-        opacity: _curve,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.97, end: 1.0).animate(_curve),
-          child: IndexedStack(index: _index, children: [
-            for (final (i, screen) in [
-              DashboardScreen(onSeeAll: () => _select(1)),
-              const TransactionsScreen(),
-              const ReviewScreen(),
-              const SettingsScreen(),
-            ].indexed)
-              HeroMode(enabled: i == _index, child: screen),
-          ]),
+      extendBody: true,
+      body: Stack(children: [
+        // Layar anak melihat padding bawah = ruang dok, sehingga FAB duduk di atas dok.
+        MediaQuery(
+          data: mq.copyWith(padding: mq.padding.copyWith(bottom: dockSpace)),
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            child: FadeTransition(
+              opacity: _curve,
+              child: ScaleTransition(
+                scale: Tween(begin: 0.97, end: 1.0).animate(_curve),
+                child: IndexedStack(index: _index, children: [
+                  for (final (i, screen) in [
+                    DashboardScreen(onSeeAll: () => _select(1)),
+                    const TransactionsScreen(),
+                    const ReviewScreen(),
+                    const SettingsScreen(),
+                  ].indexed)
+                    HeroMode(enabled: i == _index, child: screen),
+                ]),
+              ),
+            ),
+          ),
         ),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: _select,
-        destinations: [
-          const NavigationDestination(
-              icon: Icon(Icons.space_dashboard_outlined),
-              selectedIcon: Icon(Icons.space_dashboard),
-              label: 'Ringkasan'),
-          const NavigationDestination(
-              icon: Icon(Icons.receipt_long_outlined),
-              selectedIcon: Icon(Icons.receipt_long),
-              label: 'Transaksi'),
-          NavigationDestination(
-              icon: Badge.count(
-                  count: pending,
-                  isLabelVisible: pending > 0,
-                  child: const Icon(Icons.fact_check_outlined)),
-              selectedIcon: Badge.count(
-                  count: pending,
-                  isLabelVisible: pending > 0,
-                  child: const Icon(Icons.fact_check)),
-              label: 'Perlu dicek'),
-          const NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings),
-              label: 'Pengaturan'),
-        ],
-      ),
+        Positioned(
+          left: FloatingDock.sideMargin,
+          right: FloatingDock.sideMargin,
+          bottom: FloatingDock.bottomGap + mq.padding.bottom,
+          child: ValueListenableBuilder<bool>(
+            valueListenable: _dockVisible,
+            builder: (context, visible, child) => IgnorePointer(
+              ignoring: !visible,
+              child: ExcludeSemantics(
+                excluding: !visible,
+                child: AnimatedSlide(
+                  offset: visible ? Offset.zero : const Offset(0, 1.6),
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  child: AnimatedScale(
+                    scale: visible ? 1 : 0.85,
+                    duration: const Duration(milliseconds: 260),
+                    curve: Curves.easeOutCubic,
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+            child: FloatingDock(
+              selectedIndex: _index,
+              onSelected: _select,
+              items: [
+                const DockItem(icon: Icons.space_dashboard_outlined, label: 'Ringkasan'),
+                const DockItem(icon: Icons.receipt_long_outlined, label: 'Transaksi'),
+                DockItem(icon: Icons.fact_check_outlined, label: 'Perlu dicek', badge: pending),
+                const DockItem(icon: Icons.settings_outlined, label: 'Pengaturan'),
+              ],
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }

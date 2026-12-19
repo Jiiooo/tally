@@ -92,7 +92,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final filtered = _bank != null || _categoryId != null || query.isNotEmpty;
 
     return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 88),
+      padding: EdgeInsets.only(bottom: 88 + MediaQuery.paddingOf(context).bottom),
       itemCount: rows.length + 1,
       itemBuilder: (context, i) {
         if (i == 0) {
