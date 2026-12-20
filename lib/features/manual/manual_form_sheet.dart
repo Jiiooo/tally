@@ -58,7 +58,19 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
   final _amount = TextEditingController();
   final _merchant = TextEditingController();
   final _note = TextEditingController();
-  late Bank _bank = widget.draft?.bank ?? widget.failure?.bank ?? Bank.mandiri;
+  /// null hanya pada draf catat cepat yang sumbernya tidak punya bank di skema (GoPay, tunai):
+  /// user memilih rekening sendiri, tidak ditebak.
+  late Bank? _bank = _initialBank();
+
+  Bank? _initialBank() {
+    final d = widget.draft;
+    if (d == null) return widget.failure?.bank ?? Bank.mandiri;
+    if (d.bank != null) return d.bank;
+    // Tanpa sumber: pakai bank transaksi terbaru; dengan sumber non-bank: kosong.
+    if (d.source != null) return null;
+    final all = widget.ledger.transactions;
+    return all.isEmpty ? null : all.first.bank;
+  }
   late TxType _type = widget.draft == null ? TxType.qris : TxType.other;
   late bool _income = widget.draft?.income ?? false;
   String? _categoryId;
@@ -88,7 +100,11 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
   void _suggestCategory() {
     // Hanya untuk draf catat cepat; form manual biasa tidak menebak kategori.
     if (widget.draft == null || _categoryTouched || _income) return;
-    final name = defaultCategoryName(_type, _merchant.text, isInternal: false);
+    final items = widget.draft!.items;
+    // Merchant dulu, lalu nama barang; struk tanpa kata kunci dikenal dianggap belanja.
+    final name = defaultCategoryName(_type, _merchant.text, isInternal: false) ??
+        defaultCategoryName(_type, items.map((i) => i.name).join(' '), isInternal: false) ??
+        (items.isEmpty ? null : 'Belanja');
     final match = widget.ledger.categories.where((c) => c.name == name);
     _categoryId = match.isEmpty ? null : match.first.id;
   }
@@ -139,7 +155,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
     String? text(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     final error = await widget.ledger.addManual(
       ManualEntry(
-        bank: _bank,
+        bank: _bank!,
         type: _income ? TxType.refund : _type,
         amount: amount,
         occurredAt: _at,
@@ -265,7 +281,8 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
                   items: [
                     for (final b in Bank.values) DropdownMenuItem(value: b, child: Text(b.label)),
                   ],
-                  onChanged: (v) => setState(() => _bank = v!),
+                  hint: const Text('Pilih'),
+                  onChanged: (v) => setState(() => _bank = v),
                 ),
               ),
               if (!_income)
@@ -283,6 +300,14 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
                 ),
             ],
           ),
+          if (_bank == null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Pilih rekening yang dipakai membayar'
+              '${draft?.source == null ? '' : '; ${draft!.source!.label} dicatat di catatan'}.',
+              style: TextStyle(color: theme.colorScheme.secondary),
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             spacing: 12,
@@ -358,7 +383,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
           const SizedBox(height: 16),
           PressableScale(
             child: FilledButton(
-              onPressed: amount == null || future || _saving ? null : () => _save(amount),
+              onPressed: amount == null || future || _saving || _bank == null ? null : () => _save(amount),
               child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
             ),
           ),

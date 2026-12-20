@@ -272,6 +272,8 @@ List<DraftItem> _findItems(List<String> lines) {
     }
     // Harga satuan lalu jumlah di satu baris ("1 x 22.000 22.000"): angka terakhir = jumlah.
     name = _clean(name.replaceAll(RegExp(r'[^\w\s&\-./()+]'), ' '));
+    // OCR sering membaca angka 0 sebagai huruf O di ukuran ("60Oml" -> "600ml").
+    name = name.replaceAllMapped(RegExp(r'(\d)O(?=\d|ml\b|l\b|g\b|gr\b|kg\b)'), (m) => '${m[1]}0');
     if (name.replaceAll(RegExp(r'[^A-Za-z]'), '').length < 2) {
       // Hanya "qty x harga": pakai nama dari baris sebelumnya.
       if (pendingName == null) continue;

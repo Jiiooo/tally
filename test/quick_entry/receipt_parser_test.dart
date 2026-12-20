@@ -96,6 +96,11 @@ void main() {
     expect(r.at, DateTime(2026, 12, 12, 14, 35));
   });
 
+  test('huruf O di antara angka ukuran dibetulkan ("60Oml" -> "600ml"), kata biasa tidak', () {
+    final r = parseReceipt('Toko Contoh\nAir Mineral 60Oml 4.500\nOreo 5.000\nTOTAL 9.500');
+    expect(r.items.map((i) => i.name), ['Air Mineral 600ml', 'Oreo']);
+  });
+
   test('tanggal tidak valid ditolak', () {
     expect(parseReceipt('Toko Contoh\n31/02/2026\nTOTAL 10.000').at, isNull);
   });

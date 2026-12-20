@@ -191,10 +191,17 @@ void main() {
   });
 
   group('lembar konfirmasi', () {
+    Future<void> pickBank(WidgetTester tester, String label) async {
+      await tester.tap(find.byType(DropdownButtonFormField<Bank>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
     Future<void> sheet(WidgetTester tester, QuickDraft draft) => pump(
       tester,
       Scaffold(
-        body: ManualFormSheet(ledger: ledger, draft: draft),
+        body: ManualFormSheet(key: UniqueKey(), ledger: ledger, draft: draft),
       ),
     );
 
@@ -206,6 +213,7 @@ void main() {
       expect(find.text('Via GoPay'), findsOneWidget);
       final chip = tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Makan & Minum'));
       expect(chip.selected, isTrue, reason: 'kopi -> Makan & Minum');
+      await pickBank(tester, 'Mandiri');
       await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
       final e = repo.added.single;
@@ -213,6 +221,63 @@ void main() {
         (e.amount, e.merchant, e.type, e.categoryId, e.note),
         (20000.0, 'Kopi', TxType.other, 'food', 'Via GoPay'),
       );
+    });
+
+    testWidgets('sumber GoPay: bank dikosongkan dan wajib dipilih, tidak diam-diam Mandiri', (
+      tester,
+    ) async {
+      await sheet(tester, parseQuickText('Kopi 20rb gopay'));
+      expect(find.text('Pilih'), findsOneWidget);
+      expect(find.textContaining('GoPay dicatat di catatan'), findsOneWidget);
+      FilledButton save() => tester.widget(find.widgetWithText(FilledButton, 'Simpan'));
+      expect(save().onPressed, isNull);
+      await pickBank(tester, 'BNI');
+      expect(save().onPressed, isNotNull);
+      expect(find.textContaining('GoPay dicatat di catatan'), findsNothing);
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+      expect(repo.added.single.bank, Bank.bni);
+      expect(repo.added.single.note, 'Via GoPay');
+    });
+
+    testWidgets('tunai juga tanpa bank awal', (tester) async {
+      await sheet(tester, parseQuickText('parkir 5rb tunai'));
+      expect(find.text('Pilih'), findsOneWidget);
+    });
+
+    testWidgets('tanpa sumber: bank transaksi terbaru dipakai sebagai awal', (tester) async {
+      await sheet(tester, parseQuickText('kopi 20rb'));
+      expect(find.text('Pilih'), findsNothing);
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+      expect(repo.added.single.bank, ledger.transactions.first.bank);
+    });
+
+    testWidgets('struk: kategori disarankan dari merchant, barang, atau belanja bila tak dikenal', (
+      tester,
+    ) async {
+      bool selected(String name) =>
+          tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, name)).selected;
+      const roti = DraftItem(name: 'Roti Coklat', qty: 1, total: 22000);
+      await sheet(
+        tester,
+        const QuickDraft(amount: 69375, merchant: 'MINIMARKET CONTOH JAYA', items: [roti]),
+      );
+      expect(selected('Belanja'), isTrue, reason: 'struk tanpa kata kunci dikenal');
+      await sheet(
+        tester,
+        const QuickDraft(amount: 50000, merchant: 'Warung Makan Fiktif', items: [roti]),
+      );
+      expect(selected('Makan & Minum'), isTrue, reason: 'kata kunci merchant menang');
+      await sheet(
+        tester,
+        const QuickDraft(
+          amount: 25000,
+          merchant: 'Kedai Contoh',
+          items: [DraftItem(name: 'Mie Ayam', qty: 1, total: 25000)],
+        ),
+      );
+      expect(selected('Makan & Minum'), isTrue, reason: 'dari nama barang');
     });
 
     testWidgets('bank dari kata kunci terpilih', (tester) async {
@@ -311,6 +376,10 @@ void main() {
       await tester.tap(find.byTooltip('Catat'));
       await tester.pumpAndSettle();
       expect(find.text('Periksa lalu simpan'), findsOneWidget);
+      await tester.tap(find.byType(DropdownButtonFormField<Bank>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mandiri').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
       expect(repo.added.single.amount, 20000);

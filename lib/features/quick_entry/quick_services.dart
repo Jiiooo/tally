@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
@@ -46,10 +47,37 @@ Future<String?> _pickPhoto(PhotoSource source) async {
   return file?.path;
 }
 
+/// ML Kit salah membaca teks kecil (mis. "Coklat" menjadi "oklat" pada gambar 800 px);
+/// gambar yang lebih sempit dari [_minOcrWidth] diperbesar dulu. Foto kamera sudah jauh
+/// di atas batas ini. Mengembalikan jalur berkas sementara bila diperbesar, atau null.
+const _minOcrWidth = 1400;
+
+Future<String?> _upscaledCopy(String path) async {
+  try {
+    final bytes = await File(path).readAsBytes();
+    final probe = await ui.instantiateImageCodec(bytes);
+    final width = (await probe.getNextFrame()).image.width;
+    probe.dispose();
+    if (width >= _minOcrWidth) return null;
+    final target = (width * 2).clamp(_minOcrWidth, 2400);
+    final codec = await ui.instantiateImageCodec(bytes, targetWidth: target);
+    final image = (await codec.getNextFrame()).image;
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    codec.dispose();
+    if (png == null) return null;
+    final out = '$path.ocr.png';
+    await File(out).writeAsBytes(png.buffer.asUint8List());
+    return out;
+  } catch (_) {
+    return null;
+  }
+}
+
 Future<String> _recognize(String path) async {
   final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
+  final copy = await _upscaledCopy(path);
   try {
-    final result = await recognizer.processImage(InputImage.fromFilePath(path));
+    final result = await recognizer.processImage(InputImage.fromFilePath(copy ?? path));
     return rowsText([
       for (final b in result.blocks)
         for (final l in b.lines)
@@ -62,6 +90,7 @@ Future<String> _recognize(String path) async {
     ]);
   } finally {
     await recognizer.close();
+    if (copy != null) await deleteQuietly(copy);
   }
 }
 
