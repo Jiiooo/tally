@@ -15,7 +15,8 @@ import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import '../../parsers/bank_parser.dart';
 import '../../sync/sync_controller.dart';
-import '../manual/manual_form_sheet.dart';
+import '../quick_entry/quick_add_menu.dart';
+import '../quick_entry/quick_text_field.dart';
 import '../transactions/transaction_tile.dart';
 import 'card_stack.dart';
 import 'daily_bars.dart';
@@ -58,14 +59,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         : ledger.transactions.where((t) => t.bank == b).toList();
 
     return HideFabOnScroll(
-      fab: PressableScale(
-        child: FloatingActionButton(
-          heroTag: 'add-dashboard',
-          tooltip: 'Tambah manual',
-          onPressed: () => showManualForm(context, ledger),
-          child: const Icon(Icons.add_rounded),
-        ),
-      ),
+      fab: QuickAddFab(heroTag: 'add-dashboard', ledger: ledger),
       builder: (context, fab) => Scaffold(
         appBar: AppBar(
           title: const Row(mainAxisSize: MainAxisSize.min, children: [
@@ -91,14 +85,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
           builder: (context) {
             final theme = Theme.of(context);
             if (ledger.transactions.isEmpty) {
-              return const CustomScrollView(slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: EmptyState(
-                    icon: Icons.credit_card_rounded,
-                    title: 'Belum ada transaksi',
-                    message: 'Sinkronkan Gmail atau catat sendiri. Ringkasan bulan ini muncul di sini.',
-                  ),
+              return Column(children: [
+                QuickTextField(ledger: ledger),
+                const Expanded(
+                  child: CustomScrollView(slivers: [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: EmptyState(
+                        icon: Icons.credit_card_rounded,
+                        title: 'Belum ada transaksi',
+                        message:
+                            'Sinkronkan Gmail atau catat sendiri. Ringkasan bulan ini muncul di sini.',
+                      ),
+                    ),
+                  ]),
                 ),
               ]);
             }
@@ -113,6 +113,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             return ListView(
               padding: EdgeInsets.only(bottom: 96 + MediaQuery.paddingOf(context).bottom),
               children: [
+                QuickTextField(ledger: ledger),
                 _MonthSwitcher(
                   month: month,
                   onPrevious: month.isAfter(oldest) ? () => shift(-1) : null,

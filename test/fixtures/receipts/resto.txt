@@ -1,0 +1,10 @@
+Warung Makan Fiktif
+Jalan Melati 5
+Tgl: 3 Des 2026 19.07
+2x Nasi Goreng      50.000
+1x Es Teh Manis     8.000
+Teh Tarik 12.000
+Subtotal            70.000
+Service 5%           3.500
+Grand Total         73.500
+Debit BCA           73.500

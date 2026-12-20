@@ -1,0 +1,5 @@
+Toko Alat Tulis Contoh
+Pensil 2B 3 9.000
+Buku Tulis 15.000
+Tunai 50.000
+Kembali 26.000

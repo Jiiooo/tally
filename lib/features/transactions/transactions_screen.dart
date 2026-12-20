@@ -11,7 +11,7 @@ import '../../data/dashboard_stats.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import '../../parsers/bank_parser.dart';
-import '../manual/manual_form_sheet.dart';
+import '../quick_entry/quick_add_menu.dart';
 import 'transaction_tile.dart';
 
 class TransactionsScreen extends StatefulWidget {
@@ -40,14 +40,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   Widget build(BuildContext context) {
     final ledger = context.watch<LedgerController>();
     return HideFabOnScroll(
-      fab: PressableScale(
-        child: FloatingActionButton(
-          heroTag: 'add-transactions',
-          tooltip: 'Tambah manual',
-          onPressed: () => showManualForm(context, ledger),
-          child: const Icon(Icons.add_rounded),
-        ),
-      ),
+      fab: QuickAddFab(heroTag: 'add-transactions', ledger: ledger),
       builder: (context, fab) => Scaffold(
         appBar: AppBar(title: const Text('Transaksi')),
         floatingActionButton: fab,

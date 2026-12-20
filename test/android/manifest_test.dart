@@ -9,6 +9,16 @@ void main() {
     expect(manifest, contains('android.permission.INTERNET'));
   });
 
+  test('izin kamera dan mikrofon dideklarasikan, perangkat tanpa keduanya tetap bisa memasang', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    for (final p in ['CAMERA', 'RECORD_AUDIO']) {
+      expect(manifest, contains('android.permission.$p'));
+    }
+    expect(manifest, contains('android.hardware.camera" android:required="false"'));
+    expect(manifest, contains('android.hardware.microphone" android:required="false"'));
+    expect(manifest, contains('android.speech.RecognitionService'));
+  });
+
   test('data app tidak ikut backup atau transfer perangkat', () {
     final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
     expect(manifest, contains('android:allowBackup="false"'));

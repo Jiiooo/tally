@@ -158,6 +158,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Input Manual'));
+    await tester.pumpAndSettle();
     expect(find.text('Tambah pengeluaran'), findsOneWidget);
     expect(tester.takeException(), isNull, reason: 'form');
   });
@@ -267,7 +269,9 @@ void main() {
   testWidgets('Tambah manual: nominal harus lebih dari 0; gagal simpan tetap terbuka',
       (tester) async {
     await pump(tester, const TransactionsScreen());
-    await tester.tap(find.byTooltip('Tambah manual'));
+    await tester.tap(find.byTooltip('Tambah transaksi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Input Manual'));
     await tester.pumpAndSettle();
     FilledButton button() => tester.widget(find.widgetWithText(FilledButton, 'Simpan'));
     expect(button().onPressed, isNull);
@@ -294,7 +298,9 @@ void main() {
 
   testWidgets('Tambah manual: titik desimal dan waktu depan ditolak', (tester) async {
     await pump(tester, const TransactionsScreen());
-    await tester.tap(find.byTooltip('Tambah manual'));
+    await tester.tap(find.byTooltip('Tambah transaksi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Input Manual'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('amount')), '12.50');
     await tester.pump();
