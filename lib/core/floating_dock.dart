@@ -64,6 +64,26 @@ class _FloatingDockState extends State<FloatingDock> with SingleTickerProviderSt
   /// Nilai mentah item i (0 = ikon saja, 1 = pil penuh); bisa melewati 1 saat memantul.
   double _raw(int i, double t) => _from[i] + (_to[i] - _from[i]) * t;
 
+  /// Lebar tiap tab pada nilai pegas [geo]. Saat memantul jumlahnya bisa
+  /// melebihi [maxWidth]; bagian di atas lebar ikon diskalakan proporsional
+  /// agar total pas, dengan batas bawah 0.9 × lebar ikon.
+  List<double> _fitWidths(double extra, double maxWidth, double geo) {
+    const base = FloatingDock._inactiveWidth;
+    const minW = base * 0.9;
+    final n = widget.items.length;
+    final w = [
+      for (var i = 0; i < n; i++)
+        math.max(minW, base + extra * _raw(i, geo).clamp(-0.05, 1.12)),
+    ];
+    final sum = w.fold<double>(0, (a, b) => a + b);
+    if (sum <= maxWidth) return w;
+    final over = sum - maxWidth;
+    final room = w.fold<double>(0, (a, b) => a + (b - minW));
+    if (room <= 0) return w;
+    final k = (1 - over / room).clamp(0.0, 1.0);
+    return [for (final x in w) minW + (x - minW) * k];
+  }
+
   @override
   void didUpdateWidget(FloatingDock old) {
     super.didUpdateWidget(old);
@@ -117,14 +137,14 @@ class _FloatingDockState extends State<FloatingDock> with SingleTickerProviderSt
             builder: (context, _) {
               final geo = FloatingDock.spring.transform(_c.value);
               final soft = Curves.easeOutCubic.transform(_c.value);
+              final widths = _fitWidths(extra, box.maxWidth, geo);
               return Row(children: [
                 for (var i = 0; i < n; i++)
                   _DockTab(
                     item: widget.items[i],
                     selected: i == widget.selectedIndex,
                     // Lebar mengikuti pegas, warna & label dijepit 0..1.
-                    width: FloatingDock._inactiveWidth +
-                        extra * _raw(i, geo).clamp(-0.05, 1.12),
+                    width: widths[i],
                     color: (_from[i] + (_to[i] - _from[i]) * soft).clamp(0.0, 1.0),
                     onTap: () => _tap(i),
                   ),

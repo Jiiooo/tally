@@ -117,4 +117,33 @@ void main() {
         of: find.byIcon(Icons.receipt_long_outlined), matching: find.byType(SizedBox)).first).width;
     expect(mid, isNot(end));
   });
+
+  for (final width in [360.0, 412.0]) {
+    testWidgets('tanpa overflow saat berpindah tab (lebar ${width.toInt()})', (tester) async {
+      tester.view.physicalSize = Size(width, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(host(width: width, badge: 3));
+      for (final icon in [
+        Icons.settings_outlined,
+        Icons.fact_check_outlined,
+        Icons.receipt_long_outlined,
+        Icons.home_outlined,
+      ]) {
+        await tester.tap(find.byIcon(icon));
+        for (var ms = 0; ms <= 500; ms += 25) {
+          await tester.pump(const Duration(milliseconds: 25));
+          expect(tester.takeException(), isNull, reason: '$icon @ ${ms}ms');
+        }
+      }
+      // Ketukan beruntun sebelum animasi selesai.
+      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.pump(const Duration(milliseconds: 120));
+      await tester.tap(find.byIcon(Icons.receipt_long_outlined));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 25));
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
 }
