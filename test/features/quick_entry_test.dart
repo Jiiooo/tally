@@ -208,7 +208,7 @@ void main() {
     testWidgets('terisi dari draf: nominal, merchant, kategori, sumber di catatan', (tester) async {
       await sheet(tester, parseQuickText('Kopi 20rb gopay'));
       expect(find.text('Periksa lalu simpan'), findsOneWidget);
-      expect(tester.widget<TextField>(find.byKey(const Key('amount'))).controller!.text, '20000');
+      expect(tester.widget<TextField>(find.byKey(const Key('amount'))).controller!.text, '20.000');
       expect(tester.widget<TextField>(find.byKey(const Key('merchant'))).controller!.text, 'Kopi');
       expect(find.text('Via GoPay'), findsOneWidget);
       final chip = tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Makan & Minum'));
@@ -280,6 +280,17 @@ void main() {
       expect(selected('Makan & Minum'), isTrue, reason: 'dari nama barang');
     });
 
+    testWidgets('nominal prefill memakai pemisah ribuan dan desimal koma', (tester) async {
+      String amountText() =>
+          tester.widget<TextField>(find.byKey(const Key('amount'))).controller!.text;
+      await sheet(tester, const QuickDraft(amount: 1250000));
+      expect(amountText(), '1.250.000');
+      await sheet(tester, const QuickDraft(amount: 1250.5));
+      expect(amountText(), '1.250,5');
+      await sheet(tester, const QuickDraft(amount: 999));
+      expect(amountText(), '999');
+    });
+
     testWidgets('bank dari kata kunci terpilih', (tester) async {
       await sheet(tester, parseQuickText('listrik 200rb bni'));
       await tester.tap(find.text('Simpan'));
@@ -344,6 +355,31 @@ void main() {
       await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
       expect(repo.added.single.note, 'Item: Roti Coklat 1×22.000; Susu 2×18.000');
+    });
+
+    testWidgets('rincian struk panjang diringkas 3 baris dan bisa dibuka', (tester) async {
+      await sheet(
+        tester,
+        QuickDraft(
+          amount: 50000,
+          merchant: 'Toko Contoh',
+          items: [for (var i = 1; i <= 6; i++) DraftItem(name: 'Barang $i', qty: 1, total: 5000)],
+        ),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Rincian struk'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Barang 3'), findsOneWidget);
+      expect(find.text('Barang 4'), findsNothing);
+      await tester.tap(find.text('Tampilkan semua (6 barang)'));
+      await tester.pump();
+      expect(find.text('Barang 6'), findsOneWidget);
+      expect(find.text('Ringkas rincian'), findsOneWidget);
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+      expect(repo.added.single.note, contains('Barang 6'), reason: 'semua barang tetap di catatan');
     });
 
     testWidgets('petunjuk total tebakan tampil; tanpa nominal tidak bisa disimpan', (tester) async {

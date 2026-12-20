@@ -58,6 +58,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
   final _amount = TextEditingController();
   final _merchant = TextEditingController();
   final _note = TextEditingController();
+
   /// null hanya pada draf catat cepat yang sumbernya tidak punya bank di skema (GoPay, tunai):
   /// user memilih rekening sendiri, tidak ditebak.
   late Bank? _bank = _initialBank();
@@ -71,10 +72,13 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
     final all = widget.ledger.transactions;
     return all.isEmpty ? null : all.first.bank;
   }
+
   late TxType _type = widget.draft == null ? TxType.qris : TxType.other;
   late bool _income = widget.draft?.income ?? false;
   String? _categoryId;
   bool _categoryTouched = false;
+  bool _itemsExpanded = false;
+  static const _itemsPreview = 3;
   late DateTime _at = widget.draft?.at ?? widget.failure?.receivedAt ?? widget.ledger.now();
   bool _saving = false;
   String? _error;
@@ -93,16 +97,22 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
     _suggestCategory();
   }
 
-  /// 20000 -> "20000"; 1250.5 -> "1250,5" (format yang diterima [parseAmount]).
-  static String _plainAmount(double v) =>
-      v == v.roundToDouble() ? v.round().toString() : v.toString().replaceFirst('.', ',');
+  /// 20000 -> "20.000"; 1250.5 -> "1.250,5": format yang diterima [parseAmount], terbaca sekilas.
+  static String _plainAmount(double v) {
+    final whole = v.truncate().toString();
+    final grouped = whole.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
+    final frac = v - v.truncate();
+    if (frac < 0.005) return grouped;
+    return '$grouped,${frac.toStringAsFixed(2).substring(2).replaceFirst(RegExp(r'0$'), '')}';
+  }
 
   void _suggestCategory() {
     // Hanya untuk draf catat cepat; form manual biasa tidak menebak kategori.
     if (widget.draft == null || _categoryTouched || _income) return;
     final items = widget.draft!.items;
     // Merchant dulu, lalu nama barang; struk tanpa kata kunci dikenal dianggap belanja.
-    final name = defaultCategoryName(_type, _merchant.text, isInternal: false) ??
+    final name =
+        defaultCategoryName(_type, _merchant.text, isInternal: false) ??
         defaultCategoryName(_type, items.map((i) => i.name).join(' '), isInternal: false) ??
         (items.isEmpty ? null : 'Belanja');
     final match = widget.ledger.categories.where((c) => c.name == name);
@@ -352,7 +362,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
             const SizedBox(height: 16),
             Text('Rincian struk', style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
-            for (final i in draft.items)
+            for (final i in _itemsExpanded ? draft.items : draft.items.take(_itemsPreview))
               MergeSemantics(
                 child: ListTile(
                   dense: true,
@@ -360,6 +370,16 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
                   title: Text(i.name, maxLines: 2, overflow: TextOverflow.ellipsis),
                   subtitle: Text('${i.qty} × ${Fmt.rupiah(i.unitPrice)}'),
                   trailing: Text(Fmt.rupiah(i.total), style: theme.textTheme.titleSmall),
+                ),
+              ),
+            if (draft.items.length > _itemsPreview)
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => setState(() => _itemsExpanded = !_itemsExpanded),
+                child: Text(
+                  _itemsExpanded
+                      ? 'Ringkas rincian'
+                      : 'Tampilkan semua (${draft.items.length} barang)',
                 ),
               ),
             Text(
@@ -383,7 +403,9 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
           const SizedBox(height: 16),
           PressableScale(
             child: FilledButton(
-              onPressed: amount == null || future || _saving || _bank == null ? null : () => _save(amount),
+              onPressed: amount == null || future || _saving || _bank == null
+                  ? null
+                  : () => _save(amount),
               child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
             ),
           ),
