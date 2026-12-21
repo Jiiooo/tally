@@ -114,7 +114,7 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
     final merchant = t.merchant?.trim() ?? '';
     final facts = [
       ('Waktu', '${Fmt.date(t.occurredAt)}, ${t.occurredAt.clock}'),
-      ('Bank', '${t.bank.label} · ${t.type.label}'),
+      (t.bank.isBank ? 'Bank' : 'Sumber dana', '${t.bank.label} · ${t.type.label}'),
       if (t.fee > 0) ('Biaya (sudah termasuk)', Fmt.rupiah(t.fee)),
       if (t.foreignAmount != null) ('Nominal asing', t.foreignAmount!),
       if (t.referenceNo != null) ('No. referensi', t.referenceNo!),

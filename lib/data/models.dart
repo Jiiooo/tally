@@ -25,7 +25,7 @@ class Txn {
 
   factory Txn.fromRow(Map<String, dynamic> r) => Txn(
         id: r['id'] as String,
-        bank: Bank.values.byName(r['bank'] as String),
+        bank: Bank.fromDb(r['bank']),
         type: TxType.values.byName(r['type'] as String),
         amount: (r['amount'] as num).toDouble(),
         fee: (r['fee'] as num?)?.toDouble() ?? 0,
@@ -154,7 +154,19 @@ extension BankLabel on Bank {
         Bank.bni => 'BNI',
         Bank.blu => 'blu',
         Bank.jago => 'Jago',
+        Bank.gopay => 'GoPay',
+        Bank.ovo => 'OVO',
+        Bank.dana => 'DANA',
+        Bank.shopeepay => 'ShopeePay',
+        Bank.unknown => 'Lainnya',
       };
+}
+
+/// Sumber yang ditawarkan sebagai kartu/filter: [always], ditambah sumber lain
+/// yang punya transaksi. Pengguna tanpa dompet digital tidak melihat perubahan.
+List<Bank> shownSources(Iterable<Txn> transactions, Set<Bank> always) {
+  final used = {...always, for (final t in transactions) t.bank};
+  return [for (final b in Bank.values) if (used.contains(b)) b];
 }
 
 extension TxTypeLabel on TxType {

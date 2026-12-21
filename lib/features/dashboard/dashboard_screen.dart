@@ -45,13 +45,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final current = DateTime(now.year, now.month);
     final month = _month ?? current;
     var oldest = current;
-    var hasJago = false;
     for (final t in ledger.transactions) {
       final m = DateTime(t.occurredAt.year, t.occurredAt.month);
       if (m.isBefore(oldest)) oldest = m;
-      hasJago |= t.bank == Bank.jago;
     }
-    final banks = <Bank?>[null, Bank.mandiri, Bank.bni, Bank.blu, if (hasJago) Bank.jago];
+    final banks = <Bank?>[
+      null,
+      ...shownSources(ledger.transactions, const {Bank.mandiri, Bank.bni, Bank.blu}),
+    ];
     final bank = banks.contains(_bank) ? _bank : null;
     void shift(int by) => setState(() => _month = DateTime(month.year, month.month + by));
     List<Txn> of(Bank? b) => b == null
@@ -249,17 +250,52 @@ class _MonthSwitcherState extends State<_MonthSwitcher> {
 }
 
 /// Alternatif tanpa geser untuk tumpukan kartu.
-class _BankTabs extends StatelessWidget {
+class _BankTabs extends StatefulWidget {
   const _BankTabs({required this.banks, required this.selected, required this.onSelected});
   final List<Bank?> banks;
   final Bank? selected;
   final ValueChanged<Bank?> onSelected;
 
   @override
+  State<_BankTabs> createState() => _BankTabsState();
+}
+
+class _BankTabsState extends State<_BankTabs> {
+  final _scroll = ScrollController();
+  /// Satu key tetap per chip: key yang berpindah akan memutus animasi chip.
+  final _keys = <Bank?, GlobalKey>{};
+
+  /// Geser kartu bisa memilih chip yang di luar layar: gulir sampai terlihat.
+  @override
+  void didUpdateWidget(_BankTabs old) {
+    super.didUpdateWidget(old);
+    if (old.selected == widget.selected) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final chip = _keys[widget.selected]?.currentContext?.findRenderObject();
+      if (chip == null || !_scroll.hasClients) return;
+      // Hanya daftar chip yang digulir, bukan halaman.
+      _scroll.position.ensureVisible(chip,
+          alignment: 0.5,
+          duration: const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic);
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final banks = widget.banks;
+    final selected = widget.selected;
+    final onSelected = widget.onSelected;
     final cs = Theme.of(context).colorScheme;
     final style = Theme.of(context).textTheme.labelMedium!;
     return SingleChildScrollView(
+      controller: _scroll,
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Row(children: [
@@ -275,6 +311,7 @@ class _BankTabs extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               onTap: () => onSelected(b),
               child: SizedBox(
+                key: _keys.putIfAbsent(b, GlobalKey.new),
                 height: 48,
                 child: Center(
                   child: AnimatedContainer(

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:expense_tracker/core/limits.dart';
+import 'package:expense_tracker/parsers/bank_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -45,6 +46,15 @@ void main() {
     expect(sql, contains('drop policy "transactions_delete_own" on public.transactions;'));
     expect(sql, contains("using (user_id = (select auth.uid()) and source = 'manual');"));
     expect(sql, contains('before update of source on public.transactions'));
+  });
+
+  test('migrasi dompet digital: semua sumber yang bisa dipilih diizinkan DB', () {
+    final sql = File('supabase/migrations/20261221000000_ewallet_sources.sql').readAsStringSync();
+    expect(sql, contains('drop constraint transactions_bank_check,'));
+    final allowed = RegExp(r'check \(bank in \(([^)]*)\)\)').firstMatch(sql)!.group(1)!;
+    expect(allowed.split(',').map((v) => v.replaceAll("'", '')),
+        unorderedEquals(Bank.selectable.map((b) => b.name)));
+    expect(sql.toLowerCase(), isNot(contains('update public.')));
   });
 
   test('clip memotong per code point', () {

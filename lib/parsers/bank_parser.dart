@@ -1,7 +1,27 @@
 /// Model dan antarmuka parser email bank. Semua parser adalah pure function.
 library;
 
-enum Bank { mandiri, bni, blu, jago }
+/// Sumber dana: bank (dibaca dari email) dan dompet digital (hanya catatan
+/// manual). [unknown] = nilai dari database yang belum dikenal versi ini;
+/// tidak pernah ditulis dan tidak bisa dipilih.
+enum Bank {
+  mandiri,
+  bni,
+  blu,
+  jago,
+  gopay,
+  ovo,
+  dana,
+  shopeepay,
+  unknown;
+
+  static Bank fromDb(Object? value) =>
+      values.firstWhere((b) => b.name == value, orElse: () => unknown);
+
+  static final List<Bank> selectable = List.unmodifiable(values.where((b) => b != unknown));
+
+  bool get isBank => index <= jago.index;
+}
 
 enum TxType { qris, transfer, bifast, topup, card, other, refund }
 

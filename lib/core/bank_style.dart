@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../data/models.dart';
 import '../parsers/bank_parser.dart';
 import 'tally_logo.dart';
 
 /// Warna kartu per bank (null = "Semua") dan warna teks di atasnya (≥ 4.5:1).
-/// Bukan logo atau warna resmi bank.
+/// Bukan logo atau warna resmi bank atau dompet digital.
 ({Color fill, Color ink}) bankCardColors(Bank? bank, Brightness brightness) => switch (bank) {
       null => (fill: tallyLime, ink: tallyInk),
       Bank.mandiri => (fill: const Color(0xFF2456E0), ink: Colors.white),
@@ -13,6 +14,23 @@ import 'tally_logo.dart';
           ? (fill: const Color(0xFFE6E8EC), ink: const Color(0xFF15171A))
           : (fill: const Color(0xFF23262C), ink: Colors.white),
       Bank.jago => (fill: const Color(0xFFF2B705), ink: const Color(0xFF1A1404)),
+      // Dompet digital: terang di tema gelap, pekat di tema terang, sehingga
+      // warnanya juga terbaca sebagai batang grafik di atas latar.
+      Bank.gopay => brightness == Brightness.dark
+          ? (fill: const Color(0xFF2FC7A0), ink: const Color(0xFF04201A))
+          : (fill: const Color(0xFF0A6E55), ink: Colors.white),
+      Bank.ovo => brightness == Brightness.dark
+          ? (fill: const Color(0xFFB69CFF), ink: const Color(0xFF170B33))
+          : (fill: const Color(0xFF5B34A8), ink: Colors.white),
+      Bank.dana => brightness == Brightness.dark
+          ? (fill: const Color(0xFF5CCBF0), ink: const Color(0xFF041C26))
+          : (fill: const Color(0xFF08688F), ink: Colors.white),
+      Bank.shopeepay => brightness == Brightness.dark
+          ? (fill: const Color(0xFFFF7FA8), ink: const Color(0xFF2B0713))
+          : (fill: const Color(0xFFB4205A), ink: Colors.white),
+      Bank.unknown => brightness == Brightness.dark
+          ? (fill: const Color(0xFF9BA0AA), ink: const Color(0xFF15171A))
+          : (fill: const Color(0xFF545A63), ink: Colors.white),
     };
 
 String bankCardName(Bank? bank) => switch (bank) {
@@ -21,4 +39,6 @@ String bankCardName(Bank? bank) => switch (bank) {
       Bank.bni => 'wondr BNI',
       Bank.blu => 'blu BCA Digital',
       Bank.jago => 'Bank Jago',
+      Bank.gopay || Bank.ovo || Bank.dana || Bank.shopeepay => bank.label,
+      Bank.unknown => 'Sumber lain',
     };

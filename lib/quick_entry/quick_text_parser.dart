@@ -11,16 +11,16 @@ enum PaySource {
   bni('BNI', Bank.bni),
   blu('blu (BCA)', Bank.blu),
   jago('Jago', Bank.jago),
-  gopay('GoPay'),
-  ovo('OVO'),
-  dana('DANA'),
-  shopeepay('ShopeePay'),
+  gopay('GoPay', Bank.gopay),
+  ovo('OVO', Bank.ovo),
+  dana('DANA', Bank.dana),
+  shopeepay('ShopeePay', Bank.shopeepay),
   cash('Tunai');
 
   const PaySource(this.label, [this.bank]);
   final String label;
 
-  /// Bank di database; null untuk dompet digital dan tunai (tidak ada di skema).
+  /// Nilai di database; null untuk tunai (tidak ada di skema).
   final Bank? bank;
 }
 
@@ -99,8 +99,18 @@ class DraftItem {
 final _spaces = RegExp(r'\s+');
 final _wordPattern = RegExp(r"[A-Za-z0-9\-']+");
 
+/// "dana" sebagai kata biasa ("dana darurat", "transfer dana"), bukan dompet DANA.
+bool _isPlainDana(List<String> tokens, int i) {
+  String at(int j) => j < 0 || j >= tokens.length ? '' : tokens[j].toLowerCase();
+  return at(i) == 'dana' &&
+      (const {'darurat', 'pensiun'}.contains(at(i + 1)) ||
+          const {'transfer', 'kirim'}.contains(at(i - 1)));
+}
+
 QuickDraft parseQuickText(String input) {
-  final text = input.trim().replaceAll(_spaces, ' ');
+  // Suara sering menulis "go pay" / "shopee pay" terpisah.
+  final text = input.trim().replaceAll(_spaces, ' ').replaceAllMapped(
+      RegExp(r'\b(go|shopee) pay\b', caseSensitive: false), (m) => '${m[1]}pay');
   final span = pickAmount(text);
 
   // Buang nominal, lalu kata sumber beserta kata sambung tepat di depannya.
@@ -110,9 +120,15 @@ QuickDraft parseQuickText(String input) {
   final tokens = [for (final m in _wordPattern.allMatches(rest)) m.group(0)!];
   final kept = <String>[];
   var income = false;
-  for (final t in tokens) {
+  // Bank atau tunai mengalahkan dompet digital: di "top up gopay 100rb bca" yang membayar BCA.
+  final paidDirectly = tokens.any((t) {
+    final s = _sourceWords[t.toLowerCase()];
+    return s != null && !(s.bank?.isBank == false);
+  });
+  for (final (i, t) in tokens.indexed) {
     final lower = t.toLowerCase();
-    final found = _sourceWords[lower];
+    var found = _sourceWords[lower];
+    if (found?.bank?.isBank == false && (paidDirectly || _isPlainDana(tokens, i))) found = null;
     if (found != null) {
       source ??= found;
       if (kept.isNotEmpty && _connectors.contains(kept.last.toLowerCase())) kept.removeLast();

@@ -26,7 +26,10 @@ Gelap adalah desain utama dan default. Di Pengaturan bisa dipilih "Gelap", "Tera
 
 Teks sekunder sengaja `#9BA0AA`, bukan `#8A8F98` dari brief, agar tetap ≥ 4.5:1 di atas input/chip.
 
-**Kartu bank** (`lib/core/bank_style.dart`, bukan warna/logo resmi): Semua lime, Mandiri `#2456E0` (teks putih), BNI `#FF7A45` (teks gelap), blu netral (`#E6E8EC` di gelap, `#23262C` di terang), Jago `#F2B705` (hanya muncul bila ada transaksinya). Semua pasangan teks/latar ≥ 4.5:1. Warna kategori dari database, diterangkan di tema gelap; selalu disertai ikon + label.
+**Kartu bank** (`lib/core/bank_style.dart`, bukan warna/logo resmi): Semua lime, Mandiri `#2456E0` (teks putih), BNI `#FF7A45` (teks gelap), blu netral (`#E6E8EC` di gelap, `#23262C` di terang), Jago `#F2B705` (hanya muncul bila ada transaksinya). Semua pasangan teks/latar ≥ 4.5:1.
+**Dompet digital** (hanya catatan manual; kartu/chip muncul bila ada transaksinya), gelap / terang: GoPay `#2FC7A0` / `#0A6E55`, OVO `#B69CFF` / `#5B34A8`, DANA `#5CCBF0` / `#08688F`, ShopeePay `#FF7FA8` / `#B4205A`. Gelap berteks gelap, terang berteks putih; tanpa logo. Sumber tak dikenal: abu-abu "Lainnya".
+
+Warna kategori dari database, diterangkan di tema gelap; selalu disertai ikon + label.
 
 ## 3. Logo
 `TallyMarkPainter` (`lib/core/tally_logo.dart`): empat garis tegak dicoret satu garis miring, ujung bulat, tinta `#14170A` di kotak lime bersudut 28%. Dipakai di header, Masuk, Daftar, indikator tarik-untuk-sinkron, dan ikon launcher (adaptive + monochrome; vektor di `android/app/src/main/res/drawable/ic_launcher_foreground.xml`).

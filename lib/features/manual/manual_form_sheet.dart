@@ -59,18 +59,20 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
   final _merchant = TextEditingController();
   final _note = TextEditingController();
 
-  /// null hanya pada draf catat cepat yang sumbernya tidak punya bank di skema (GoPay, tunai):
-  /// user memilih rekening sendiri, tidak ditebak.
+  /// null hanya pada draf catat cepat bersumber tunai (tidak ada di skema), atau tanpa sumber
+  /// dan belum ada transaksi: user memilih sendiri, tidak ditebak.
   late Bank? _bank = _initialBank();
 
   Bank? _initialBank() {
     final d = widget.draft;
     if (d == null) return widget.failure?.bank ?? Bank.mandiri;
     if (d.bank != null) return d.bank;
-    // Tanpa sumber: pakai bank transaksi terbaru; dengan sumber non-bank: kosong.
+    // Tanpa sumber: pakai sumber transaksi terbaru; tunai: kosong.
     if (d.source != null) return null;
-    final all = widget.ledger.transactions;
-    return all.isEmpty ? null : all.first.bank;
+    return widget.ledger.transactions
+        .map((t) => t.bank)
+        .where((b) => b != Bank.unknown)
+        .firstOrNull;
   }
 
   late TxType _type = widget.draft == null ? TxType.qris : TxType.other;
@@ -90,7 +92,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
     if (d == null) return;
     if (d.amount != null) _amount.text = _plainAmount(d.amount!);
     _merchant.text = d.merchant ?? '';
-    // Dompet digital dan tunai tidak ada di daftar bank: simpan di catatan.
+    // Tunai tidak ada di daftar sumber dana: simpan di catatan.
     if (d.source != null && d.source!.bank == null) {
       _note.text = 'Via ${d.source!.label}';
     }
@@ -287,9 +289,9 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
                 child: DropdownButtonFormField<Bank>(
                   initialValue: _bank,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Bank'),
+                  decoration: const InputDecoration(labelText: 'Sumber dana'),
                   items: [
-                    for (final b in Bank.values) DropdownMenuItem(value: b, child: Text(b.label)),
+                    for (final b in Bank.selectable) DropdownMenuItem(value: b, child: Text(b.label)),
                   ],
                   hint: const Text('Pilih'),
                   onChanged: (v) => setState(() => _bank = v),
@@ -313,7 +315,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
           if (_bank == null) ...[
             const SizedBox(height: 8),
             Text(
-              'Pilih rekening yang dipakai membayar'
+              'Pilih sumber dana yang dipakai membayar'
               '${draft?.source == null ? '' : '; ${draft!.source!.label} dicatat di catatan'}.',
               style: TextStyle(color: theme.colorScheme.secondary),
             ),

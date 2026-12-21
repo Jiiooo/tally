@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:expense_tracker/core/theme.dart';
 import 'package:expense_tracker/data/ledger_controller.dart';
+import 'package:expense_tracker/data/models.dart';
 import 'package:expense_tracker/features/dashboard/dashboard_screen.dart';
 import 'package:expense_tracker/features/manual/manual_form_sheet.dart';
 import 'package:expense_tracker/features/quick_entry/quick_services.dart';
@@ -205,44 +206,78 @@ void main() {
       ),
     );
 
-    testWidgets('terisi dari draf: nominal, merchant, kategori, sumber di catatan', (tester) async {
+    testWidgets('terisi dari draf: nominal, merchant, kategori, sumber GoPay', (tester) async {
       await sheet(tester, parseQuickText('Kopi 20rb gopay'));
       expect(find.text('Periksa lalu simpan'), findsOneWidget);
       expect(tester.widget<TextField>(find.byKey(const Key('amount'))).controller!.text, '20.000');
       expect(tester.widget<TextField>(find.byKey(const Key('merchant'))).controller!.text, 'Kopi');
-      expect(find.text('Via GoPay'), findsOneWidget);
+      expect(find.text('Sumber dana'), findsOneWidget);
+      expect(find.text('GoPay'), findsOneWidget);
+      expect(find.text('Via GoPay'), findsNothing);
+      expect(find.textContaining('dicatat di catatan'), findsNothing);
       final chip = tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Makan & Minum'));
       expect(chip.selected, isTrue, reason: 'kopi -> Makan & Minum');
-      await pickBank(tester, 'Mandiri');
       await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
       final e = repo.added.single;
       expect(
-        (e.amount, e.merchant, e.type, e.categoryId, e.note),
-        (20000.0, 'Kopi', TxType.other, 'food', 'Via GoPay'),
+        (e.bank, e.amount, e.merchant, e.type, e.categoryId, e.note),
+        (Bank.gopay, 20000.0, 'Kopi', TxType.other, 'food', null),
       );
     });
 
-    testWidgets('sumber GoPay: bank dikosongkan dan wajib dipilih, tidak diam-diam Mandiri', (
+    for (final (word, bank) in [
+      ('ovo', Bank.ovo),
+      ('dana', Bank.dana),
+      ('shopee pay', Bank.shopeepay),
+    ]) {
+      testWidgets('catat cepat "$word": sumber terpilih, tanpa catatan', (tester) async {
+        await sheet(tester, parseQuickText('Kopi 20rb $word'));
+        expect(find.text(bank.label), findsOneWidget);
+        await tester.tap(find.text('Simpan'));
+        await tester.pumpAndSettle();
+        expect((repo.added.single.bank, repo.added.single.note), (bank, null));
+      });
+    }
+
+    testWidgets('form: memilih dompet digital dari daftar; "Lainnya" tidak ditawarkan', (
       tester,
     ) async {
-      await sheet(tester, parseQuickText('Kopi 20rb gopay'));
+      await sheet(tester, parseQuickText('kopi 20rb'));
+      await tester.tap(find.byType(DropdownButtonFormField<Bank>));
+      await tester.pumpAndSettle();
+      for (final b in Bank.selectable) {
+        expect(find.text(b.label), findsWidgets);
+      }
+      expect(find.text('Lainnya'), findsNWidgets(1), reason: 'hanya chip/jenis, bukan sumber');
+      await tester.tap(find.text('ShopeePay').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+      expect(repo.added.single.bank, Bank.shopeepay);
+    });
+
+    testWidgets('tunai: tanpa sumber awal, wajib dipilih, dicatat di catatan', (tester) async {
+      await sheet(tester, parseQuickText('parkir 5rb tunai'));
       expect(find.text('Pilih'), findsOneWidget);
-      expect(find.textContaining('GoPay dicatat di catatan'), findsOneWidget);
+      expect(find.textContaining('Tunai dicatat di catatan'), findsOneWidget);
       FilledButton save() => tester.widget(find.widgetWithText(FilledButton, 'Simpan'));
       expect(save().onPressed, isNull);
       await pickBank(tester, 'BNI');
-      expect(save().onPressed, isNotNull);
-      expect(find.textContaining('GoPay dicatat di catatan'), findsNothing);
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+      expect((repo.added.single.bank, repo.added.single.note), (Bank.bni, 'Via Tunai'));
+    });
+
+    testWidgets('transaksi terbaru bersumber tak dikenal tidak dijadikan awal', (tester) async {
+      repo.items = [
+        txn('x', 1000, fakeNow, bank: Bank.unknown),
+        txn('y', 1000, DateTime(2026, 12, 1), bank: Bank.bni),
+      ];
+      await sheet(tester, parseQuickText('kopi 20rb'));
       await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
       expect(repo.added.single.bank, Bank.bni);
-      expect(repo.added.single.note, 'Via GoPay');
-    });
-
-    testWidgets('tunai juga tanpa bank awal', (tester) async {
-      await sheet(tester, parseQuickText('parkir 5rb tunai'));
-      expect(find.text('Pilih'), findsOneWidget);
     });
 
     testWidgets('tanpa sumber: bank transaksi terbaru dipakai sebagai awal', (tester) async {

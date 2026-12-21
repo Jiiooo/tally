@@ -53,10 +53,15 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final now = ledger.now();
     final month = _month ?? DateTime(now.year, now.month);
     final query = _search.text.trim().toLowerCase();
+    final sources = shownSources(
+        ledger.transactions, const {Bank.mandiri, Bank.bni, Bank.blu, Bank.jago});
+    // Filter yang sumbernya sudah tidak punya transaksi (dihapus) dilepas.
+    final bank = sources.contains(_bank) ? _bank : null;
+    final allSources = sources.every((b) => b.isBank) ? 'Semua bank' : 'Semua sumber';
     final shown = [
       for (final t in ledger.transactions)
         if ((month == _allMonths || sameMonth(t.occurredAt, month)) &&
-            (_bank == null || t.bank == _bank) &&
+            (bank == null || t.bank == bank) &&
             (_categoryId == null || t.categoryId == _categoryId) &&
             (query.isEmpty || t.title.toLowerCase().contains(query)))
           t
@@ -82,7 +87,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       for (final t in ledger.transactions) DateTime(t.occurredAt.year, t.occurredAt.month),
     }.toList()
       ..sort((a, b) => b.compareTo(a));
-    final filtered = _bank != null || _categoryId != null || query.isNotEmpty;
+    final filtered = bank != null || _categoryId != null || query.isNotEmpty;
 
     return ListView.builder(
       padding: EdgeInsets.only(bottom: 88 + MediaQuery.paddingOf(context).bottom),
@@ -121,10 +126,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   onSelected: (m) => setState(() => _month = m),
                 ),
                 _FilterMenu<Bank?>(
-                  label: _bank?.label ?? 'Semua bank',
-                  values: const [null, ...Bank.values],
-                  labelOf: (b) => b?.label ?? 'Semua bank',
-                  active: _bank != null,
+                  label: bank?.label ?? allSources,
+                  values: [null, ...sources],
+                  labelOf: (b) => b?.label ?? allSources,
+                  active: bank != null,
                   onSelected: (b) => setState(() => _bank = b),
                 ),
                 _FilterMenu<String?>(

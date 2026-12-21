@@ -8,7 +8,7 @@ void main() {
     expect(d.amount, 20000);
     expect(d.merchant, 'Kopi');
     expect(d.source, PaySource.gopay);
-    expect(d.bank, isNull, reason: 'GoPay bukan bank di skema');
+    expect(d.bank, Bank.gopay);
     expect(d.income, isFalse);
   });
 
@@ -24,6 +24,34 @@ void main() {
     expect(d.source, PaySource.dana);
     expect(d.merchant, 'Bensin');
     expect(d.amount, 50000);
+  });
+
+  test('keempat dompet digital punya sumber di database', () {
+    for (final (words, bank) in [
+      ('gopay', Bank.gopay),
+      ('go pay', Bank.gopay),
+      ('pakai ovo', Bank.ovo),
+      ('dana', Bank.dana),
+      ('shopeepay', Bank.shopeepay),
+      ('pakai Shopee Pay', Bank.shopeepay),
+    ]) {
+      final d = parseQuickText('Kopi 20rb $words');
+      expect((d.bank, d.merchant), (bank, 'Kopi'), reason: words);
+    }
+    expect(parseQuickText('parkir 5rb tunai').bank, isNull);
+  });
+
+  test('bank atau tunai mengalahkan dompet digital; "dana" biasa bukan DANA', () {
+    for (final (input, source, merchant) in [
+      ('top up gopay 100rb bca', PaySource.blu, 'Top up gopay'),
+      ('transfer dana 500rb bni', PaySource.bni, 'Transfer dana'),
+      ('isi ovo 50rb tunai', PaySource.cash, 'Isi ovo'),
+      ('dana darurat 500rb', null, 'Dana darurat'),
+      ('kirim dana 100rb', null, 'Kirim dana'),
+    ]) {
+      final d = parseQuickText(input);
+      expect((d.source, d.merchant), (source, merchant), reason: input);
+    }
   });
 
   test('bank dipetakan ke Bank di skema', () {
