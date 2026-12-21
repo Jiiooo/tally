@@ -14,7 +14,7 @@ Status: M1–M5 selesai (desain, scaffold, login, migrasi, Gmail client, parser,
 
 ### 2. Google Cloud
 1. Buat project, aktifkan **Gmail API**.
-2. OAuth consent screen: User type External, mode **Testing**. Tambahkan scope `.../auth/gmail.readonly` dan **tambahkan emailmu sebagai Test user** (tanpa ini login ditolak). Mode Testing: token kedaluwarsa tiap 7 hari, perlu izin ulang.
+2. OAuth consent screen: User type External, tambahkan scope `.../auth/gmail.readonly`. Project baru mulai di mode **Testing**: daftarkan emailmu sebagai Test user (izinnya kedaluwarsa tiap 7 hari), atau pindahkan ke **In production** seperti project ini (lihat "Menambah pengguna").
 3. Credentials → buat **OAuth client ID tipe Web** (ini `GOOGLE_WEB_CLIENT_ID`, juga dipakai di Supabase).
 4. Buat **OAuth client ID tipe Android**: package `com.jiiooo.expense_tracker`, SHA-1 debug dan release:
    ```bash
@@ -24,20 +24,30 @@ Status: M1–M5 selesai (desain, scaffold, login, migrasi, Gmail client, parser,
 ### Signing release
 Build release gagal bila `android/key.properties` belum ada; debug key tidak pernah dipakai.
 
-1. Buat keystore **di luar repo** (keytool akan menanyakan password):
+1. Buat kunci sekali saja, di terminal:
+   ```bash
+   bash tool/buat_kunci_rilis.sh
+   ```
+   Skrip menanyakan password (minimal 8 karakter, ASCII), membuat `~/keys/tally-release.jks` dan `android/key.properties`, lalu mencetak SHA-1 dan SHA-256. Berkas yang sudah ada tidak ditimpa. Path bisa diganti lewat `TALLY_KEYSTORE` dan `TALLY_KEY_PROPERTIES`.
+
+   **Cadangkan file `.jks` dan passwordnya.** Bila salah satunya hilang, update tidak bisa dipasang di atas app lama. `android/key.properties` menyimpan password apa adanya dan tidak masuk git.
+
+   Tanpa skrip: jalankan `keytool` sendiri (ia menanyakan password). Bila tidak ada di `PATH`, pakai `~/.local/share/android-studio/jbr/bin/keytool`.
    ```bash
    mkdir -p ~/keys
-   keytool -genkeypair -v -keystore ~/keys/tally-release.jks -alias tally -keyalg RSA -keysize 2048 -validity 10000
+   keytool -genkeypair -keystore ~/keys/tally-release.jks -alias tally -keyalg RSA -keysize 2048 -validity 10000
    ```
-   Cadangkan file dan passwordnya: bila hilang, update tidak bisa dipasang di atas app lama.
-2. Salin `android/key.properties.example` ke `android/key.properties` dan isi.
-3. Ambil SHA-1 release, lalu buat **OAuth client ID Android baru** di Google Cloud (package `com.jiiooo.expense_tracker`, SHA-1 ini) agar login Google berjalan di build release:
+   Lalu salin `android/key.properties.example` ke `android/key.properties` dan isi.
+2. Di Google Cloud, buat **OAuth client ID Android baru** (package `com.jiiooo.expense_tracker`, SHA-1 dari langkah 1) agar login Google berjalan di build release. SHA-1 bisa dilihat lagi dengan:
    ```bash
    keytool -list -v -keystore ~/keys/tally-release.jks -alias tally | grep SHA1
    ```
-4. `flutter build apk --release --dart-define-from-file=env.json`
+3. Build APK untuk ponsel:
+   ```bash
+   flutter build apk --release --target-platform android-arm64 --dart-define-from-file=env.json
+   ```
 
-APK release tidak bisa dipasang menimpa versi debug (kunci berbeda): hapus app lama dulu.
+APK release tidak bisa dipasang menimpa versi debug (kunci berbeda): hapus app debug dulu.
 
 ### 3. Konfigurasi lokal (`--dart-define`)
 Salin `env.example.json` ke `env.json` (sudah di-.gitignore) dan isi, lalu:
@@ -51,11 +61,11 @@ Tanpa define, app menampilkan pesan "Konfigurasi belum diisi".
 Belum ada contoh email transaksi Jago. Aktifkan notifikasi email transaksi di aplikasi Jago, lalu tambahkan fixture asli sebelum parser dibuat (jangan menebak format).
 
 ## Menambah pengguna
-Selama OAuth consent screen mode **Testing**, orang lain baru bisa membaca Gmail-nya setelah didaftarkan:
-1. Google Cloud Console → project ini → **Google Auth Platform → Audience → Test users → Add users**, isi alamat Gmail mereka (maksimal **100** test user).
-2. Mereka memasang APK, ketuk **Daftar dengan Google**, lalu di Pengaturan ketuk **Sinkronkan** dan izinkan akses Gmail.
+OAuth consent screen sudah **In production** tanpa verifikasi Google, jadi pengguna tidak perlu didaftarkan sebagai test user.
+1. Mereka memasang APK, ketuk **Daftar dengan Google**, lalu di Pengaturan ketuk **Sinkronkan** dan izinkan akses Gmail.
+2. Google menampilkan peringatan aplikasi belum diverifikasi; mereka harus melewatinya untuk melanjutkan.
 
-Bila belum didaftarkan, Google menolak izin Gmail (`access_denied`). Izin test user kedaluwarsa tiap 7 hari. Untuk dibuka ke publik, scope `gmail.readonly` (restricted) wajib lolos **verifikasi Google** termasuk penilaian keamanan **CASA**.
+Batasnya **100 pengguna** seumur project. Untuk lebih dari itu, scope `gmail.readonly` (restricted) wajib lolos **verifikasi Google** termasuk penilaian keamanan **CASA**.
 
 ## Perintah
 ```bash
