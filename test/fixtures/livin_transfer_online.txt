@@ -1,0 +1,16 @@
+From: noreply.livin@bankmandiri.co.id
+Subject: Transfer Online Berhasil
+
+Livin' by Mandiri
+
+| ## Transfer Online Berhasil |
+| Halo NAMA PEMILIK, Berikut adalah detail transaksi Anda: |
+| Penerima#### BUDI FIKTIF Bank Central Asia - 1234567890 |
+| Tanggal | 29 Agu 2026 |
+| Jam | 00:18:28 WIB |
+| Nominal Transfer | Rp 80.000,00 |
+| Biaya Transfer | Rp 6.500,00 |
+| Total Transaksi | Rp 86.500,00 |
+| No. Referensi | 2608290000000000001 |
+| Keterangan | - |
+| Rekening Sumber#### NAMA PEMIL ****0000 |

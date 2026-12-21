@@ -1,0 +1,29 @@
+From: wondr@bni.co.id
+Subject: Top-up berhasil!
+
+| |
+| Top-up berhasil! |
+
+| Hai, NAMA PEMILIK Kamu baru aja top-up e-Wallet dengan detail sebagai berikut: |
+
+| |
+| *Penerima* |
+| BUDI FIKTIF |
+| GoPay • 62*******1234 |
+
+| | |
+| *Sumber dana* |
+| NAMA PEMILIK |
+| TAPLUS MUDA • *******000 |
+
+| * Tanggal & waktu transaksi * |
+| Tanggal | 24 Maret 2026 |
+| Waktu | 21:23:27 WIB |
+
+| * Nominal transaksi * |
+| Nominal | Rp100.000 |
+| Biaya transaksi | Rp1.000 |
+| Total | Rp101.000 |
+
+| * Lainnya * |
+| Ref ID | 20260324000000000001 |

@@ -1,0 +1,13 @@
+From: noreply.livin@bankmandiri.co.id
+Subject: Transfer Berhasil
+
+Livin' by Mandiri
+
+| ## Transfer Berhasil |
+| Halo NAMA PEMILIK, Berikut adalah detail transfer Anda dengan QR: |
+| Penerima#### BUDI FIKTIF Bank Mandiri - ****1234 |
+| Tanggal | 3 Sep 2026 |
+| Jam | 09:10:11 WIB |
+| Nominal | Rp 45.000,00 |
+| No. Referensi | 2609030000000000001 |
+| Rekening Sumber#### NAMA PEMIL ****0000 |

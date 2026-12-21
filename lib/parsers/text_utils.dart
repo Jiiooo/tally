@@ -50,6 +50,32 @@ class EmailLines {
   }
 }
 
+/// Isi email memuat tanggal DAN jam transaksi berlabel serta nominal Rupiah
+/// berlabel. Dipakai untuk subjek yang belum dikenal: lebih baik masuk
+/// "Perlu dicek" daripada hilang diam-diam.
+bool looksLikeTransaction(EmailLines body) {
+  final combined = body.value('Tgl & Jam Transaksi');
+  final at = parseIndonesianDateTime(body.value('Tanggal') ?? combined,
+      body.value('Jam') ?? body.value('Waktu') ?? combined?.split(RegExp(r'\d{4} ')).last);
+  if (at == null) return false;
+  final label = RegExp(r'^(?:nominal|total|jumlah)\b', caseSensitive: false);
+  final lines = body.lines;
+  for (var i = 0; i < lines.length; i++) {
+    if (!label.hasMatch(lines[i])) continue;
+    final amount =
+        parseRupiah(lines[i]) ?? (i + 1 < lines.length ? parseRupiah(lines[i + 1]) : null);
+    if (amount != null && amount > 0) return true;
+  }
+  return false;
+}
+
+/// Subjek yang menyatakan uang masuk. "... diterima penerima/bank tujuan"
+/// adalah uang keluar.
+bool saysIncoming(String subject) =>
+    !RegExp('penerima|tujuan', caseSensitive: false).hasMatch(subject) &&
+    RegExp(r'\bmasuk\b|menerima|(?:uang|dana|transfer)(?: telah)? (?:di)?terima', caseSensitive: false)
+        .hasMatch(subject);
+
 /// `Rp 147.000,00`, `Rp37.000`, `IDR 305.146,00` -> angka. Nominal negatif atau
 /// pemisah ribuan yang janggal -> null. Nol sah (biaya), parser menolaknya
 /// sebagai jumlah transaksi.

@@ -1,0 +1,12 @@
+From: noreply.livin@bankmandiri.co.id
+Subject: Pembayaran Tertunda
+
+Livin' by Mandiri
+
+| ## Pembayaran Tertunda |
+| Halo NAMA PEMILIK, Berikut adalah detail transaksi Anda: |
+| Penyedia Jasa#### PLN Prepaid ****0000 |
+| Tanggal | 5 Sep 2026 |
+| Jam | 10:00:00 WIB |
+| Nominal Pembayaran | Rp 100.000,00 |
+| Total Transaksi | Rp 102.000,00 |

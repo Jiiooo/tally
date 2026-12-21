@@ -190,7 +190,14 @@ class SyncService {
           receivedAt: email.receivedAt,
         );
         return _Outcome.failed;
-      case Parsed(transaction: final t):
+      case Parsed(:final transaction):
+        var t = transaction;
+        // Dompet orang lain: nama ikut di merchant, jadi `applyTopUps` tidak
+        // mengurangi top-up itu dengan belanja dompet sendiri.
+        final wallet = t.walletRecipient;
+        if (wallet != null && !isOwnWalletName(wallet, context.ownNames)) {
+          t = t.withMerchant('${t.merchant} $wallet');
+        }
         final internal = isInternalTransfer(t.type, t.merchant, context.ownNames);
         final added = await repository.insertTransaction(
           t,

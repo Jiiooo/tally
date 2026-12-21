@@ -1,0 +1,9 @@
+From: wondr@bni.co.id
+Subject: Transaksi belum berhasil
+
+| Transaksi belum berhasil |
+| Dana kamu udah dikembalikan ke rekening. |
+| Tanggal | 24 Maret 2026 |
+| Waktu | 21:23:27 WIB |
+| Total | Rp101.000 |
+| Ref ID | 20260324000000000002 |

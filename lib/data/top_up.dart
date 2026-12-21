@@ -26,7 +26,7 @@ Bank? topUpWallet(Txn t) {
       .replaceAllMapped(RegExp(r'\b(go|shopee)[- ]pay\b'), (m) => '${m[1]}pay')
       .replaceAll(RegExp(r'\btop-up\b'), 'topup')
       .split(RegExp(r'[^a-z0-9*•]+'))
-      .where((w) => w.isNotEmpty && !RegExp(r'[0-9*•]|^x+$').hasMatch(w));
+      .where((w) => w.isNotEmpty && !RegExp(r'[0-9]|^[x*•]+$').hasMatch(w));
   final found = <String>{};
   var saysTopUp = false;
   for (final word in words) {

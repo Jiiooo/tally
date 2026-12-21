@@ -13,11 +13,12 @@ class BluParser extends BankParser {
     final body = EmailLines(email.body);
     if (subject.contains('transaksi masuk')) return const Ignored('uang masuk');
     if (subject.contains('pengembalian dana')) return _refund(body);
-    if (subject.contains('gagal') || subject.contains('tidak berhasil')) {
+    if (subject.contains('gagal') || subject.contains('tidak berhasil') || subject.contains('belum berhasil')) {
       return const Ignored('transaksi tidak berhasil');
     }
     if (!subject.contains('pakai blu berhasil')) {
-      return body.value('Total Bayar') != null
+      if (saysIncoming(subject)) return const Ignored('uang masuk');
+      return body.value('Total Bayar') != null || looksLikeTransaction(body)
           ? const ParseFailed('jenis transaksi belum dikenal')
           : const Ignored('bukan email transaksi');
     }

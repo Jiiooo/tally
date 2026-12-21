@@ -11,7 +11,7 @@ class LivinParser extends BankParser {
   ParserResult parse(EmailMessage email) {
     final subject = email.subject.toLowerCase();
     final body = EmailLines(email.body);
-    if (subject.contains('tidak berhasil') || subject.contains('gagal')) {
+    if (subject.contains('tidak berhasil') || subject.contains('belum berhasil') || subject.contains('gagal')) {
       return const Ignored('transaksi tidak berhasil');
     }
 
@@ -19,17 +19,22 @@ class LivinParser extends BankParser {
     final String amountLabel;
     if (subject.contains('transfer dengan bi fast berhasil')) {
       (type, amountLabel) = (TxType.bifast, 'Nominal Transfer');
+    } else if (subject.contains('transfer online berhasil')) {
+      (type, amountLabel) = (TxType.transfer, 'Nominal Transfer');
     } else if (subject.contains('transfer berhasil')) {
-      (type, amountLabel) = (TxType.transfer, 'Jumlah Transfer');
+      // Transfer lewat QR memakai label "Nominal" saja.
+      (type, amountLabel) =
+          (TxType.transfer, body.value('Jumlah Transfer') == null ? 'Nominal' : 'Jumlah Transfer');
     } else if (subject.contains('top-up berhasil')) {
       (type, amountLabel) = (TxType.topup, 'Nominal Top-up');
     } else if (subject.contains('pembayaran berhasil')) {
       (type, amountLabel) =
           (body.contains('dengan QR') ? TxType.qris : TxType.other, 'Nominal Transaksi');
     } else {
-      // Subject baru: tandai bila isinya punya nominal + nomor referensi.
-      final looksLikeTx = body.contains('No. Referensi') &&
-          body.lines.any((l) => parseRupiah(l) != null);
+      if (saysIncoming(subject)) return const Ignored('uang masuk');
+      // Subject baru: tandai bila isinya tampak seperti transaksi.
+      final looksLikeTx = looksLikeTransaction(body) ||
+          (body.contains('No. Referensi') && body.lines.any((l) => parseRupiah(l) != null));
       return looksLikeTx
           ? const ParseFailed('jenis transaksi belum dikenal')
           : const Ignored('bukan email transaksi');
@@ -75,7 +80,7 @@ class LivinParser extends BankParser {
     final s = raw
         .replaceFirst(RegExp(r'\s+-\s+ID$'), '')
         .replaceFirst(
-            RegExp(r'\s+(?:Bank\s[^-]*|BCA(?: Digital)?|Sea[Bb]ank|BNI|BRI|BTN|BSI|CIMB[^-]*|Mandiri)\s*-\s*\d{5,}$'),
+            RegExp(r'\s+(?:Bank\s[^-]*|BCA(?: Digital)?|Sea[Bb]ank|BNI|BRI|BTN|BSI|CIMB[^-]*|Mandiri)\s*-\s*(?:\*+\d+|\d{5,})$'),
             '')
         .replaceFirst(RegExp(r'[\s-]*(?:\*+\d+|\d{6,})$'), '')
         .trim();

@@ -135,6 +135,7 @@ class ParsedTransaction {
     this.merchant,
     this.referenceNo,
     this.foreignAmount,
+    this.walletRecipient,
   });
 
   final Bank bank;
@@ -151,6 +152,24 @@ class ParsedTransaction {
   final DateTime occurredAt;
   final String? referenceNo;
   final String? foreignAmount;
+
+  /// Top-up dompet: nama pemilik dompet tujuan bila terbaca (boleh tersamar,
+  /// `BUDXX`). [merchant] berisi nama dompetnya saja; lapisan sync yang
+  /// memutuskan dompet sendiri atau orang lain. Tidak disimpan.
+  final String? walletRecipient;
+
+  ParsedTransaction withMerchant(String merchant) => ParsedTransaction(
+        bank: bank,
+        type: type,
+        amount: amount,
+        occurredAt: occurredAt,
+        fee: fee,
+        direction: direction,
+        merchant: merchant,
+        referenceNo: referenceNo,
+        foreignAmount: foreignAmount,
+        walletRecipient: walletRecipient,
+      );
 }
 
 sealed class ParserResult {

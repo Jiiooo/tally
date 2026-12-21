@@ -10,6 +10,27 @@ String normalizeName(String name) => name
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
 
+const _walletNames = {'GOPAY', 'OVO', 'DANA', 'SHOPEEPAY'};
+
+/// Nama di dompet tujuan top-up = nama pemilik. Dibandingkan kata per kata;
+/// kata tersamar (`BUDXX`) harus cocok di huruf yang terlihat.
+bool isOwnWalletName(String recipient, Iterable<String?> ownNames) {
+  final words = normalizeName(recipient).split(' ');
+  return ownNames.whereType<String>().any((name) {
+    final own = normalizeName(name).split(' ');
+    // Satu kata hanya cocok bila nama pemilik juga satu kata.
+    if ((words.length < 2 || own.length < 2) && words.length != own.length) return false;
+    for (var i = 0; i < words.length && i < own.length; i++) {
+      final mask = RegExp(r'X{2,}|\*+').firstMatch(words[i]);
+      final visible = mask == null ? words[i] : words[i].substring(0, mask.start);
+      // Kata terakhir boleh terpotong oleh bank.
+      final cut = mask != null || (words.length > 1 && i == words.length - 1);
+      if (visible.isEmpty || !(cut ? own[i].startsWith(visible) : own[i] == visible)) return false;
+    }
+    return true;
+  });
+}
+
 bool _twoWords(String name) => name.contains(' ');
 
 /// Penerima = nama pemilik: persis, terpotong oleh bank (minimal dua
@@ -18,6 +39,9 @@ bool isInternalTransfer(TxType type, String? recipient, Iterable<String?> ownNam
   if (!internalTypes.contains(type) || recipient == null) return false;
   final r = normalizeName(recipient);
   if (r.isEmpty) return false;
+  // Top-up ke dompet sendiri tetap pengeluaran (lihat `applyTopUps`), walau
+  // nama pemilik kebetulan sama dengan nama dompet.
+  if (type == TxType.topup && _walletNames.contains(r)) return false;
   return ownNames.whereType<String>().map(normalizeName).any((own) =>
       own == r ||
       (_twoWords(r) && own.startsWith(r)) ||
