@@ -165,6 +165,12 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                 Expanded(child: Text(value, textAlign: TextAlign.end)),
               ]),
             ),
+          if (t.coveredNote(Fmt.rupiah) case final note?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(note,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+            ),
           const Divider(height: 32),
           Text('Kategori', style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),

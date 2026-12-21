@@ -1,4 +1,6 @@
+import '../parsers/bank_parser.dart';
 import 'models.dart';
+import 'top_up.dart';
 import 'totals.dart';
 
 bool sameMonth(DateTime a, DateTime b) => a.year == b.year && a.month == b.month;
@@ -13,10 +15,16 @@ class MonthStats {
 
   /// Bila [month] adalah bulan [today], pembandingnya tanggal 1 s.d. tanggal hari
   /// ini di bulan lalu; bulan yang sudah lewat dibandingkan penuh.
-  factory MonthStats.of(List<Txn> all, DateTime month, {DateTime? today}) {
+  ///
+  /// [all] berisi semua sumber; [bank] menyaring sesudah top-up dompet dihitung,
+  /// yang berlaku di dalam tiap jendela yang dibandingkan.
+  factory MonthStats.of(List<Txn> all, DateTime month, {DateTime? today, Bank? bank}) {
     final first = DateTime(month.year, month.month);
     final previous = DateTime(month.year, month.month - 1);
-    final current = all.where((t) => sameMonth(t.occurredAt, first)).toList();
+    List<Txn> window(bool Function(Txn) inWindow) => applyTopUps(all.where(inWindow))
+        .where((t) => bank == null || t.bank == bank)
+        .toList();
+    final current = window((t) => sameMonth(t.occurredAt, first));
 
     final byCategory = <String?, List<Txn>>{};
     final byDay = <int, List<Txn>>{};
@@ -33,10 +41,8 @@ class MonthStats {
       for (var d = 1; d <= days; d++) netTotal(byDay[d] ?? const []).clamp(0, double.infinity).toDouble()
     ];
     final partial = today != null && sameMonth(today, first);
-    final before = all
-        .where((t) =>
-            sameMonth(t.occurredAt, previous) && (!partial || t.occurredAt.day <= today.day))
-        .toList();
+    final before = window((t) =>
+        sameMonth(t.occurredAt, previous) && (!partial || t.occurredAt.day <= today.day));
     return MonthStats._(first, netTotal(current), before.isEmpty ? null : netTotal(before),
         partial, categories, daily);
   }

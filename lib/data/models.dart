@@ -21,6 +21,8 @@ class Txn {
     this.note,
     this.manual = false,
     this.categorySource = 'auto',
+    this.covered = 0,
+    this.coveredBy,
   });
 
   factory Txn.fromRow(Map<String, dynamic> r) => Txn(
@@ -59,10 +61,43 @@ class Txn {
   /// `auto` atau `manual` (dipilih user; tidak disentuh aturan otomatis).
   final String categorySource;
 
+  /// Bagian top-up ini yang sudah tercatat sebagai belanja di dompet
+  /// [coveredBy]; diisi `applyTopUps`, tidak disimpan.
+  final double covered;
+  final Bank? coveredBy;
+
+  Txn withCovered(double value, Bank? wallet) => value == covered && wallet == coveredBy
+      ? this
+      : Txn(
+          id: id,
+          bank: bank,
+          type: type,
+          amount: amount,
+          occurredAt: occurredAt,
+          fee: fee,
+          direction: direction,
+          isInternal: isInternal,
+          merchant: merchant,
+          referenceNo: referenceNo,
+          foreignAmount: foreignAmount,
+          categoryId: categoryId,
+          note: note,
+          manual: manual,
+          categorySource: categorySource,
+          covered: value,
+          coveredBy: wallet,
+        );
+
   bool get isRefund => type == TxType.refund;
 
+  /// Yang dihitung di semua total: tanpa bagian yang sudah tercatat di dompet.
   SpendingItem get spending =>
-      (amount: amount, type: type, direction: direction, isInternal: isInternal);
+      (amount: amount - covered, type: type, direction: direction, isInternal: isInternal);
+
+  /// Keterangan baris bila sebagian top-up sudah terpakai, selain itu null.
+  String? coveredNote(String Function(double) money) => coveredBy == null
+      ? null
+      : '${money(covered)} sudah tercatat sebagai belanja ${coveredBy!.label}';
 
   String get title {
     final m = merchant?.trim() ?? '';

@@ -67,6 +67,7 @@ class TransactionTile extends StatelessWidget {
                     if (dim) Text('Transfer sendiri', style: small),
                     if (txn.isRefund) Text('Uang masuk', style: small?.copyWith(color: cs.primary)),
                     if (txn.fee > 0) Text('Termasuk biaya ${Fmt.rupiah(txn.fee)}', style: small),
+                    if (txn.coveredNote(Fmt.rupiah) case final note?) Text(note, style: small),
                   ],
                 ),
               ),

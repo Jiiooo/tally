@@ -7,6 +7,7 @@ import '../sync/errors.dart';
 import 'categorizer.dart';
 import 'ledger_repository.dart';
 import 'models.dart';
+import 'top_up.dart';
 
 /// State data untuk semua layar, hidup selama user login.
 class LedgerController extends ChangeNotifier {
@@ -18,13 +19,12 @@ class LedgerController extends ChangeNotifier {
   final DateTime Function() now;
 
   List<Txn> _all = const [];
-  /// Tanpa baris yang sedang menunggu dihapus.
-  List<Txn> get transactions => _pending.isEmpty
-      ? _all
-      : [
-          for (final t in _all)
-            if (!_pending.containsKey(t.id)) t
-        ];
+  /// Tanpa baris yang sedang menunggu dihapus; top-up dompet sudah dihitung.
+  List<Txn> get transactions => _view ??= applyTopUps([
+        for (final t in _all)
+          if (!_pending.containsKey(t.id)) t
+      ]);
+  List<Txn>? _view;
   final _pending = <String, ({Timer timer, Completer<String?> done})>{};
 
   /// Lama "Urungkan" tersedia.
@@ -175,6 +175,7 @@ class LedgerController extends ChangeNotifier {
   }
 
   void _notify() {
+    _view = null;
     if (!_disposed) notifyListeners();
   }
 

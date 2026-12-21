@@ -243,4 +243,35 @@ void main() {
       expect(find.text('Sumber lain'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'top-up terpakai: baris dan detail memberi keterangan, nominal tetap asli',
+    (tester) async {
+      await pump(tester, const TransactionsScreen(), [
+        txn(
+          't',
+          200000,
+          DateTime(2026, 12, 1, 10),
+          merchant: 'Gopay',
+          type: TxType.topup,
+          categoryId: 'shop',
+        ),
+        txn(
+          'b',
+          50000,
+          DateTime(2026, 12, 2, 10),
+          merchant: 'Kedai Rekaan',
+          bank: Bank.gopay,
+        ),
+      ]);
+      const note = 'Rp 50.000 sudah tercatat sebagai belanja GoPay';
+      expect(find.text(note), findsOneWidget);
+      expect(find.text('Rp 200.000'), findsOneWidget);
+      // Subtotal hari memakai sisa top-up, bukan nominal baris.
+      expect(find.text('Rp 150.000'), findsOneWidget);
+      await tester.tap(find.text('Gopay'));
+      await tester.pumpAndSettle();
+      expect(find.text(note), findsNWidgets(2));
+    },
+  );
 }

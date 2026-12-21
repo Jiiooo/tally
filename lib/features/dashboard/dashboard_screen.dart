@@ -104,7 +104,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ]);
             }
             final mine = of(bank);
-            final stats = MonthStats.of(mine, month, today: now);
+            final stats = MonthStats.of(ledger.transactions, month, today: now, bank: bank);
             final items = mine.where((t) => sameMonth(t.occurredAt, month)).toList();
             final accent = bank == null
                 ? theme.colorScheme.primary
@@ -129,7 +129,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     onChanged: (i) => setState(() => _bank = banks[i]),
                     builder: (context, i, detail) => _BankCard(
                       bank: banks[i],
-                      stats: detail ? MonthStats.of(of(banks[i]), month, today: now) : null,
+                      stats: detail
+                          ? MonthStats.of(ledger.transactions, month, today: now, bank: banks[i])
+                          : null,
                       count: detail
                           ? of(banks[i]).where((t) => sameMonth(t.occurredAt, month)).length
                           : 0,
