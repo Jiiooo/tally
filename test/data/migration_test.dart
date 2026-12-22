@@ -57,6 +57,23 @@ void main() {
     expect(sql.toLowerCase(), isNot(contains('update public.')));
   });
 
+  test('migrasi anggaran: RLS per pemilik, tanpa hak anon, batas sama dengan app', () {
+    final sql = File('supabase/migrations/20261223000000_budgets.sql').readAsStringSync();
+    expect(sql, contains('references auth.users(id) on delete cascade'));
+    expect(sql, contains('primary key (user_id, category_id)'));
+    expect(sql, contains('foreign key (category_id, user_id)'));
+    expect(sql, contains('references public.categories (id, user_id)'));
+    expect(sql, contains('alter table public.budgets enable row level security;'));
+    for (final verb in ['select', 'insert', 'update', 'delete']) {
+      expect(sql, contains('create policy "budgets_${verb}_own" on public.budgets'));
+    }
+    expect('user_id = (select auth.uid())'.allMatches(sql), hasLength(5));
+    expect(sql, contains('revoke all on public.budgets from public, anon, authenticated;'));
+    expect(RegExp(r'^grant .*\banon\b', multiLine: true).hasMatch(sql), isFalse);
+    expect(sql, contains('amount <= ${maxBudget.toInt()}'));
+    expect(sql, contains('enforce_user_row_limit(200)'));
+  });
+
   test('clip memotong per code point', () {
     expect(clip('ab😀cd', 3), 'ab😀');
     expect(clip('ab', 3), 'ab');

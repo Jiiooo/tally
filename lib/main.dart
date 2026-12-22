@@ -15,6 +15,7 @@ import 'core/theme.dart';
 import 'core/theme_controller.dart';
 import 'data/ledger_controller.dart';
 import 'data/ledger_repository.dart';
+import 'features/budget/budget_alerts.dart';
 import 'sync/sync_controller.dart';
 
 Future<void> main() async {
@@ -92,7 +93,7 @@ class _Gate extends StatelessWidget {
             create: (_) =>
                 LedgerController(SupabaseLedgerRepository(Supabase.instance.client, user.id))),
       ],
-      child: const AppShell(),
+      child: BudgetAlerts(userId: user.id, child: const AppShell()),
     );
   }
 }

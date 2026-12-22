@@ -24,6 +24,10 @@ abstract class LedgerRepository {
   Future<void> addManual(ManualEntry entry);
   /// Hanya catatan manual; melempar bila tidak ada baris yang terhapus.
   Future<void> deleteManualTransaction(String id);
+  /// Nominal anggaran bulanan per id kategori.
+  Future<Map<String, double>> budgets();
+  Future<void> setBudget(String categoryId, double amount);
+  Future<void> removeBudget(String categoryId);
 }
 
 class SupabaseLedgerRepository implements LedgerRepository {
@@ -183,4 +187,25 @@ class SupabaseLedgerRepository implements LedgerRepository {
         .select('id');
     if (rows.isEmpty) throw StateError('tidak ada transaksi manual yang terhapus');
   }
+
+  @override
+  Future<Map<String, double>> budgets() async {
+    final rows =
+        await _db.from('budgets').select('category_id, amount').eq('user_id', userId);
+    return {
+      for (final r in rows) r['category_id'] as String: (r['amount'] as num).toDouble()
+    };
+  }
+
+  @override
+  Future<void> setBudget(String categoryId, double amount) => _db.from('budgets').upsert({
+        'user_id': userId,
+        'category_id': categoryId,
+        'amount': amount,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'user_id,category_id');
+
+  @override
+  Future<void> removeBudget(String categoryId) =>
+      _db.from('budgets').delete().eq('user_id', userId).eq('category_id', categoryId);
 }

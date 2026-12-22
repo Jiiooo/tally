@@ -50,7 +50,13 @@ List<Txn> sampleTransactions() => [
     ];
 
 class FakeLedger implements LedgerRepository {
-  FakeLedger({List<Txn>? items, this.failures = const []}) : items = items ?? sampleTransactions();
+  FakeLedger({List<Txn>? items, this.failures = const [], Map<String, double>? limits})
+      : items = items ?? sampleTransactions(),
+        limits = {...?limits};
+
+  /// Anggaran tersimpan. [budgetError] dilempar hanya saat membaca anggaran.
+  final Map<String, double> limits;
+  Object? budgetError;
 
   List<Txn> items;
   List<ParseFailure> failures;
@@ -117,6 +123,24 @@ class FakeLedger implements LedgerRepository {
   Future<void> addManual(ManualEntry entry) async {
     _write('manual');
     added.add(entry);
+  }
+
+  @override
+  Future<Map<String, double>> budgets() {
+    if (budgetError != null) return Future.error(budgetError!);
+    return _read({...limits});
+  }
+
+  @override
+  Future<void> setBudget(String categoryId, double amount) async {
+    _write('budget $categoryId $amount');
+    limits[categoryId] = amount;
+  }
+
+  @override
+  Future<void> removeBudget(String categoryId) async {
+    _write('unbudget $categoryId');
+    limits.remove(categoryId);
   }
 
   @override

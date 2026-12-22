@@ -32,6 +32,13 @@ class LedgerController extends ChangeNotifier {
   List<Category> categories = const [];
   List<ParseFailure> failures = const [];
 
+  /// Nominal anggaran bulanan per id kategori.
+  Map<String, double> budgets = const {};
+
+  /// false bila anggaran gagal dibaca (misalnya tabelnya belum ada); layar lain
+  /// tetap jalan, anggaran hanya tidak tampil.
+  bool budgetsAvailable = true;
+
   /// true setelah muat pertama berhasil.
   bool loaded = false;
 
@@ -53,13 +60,18 @@ class LedgerController extends ChangeNotifier {
       error = null;
       _notify();
     }
+    // Dibaca terpisah: kegagalannya tidak boleh menggagalkan muat yang lain.
+    final budgetsRead = _readBudgets();
     try {
       final (t, c, f) = await (
         repository.transactions(),
         repository.categories(),
         repository.parseFailures(),
       ).wait;
+      final b = await budgetsRead;
       if (generation != _generation) return;
+      budgets = b ?? const {};
+      budgetsAvailable = b != null;
       _all = t;
       categories = c;
       failures = f;
@@ -70,6 +82,15 @@ class LedgerController extends ChangeNotifier {
       error = describeError(e is ParallelWaitError ? _first(e) : e);
     }
     _notify();
+  }
+
+  Future<Map<String, double>?> _readBudgets() async {
+    try {
+      return await repository.budgets();
+    } catch (e) {
+      debugPrint('anggaran tidak terbaca: ${e.runtimeType}');
+      return null;
+    }
   }
 
   static Object _first(ParallelWaitError e) {
@@ -115,6 +136,12 @@ class LedgerController extends ChangeNotifier {
   Future<String?> resolveFailure(String id) => _write(() => repository.resolveFailure(id));
 
   Future<String?> reopenFailure(String id) => _write(() => repository.reopenFailure(id));
+
+  Future<String?> setBudget(String categoryId, double amount) =>
+      _write(() => repository.setBudget(categoryId, amount));
+
+  Future<String?> removeBudget(String categoryId) =>
+      _write(() => repository.removeBudget(categoryId));
 
   /// Sembunyikan sekarang, hapus di server setelah [undoWindow]. Ditunda (bukan
   /// hapus lalu insert ulang) agar data tidak pernah hilang bila urungkan gagal

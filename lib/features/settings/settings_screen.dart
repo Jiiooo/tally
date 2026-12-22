@@ -5,7 +5,9 @@ import '../../auth/auth_provider.dart';
 import '../../core/motion.dart';
 import '../../core/tally_logo.dart';
 import '../../core/theme_controller.dart';
+import '../../data/ledger_controller.dart';
 import '../../sync/sync_controller.dart';
+import '../budget/budget_screen.dart';
 import 'sync_section.dart';
 import 'theme_section.dart';
 
@@ -67,10 +69,25 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           const Entrance(delay: 80, child: _Panel(children: [SyncSection()])),
+          const SizedBox(height: 16),
+          Entrance(
+            delay: 160,
+            child: _Panel(children: [
+              Semantics(header: true, child: Text('Anggaran', style: theme.textTheme.titleLarge)),
+              const SizedBox(height: 8),
+              const Text('Batas belanja bulanan per kategori.'),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => openBudgets(context, context.read<LedgerController>()),
+                child: const Text('Atur anggaran'),
+              ),
+            ]),
+          ),
           if (themeController != null) ...[
             const SizedBox(height: 16),
             Entrance(
-                delay: 160,
+                delay: 240,
                 child: _Panel(children: [ThemeSection(controller: themeController)])),
           ],
         ],

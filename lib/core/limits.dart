@@ -7,6 +7,9 @@ const maxRulePattern = 100;
 const maxSubject = 300;
 const maxSender = 200;
 
+/// Nominal anggaran terbesar; sama dengan CHECK di migrasi anggaran.
+const maxBudget = 100000000000.0;
+
 /// Potong per code point, sama dengan `length()` Postgres.
 String? clip(String? s, int max) => s == null || s.runes.length <= max
     ? s

@@ -10,11 +10,14 @@ import '../../core/motion.dart';
 import '../../core/state_views.dart';
 import '../../core/tally_logo.dart';
 import '../../core/theme.dart';
+import '../../data/budget.dart';
 import '../../data/dashboard_stats.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import '../../parsers/bank_parser.dart';
 import '../../sync/sync_controller.dart';
+import '../budget/budget_screen.dart';
+import '../budget/budget_section.dart';
 import '../quick_entry/quick_add_menu.dart';
 import '../quick_entry/quick_text_field.dart';
 import '../transactions/transaction_tile.dart';
@@ -85,7 +88,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ledger: ledger,
           builder: (context) {
             final theme = Theme.of(context);
-            if (ledger.transactions.isEmpty) {
+            if (ledger.transactions.isEmpty && ledger.budgets.isEmpty) {
               return Column(children: [
                 QuickTextField(ledger: ledger),
                 const Expanded(
@@ -114,6 +117,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 );
             final stats = card(bank).stats;
             final items = inMonth(bank);
+            // Anggaran hanya untuk bulan berjalan di kartu "Semua".
+            final budgeting = bank == null && sameMonth(month, now);
+            final statuses = [
+              if (budgeting)
+                for (final s in budgetStatuses(ledger.budgets, stats.categories))
+                  if (ledger.category(s.categoryId) != null) s
+            ];
+            final budgeted = {for (final s in statuses) s.categoryId};
+            // Empat teratas seperti biasa, tanpa yang sudah tampil sebagai anggaran.
+            final top = [
+              for (final c in stats.categories.take(4))
+                if (!budgeted.contains(c.id)) c
+            ];
+            void openAnggaran() => openBudgets(context, ledger);
             final accent = bank == null
                 ? theme.colorScheme.primary
                 : theme.brightness == Brightness.light && bank == Bank.bni
@@ -147,7 +164,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   selected: bank,
                   onSelected: (b) => setState(() => _bank = b),
                 ),
-                if (items.isEmpty)
+                if (items.isEmpty) ...[
                   const Padding(
                     padding: EdgeInsets.only(top: 16),
                     child: EmptyState(
@@ -155,8 +172,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       title: 'Belum ada transaksi',
                       message: 'Tidak ada catatan untuk kartu dan bulan ini.',
                     ),
-                  )
-                else ...[
+                  ),
+                ] else ...[
                   const _Heading('Pengeluaran harian'),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -166,11 +183,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       today: sameMonth(stats.month, now) ? now.day : null,
                     ),
                   ),
-                  if (stats.categories.isNotEmpty) ...[
-                    const _Heading('Kategori teratas'),
-                    for (final c in stats.categories.take(4))
-                      _CategoryRow(ledger: ledger, id: c.id, amount: c.amount, total: stats.total),
-                  ],
+                ],
+                if (statuses.isNotEmpty) ...[
+                  // Label pendek agar tombol muat di samping judul pada 360dp.
+                  _Heading('Anggaran bulan ini', onBudgets: openAnggaran, button: 'Atur'),
+                  BudgetPanel(ledger: ledger, statuses: statuses, days: daysLeft(now)),
+                ],
+                if (top.isNotEmpty) ...[
+                  _Heading('Kategori teratas',
+                      // Sudah ada di judul anggaran bila panelnya tampil.
+                      onBudgets: budgeting && statuses.isEmpty && ledger.budgetsAvailable
+                          ? openAnggaran
+                          : null),
+                  for (final c in top)
+                    _CategoryRow(ledger: ledger, id: c.id, amount: c.amount, total: stats.total),
+                ],
+                if (items.isNotEmpty) ...[
                   const _Heading('Transaksi terbaru'),
                   for (final (i, t) in items.take(5).indexed)
                     Entrance(
@@ -433,15 +461,40 @@ class _Change extends StatelessWidget {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-  final String text;
+  const _Heading(this.text, {this.onBudgets, this.button = 'Atur anggaran'});
+  final String text, button;
+
+  /// Tombol ke layar Anggaran di samping judul.
+  final VoidCallback? onBudgets;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-        child: Semantics(
-            header: true, child: Text(text, style: Theme.of(context).textTheme.titleLarge)),
-      );
+  Widget build(BuildContext context) {
+    final title = Semantics(
+        header: true, child: Text(text, style: Theme.of(context).textTheme.titleLarge));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+      child: onBudgets == null
+          ? title
+          // Wrap: di layar sempit dengan huruf besar, tombol turun ke baris baru.
+          : SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  title,
+                  TextButton.icon(
+                    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                    onPressed: onBudgets,
+                    icon: const Icon(Icons.tune_rounded, size: 18),
+                    label: Text(button, semanticsLabel: 'Atur anggaran'),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
 }
 
 class _CategoryRow extends StatelessWidget {
