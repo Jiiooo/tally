@@ -70,8 +70,10 @@ class LedgerController extends ChangeNotifier {
       ).wait;
       final b = await budgetsRead;
       if (generation != _generation) return;
-      budgets = b ?? const {};
-      budgetsAvailable = b != null;
+      // Gagal baca ulang: pertahankan yang terakhir, agar panel tidak hilang dan
+      // ambang yang baru dilewati tidak tertelan.
+      if (b != null) budgets = b;
+      budgetsAvailable = b != null || budgets.isNotEmpty;
       _all = t;
       categories = c;
       failures = f;
@@ -86,7 +88,8 @@ class LedgerController extends ChangeNotifier {
 
   Future<Map<String, double>?> _readBudgets() async {
     try {
-      return await repository.budgets();
+      // Permintaan yang menggantung tidak boleh menahan muat yang lain.
+      return await repository.budgets().timeout(const Duration(seconds: 10));
     } catch (e) {
       debugPrint('anggaran tidak terbaca: ${e.runtimeType}');
       return null;

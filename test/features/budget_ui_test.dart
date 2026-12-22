@@ -280,6 +280,33 @@ void main() {
       expect(find.byType(BudgetSheet), findsOneWidget);
     });
 
+    testWidgets('lembar ditutup saat menyimpan: layar tetap, gagalnya tetap dikabarkan', (
+      tester,
+    ) async {
+      await pump(tester, BudgetScreen(ledger: ledger));
+      for (final fails in [false, true]) {
+        await tester.tap(row('food'));
+        await tester.pumpAndSettle();
+        await tester.enterText(amount, '750000');
+        await tester.pump();
+        final gate = repo.budgetGate = Completer<void>();
+        if (fails) repo.writeError = StateError('rahasia');
+        await tester.tap(find.text('Simpan'));
+        await tester.tapAt(const Offset(10, 10)); // ketuk di luar lembar
+        await tester.pump();
+        // Tulisan selesai selagi lembar masih beranimasi turun.
+        gate.complete();
+        repo.budgetGate = null;
+        await tester.pumpAndSettle();
+        expect(find.byType(BudgetSheet), findsNothing);
+        expect(find.byType(BudgetScreen), findsOneWidget);
+        expect(
+          find.text('Belum tersimpan. Terjadi kesalahan. Coba lagi.'),
+          fails ? findsOneWidget : findsNothing,
+        );
+      }
+    });
+
     testWidgets('anggaran tidak terbaca: pesan dan coba lagi', (tester) async {
       repo.budgetError = StateError('tabel belum ada');
       await pump(tester, BudgetScreen(ledger: ledger));
@@ -318,6 +345,12 @@ void main() {
     expect(type('1,5jt'), '1,5jt');
     expect(type('500rb'), '500rb');
     expect(type('1500,5'), '1.500,5');
+    // Menempel "1.5" menimpa seluruh isi: artinya tidak boleh jadi "15".
+    const all = TextEditingValue(
+      text: '1.500.000',
+      selection: TextSelection(baseOffset: 0, extentOffset: 9),
+    );
+    expect(f.formatEditUpdate(all, value('1.5')).text, '1.5');
     // Menghapus dan menyisipkan di tengah: kursor mengikuti angkanya.
     expect(f.formatEditUpdate(value('1.500'), value('1.50')).text, '150');
     final inserted = f.formatEditUpdate(value('1.500', 1), value('19.500', 2));
@@ -378,6 +411,16 @@ void main() {
       await tester.pumpAndSettle();
       await spend(tester, 90000, 'b');
       expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('baca ulang anggaran gagal saat melewati ambang: tetap diberitahukan', (
+      tester,
+    ) async {
+      use(FakeLedger(items: [], limits: {'food': 100000}));
+      await pump(tester, app());
+      repo.budgetError = StateError('jaringan putus');
+      await spend(tester, 82000, 'a');
+      expect(find.text('Makan & Minum sudah 82% dari anggaran'), findsOneWidget);
     });
 
     testWidgets('bulan berganti saat aplikasi terbuka: bulan baru mulai dari nol', (tester) async {

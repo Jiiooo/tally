@@ -28,9 +28,9 @@ void main() {
     switched = 0;
   });
 
-  Widget app(Widget home) => MultiProvider(
+  Widget app(Widget home, {FakeLedger? ledger}) => MultiProvider(
     providers: [
-      ChangeNotifierProvider(create: (_) => LedgerController(FakeLedger())),
+      ChangeNotifierProvider(create: (_) => LedgerController(ledger ?? FakeLedger())),
       ChangeNotifierProvider(
         create: (_) => SyncController(
           repository: repo,
@@ -71,6 +71,16 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(calls, [false, false]);
+  });
+
+  testWidgets('sync otomatis menunggu muat pertama selesai', (tester) async {
+    final gate = Completer<void>();
+    await tester.pumpWidget(app(const AppShell(), ledger: FakeLedger()..gate = gate));
+    await tester.pump();
+    expect(calls, isEmpty);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(calls, [false]);
   });
 
   testWidgets(

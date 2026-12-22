@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:expense_tracker/data/ledger_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -32,6 +34,25 @@ void main() {
     await ledger.load();
     expect(ledger.budgets, {'food': 150000});
     expect(ledger.budgetsAvailable, isTrue);
+  });
+
+  test('gagal membaca ulang: anggaran terakhir dipertahankan', () async {
+    await ledger.load();
+    final before = ledger.budgets;
+    expect(before, isNotEmpty);
+    repo.budgetError = StateError('jaringan putus');
+    await ledger.load();
+    expect(ledger.budgets, before);
+    expect(ledger.budgetsAvailable, isTrue);
+  });
+
+  testWidgets('baca anggaran menggantung: data lain tetap termuat', (tester) async {
+    repo.budgetGate = Completer<void>();
+    unawaited(ledger.load());
+    await tester.pump(const Duration(seconds: 11));
+    expect(ledger.loaded, isTrue);
+    expect(ledger.budgetsAvailable, isFalse);
+    expect(ledger.transactions, isNotEmpty);
   });
 
   test('atur, ubah, hapus; gagal tulis mengembalikan pesan tetap', () async {

@@ -62,9 +62,13 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
     final sync = _sync = context.read<SyncController>();
     final ledger = context.read<LedgerController>();
     sync.addListener(_onSync);
-    ledger.load();
+    final firstLoad = ledger.load();
     _lifecycle = AppLifecycleListener(onResume: sync.sync, onHide: ledger.flushDeletes);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Muat pertama dulu: bila sync mendahuluinya, email baru ikut jadi titik awal
+      // pemberitahuan anggaran dan ambangnya tidak pernah diberitahukan.
+      await firstLoad;
+      if (!mounted) return;
       await sync.load();
       await sync.sync();
     });

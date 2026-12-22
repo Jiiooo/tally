@@ -58,6 +58,9 @@ class FakeLedger implements LedgerRepository {
   final Map<String, double> limits;
   Object? budgetError;
 
+  /// Menahan baca / tulis anggaran saja.
+  Completer<void>? budgetGate;
+
   List<Txn> items;
   List<ParseFailure> failures;
 
@@ -126,13 +129,15 @@ class FakeLedger implements LedgerRepository {
   }
 
   @override
-  Future<Map<String, double>> budgets() {
-    if (budgetError != null) return Future.error(budgetError!);
+  Future<Map<String, double>> budgets() async {
+    await budgetGate?.future;
+    if (budgetError != null) throw budgetError!;
     return _read({...limits});
   }
 
   @override
   Future<void> setBudget(String categoryId, double amount) async {
+    await budgetGate?.future;
     _write('budget $categoryId $amount');
     limits[categoryId] = amount;
   }

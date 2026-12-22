@@ -35,6 +35,12 @@ class ThousandsFormatter extends TextInputFormatter {
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
     final text = newValue.text;
     int dots(String s) => '.'.allMatches(s).length;
+    // Teks yang ditempel membawa titiknya sendiri ("1.5"): jangan jadi "15".
+    final old = oldValue.selection;
+    if (old.isValid) {
+      final end = text.length - (oldValue.text.length - old.end);
+      if (end > old.start && text.substring(old.start, end).contains('.')) return newValue;
+    }
     if (!_grouped.hasMatch(oldValue.text) ||
         !_digitsAndDots.hasMatch(text) ||
         dots(text) > dots(oldValue.text)) {
@@ -109,8 +115,17 @@ class _BudgetSheetState extends State<BudgetSheet> {
       _saving = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final route = ModalRoute.of(context);
     final error = await write();
-    if (!mounted) return;
+    // Lembar sudah atau sedang ditutup: jangan pop layar di bawahnya, tetapi
+    // kegagalannya tetap disampaikan.
+    if (!mounted || route?.isCurrent != true) {
+      if (error != null && messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(error)));
+      }
+      return;
+    }
     if (error == null) {
       Navigator.of(context).pop();
     } else {
