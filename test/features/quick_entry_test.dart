@@ -24,7 +24,16 @@ import '../support/fake_ledger.dart';
 import '../sync/sync_service_test.dart' show FakeGmail, FakeRepo;
 
 class FakeSpeech implements SpeechPort {
-  FakeSpeech({this.issue, this.words, this.errorCode});
+  FakeSpeech({
+    this.issue,
+    this.words,
+    this.errorCode,
+    this.listenThrows = false,
+    this.stopThrows = false,
+  });
+
+  final bool listenThrows;
+  final bool stopThrows;
 
   final SpeechIssue? issue;
   final String? words;
@@ -32,16 +41,33 @@ class FakeSpeech implements SpeechPort {
   bool stopped = false;
   bool cancelled = false;
 
+  late void Function(String, bool) onError;
+  late void Function() onStopped;
+  late void Function(String, bool) onResult;
+
   @override
-  Future<SpeechIssue?> prepare({required void Function(String, bool) onError}) async => issue;
+  Future<SpeechIssue?> prepare({
+    required void Function(String, bool) onError,
+    required void Function() onStopped,
+  }) async {
+    this.onError = onError;
+    this.onStopped = onStopped;
+    return issue;
+  }
 
   @override
   Future<void> listen({required void Function(String, bool) onResult}) async {
+    this.onResult = onResult;
+    if (listenThrows) throw PlatformException(code: 'listen_failed');
+    if (errorCode != null) onError(errorCode!, true);
     if (words != null) onResult(words!, true);
   }
 
   @override
-  Future<void> stop() async => stopped = true;
+  Future<void> stop() async {
+    stopped = true;
+    if (stopThrows) throw PlatformException(code: 'stop_failed');
+  }
 
   @override
   Future<void> cancel() async => cancelled = true;
@@ -709,6 +735,206 @@ void main() {
       await tester.tap(find.byTooltip('Tutup'));
       await tester.pumpAndSettle();
       expect(speech.cancelled, isTrue);
+    });
+
+    for (final (code, message) in [
+      ('error_language_not_supported', 'suara offline belum terpasang'),
+      ('error_language_unavailable', 'suara offline belum terpasang'),
+      ('error_server', 'offline tidak bisa berjalan'),
+      ('error_network', 'offline tidak bisa berjalan'),
+      ('error_network_timeout', 'offline tidak bisa berjalan'),
+      ('error_client', 'Pengenalan suara gagal'),
+      ('error_server_disconnected', 'Pengenalan suara gagal'),
+      ('error_unknown (14)', 'Pengenalan suara gagal'),
+      ('error_busy', 'masih sibuk'),
+      ('error_too_many_requests', 'masih sibuk'),
+      ('error_audio_error', 'Mikrofon tidak bisa dipakai'),
+      ('error_permission', 'Izin mikrofon ditolak'),
+      ('error_no_match', 'Tidak ada suara'),
+      ('error_speech_timeout', 'Tidak ada suara'),
+    ]) {
+      testWidgets('$code: pesan, kode, dan jalan keluar', (tester) async {
+        final speech = FakeSpeech(errorCode: code);
+        await listen(tester, speech);
+        expect(find.textContaining(message), findsOneWidget);
+        expect(find.text('Kode: $code'), findsOneWidget);
+        expect(find.text('Mendengarkan…'), findsNothing);
+        expect(find.text('Coba lagi'), findsOneWidget);
+        expect(find.text('Isi manual'), findsOneWidget);
+        expect(speech.cancelled, isTrue, reason: 'sesi plugin ditutup');
+      });
+    }
+
+    testWidgets('berhenti tanpa hasil dan tanpa kesalahan: tidak menggantung', (tester) async {
+      final speech = FakeSpeech();
+      await listen(tester, speech);
+      speech.onStopped();
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.text('Mendengarkan…'), findsOneWidget, reason: 'hasil akhir masih ditunggu');
+      await tester.pump(const Duration(seconds: 2));
+      expect(find.textContaining('berhenti tanpa hasil'), findsOneWidget);
+      expect(find.text('Kode: no_result'), findsOneWidget);
+      expect(find.text('Coba lagi'), findsOneWidget);
+    });
+
+    testWidgets('pengenal diam total: gagal setelah batas sesi', (tester) async {
+      await listen(tester, FakeSpeech());
+      await tester.pump(const Duration(seconds: 36));
+      expect(find.textContaining('berhenti tanpa hasil'), findsOneWidget);
+    });
+
+    testWidgets('kesalahan yang menyusul setelah berhenti tetap tampil', (tester) async {
+      final speech = FakeSpeech();
+      await listen(tester, speech);
+      speech.onStopped();
+      speech.onError('error_language_unavailable', true);
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text('Kode: error_language_unavailable'), findsOneWidget);
+      expect(find.textContaining('berhenti tanpa hasil'), findsNothing);
+    });
+
+    testWidgets('berhenti dengan hasil sebagian saja: tetap dipakai', (tester) async {
+      final speech = FakeSpeech();
+      QuickServices.override = QuickServices(speech: speech);
+      QuickDraft? result;
+      await pump(
+        tester,
+        Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () async =>
+                  result = await Navigator.of(context)
+                      .push(MaterialPageRoute<QuickDraft>(builder: (_) => const VoiceScreen())),
+              child: const Text('buka'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('buka'));
+      await tester.pump(const Duration(seconds: 1));
+      speech.onResult('kopi', false);
+      speech.onStopped();
+      await tester.pump(const Duration(seconds: 2));
+      speech.onResult('kopi 20 ribu', false);
+      await tester.pump(const Duration(seconds: 2));
+      expect(result, isNull, reason: 'hasil baru memulai ulang jeda');
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(result?.amount, 20000);
+    });
+
+    testWidgets('hasil yang terlambat setelah gagal diabaikan', (tester) async {
+      final speech = FakeSpeech();
+      await listen(tester, speech);
+      speech.onError('error_client', true);
+      speech.onResult('kopi 20 ribu', true);
+      await tester.pumpAndSettle();
+      expect(find.byType(VoiceScreen), findsOneWidget);
+      expect(find.text('Kode: error_client'), findsOneWidget);
+    });
+
+    testWidgets('Coba lagi: mendengarkan ulang tanpa sisa pewaktu sesi lama', (tester) async {
+      final speech = FakeSpeech();
+      await listen(tester, speech);
+      speech.onStopped();
+      await tester.pump(const Duration(seconds: 1));
+      speech.onError('error_busy', true);
+      await tester.pump();
+      await tester.tap(find.text('Coba lagi'));
+      await tester.pump(const Duration(seconds: 10));
+      expect(find.text('Mendengarkan…'), findsOneWidget);
+      expect(find.textContaining('Kode:'), findsNothing);
+    });
+
+    /// Membuka layar suara dan menyimpan draf hasil pop.
+    Future<List<QuickDraft?>> open(WidgetTester tester, FakeSpeech speech) async {
+      QuickServices.override = QuickServices(speech: speech);
+      final popped = <QuickDraft?>[];
+      await pump(
+        tester,
+        Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () async => popped.add(
+                await Navigator.of(context)
+                    .push(MaterialPageRoute<QuickDraft>(builder: (_) => const VoiceScreen())),
+              ),
+              child: const Text('buka'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('buka'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      return popped;
+    }
+
+    testWidgets('Selesai menunggu kata terakhir sebelum membaca nominal', (tester) async {
+      final speech = FakeSpeech();
+      final popped = await open(tester, speech);
+      speech.onResult('kopi 20', false);
+      await tester.pump();
+      await tester.tap(find.text('Selesai'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(speech.stopped, isTrue);
+      expect(popped, isEmpty);
+      speech.onResult('kopi 20 ribu', true);
+      await tester.pumpAndSettle();
+      expect(popped.single?.amount, 20000);
+    });
+
+    testWidgets('Selesai tanpa suara, stop gagal: tetap tidak menggantung', (tester) async {
+      await open(tester, FakeSpeech(stopThrows: true));
+      await tester.tap(find.text('Selesai'));
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.textContaining('berhenti tanpa hasil'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final code in ['error_no_match', 'error_speech_timeout']) {
+      testWidgets('$code setelah ucapan terbaca: ucapannya dipakai', (tester) async {
+        final speech = FakeSpeech();
+        final popped = await open(tester, speech);
+        speech.onResult('kopi 20 ribu', false);
+        speech.onError(code, true);
+        await tester.pumpAndSettle();
+        expect(popped.single?.amount, 20000);
+      });
+    }
+
+    testWidgets('ditutup lalu hasil akhir datang: layar di bawah tidak ikut tertutup', (
+      tester,
+    ) async {
+      final speech = FakeSpeech();
+      final popped = await open(tester, speech);
+      await tester.tap(find.byTooltip('Tutup'));
+      await tester.pump(const Duration(milliseconds: 50));
+      speech.onResult('kopi 20 ribu', true);
+      await tester.pumpAndSettle();
+      expect(find.text('buka'), findsOneWidget);
+      expect(popped, [null]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('listen melempar: pesan, bukan menggantung', (tester) async {
+      await listen(tester, FakeSpeech(listenThrows: true));
+      expect(find.textContaining('tidak tersedia di perangkat ini'), findsOneWidget);
+      expect(find.text('Coba lagi'), findsOneWidget);
+    });
+
+    testWidgets('360dp teks 1.3x: pesan terpanjang tidak meluap', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      QuickServices.override = QuickServices(
+        speech: FakeSpeech(errorCode: 'error_language_unavailable'),
+      );
+      await pump(tester, const VoiceScreen());
+      tester.view.physicalSize = const Size(360, 640);
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Isi manual'));
+      expect(find.text('Isi manual').hitTestable(), findsOneWidget);
     });
   });
 }

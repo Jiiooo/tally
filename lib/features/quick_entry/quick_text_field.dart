@@ -51,7 +51,7 @@ class _QuickTextFieldState extends State<QuickTextField> {
         if (_error != null) setState(() => _error = null);
       },
       decoration: InputDecoration(
-        hintText: 'Catat cepat: Kopi 20rb gopay',
+        hintText: 'Catat: Kopi 20rb gopay',
         prefixIcon: const Icon(Icons.bolt_rounded),
         errorText: _error,
         suffixIcon: IconButton(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -18,24 +20,59 @@ Future<void> startVoiceFlow(BuildContext context, LedgerController ledger) async
 
 enum _VoicePhase { preparing, listening, failed }
 
-String _issueMessage(SpeechIssue issue) => switch (issue) {
-  SpeechIssue.noPermission =>
-    'Izin mikrofon ditolak. Aktifkan di Pengaturan Android, atau ketik catatanmu.',
-  SpeechIssue.noIndonesian =>
-    'Bahasa Indonesia belum tersedia untuk pengenalan suara di perangkat ini. Ketik catatanmu.',
-  SpeechIssue.noOffline =>
-    'Pengenalan suara offline belum terpasang. Unduh paket bahasa Indonesia di Pengaturan Android '
-        '(Google › Suara), atau ketik catatanmu.',
-  SpeechIssue.unavailable => 'Pengenalan suara tidak tersedia di perangkat ini. Ketik catatanmu.',
+/// Pesan gagal: apa yang terjadi, lalu apa yang bisa dilakukan.
+typedef _Failure = ({String what, String fix});
+
+const _packPath =
+    'aplikasi Google › Settings › Voice › Offline speech recognition, '
+    'lalu unduh Indonesia.';
+const _installPack = 'Buka $_packPath';
+const _retryThenInstall = 'Coba lagi. Bila terulang, buka $_packPath';
+
+_Failure _issueFailure(SpeechIssue issue) => switch (issue) {
+  SpeechIssue.noPermission => (
+    what: 'Izin mikrofon ditolak.',
+    fix: 'Aktifkan di Pengaturan Android, atau ketik catatanmu.',
+  ),
+  SpeechIssue.noOffline => (
+    what: 'Paket bahasa Indonesia untuk suara offline belum terpasang.',
+    fix: _installPack,
+  ),
+  SpeechIssue.unavailable => (
+    what: 'Pengenalan suara tidak tersedia di perangkat ini.',
+    fix: 'Ketik catatanmu.',
+  ),
 };
 
-String _errorMessage(String code) => switch (code) {
-  'error_permission' => _issueMessage(SpeechIssue.noPermission),
+const _Failure _silent = (
+  what: 'Tidak ada suara yang terdengar.',
+  fix: 'Coba lagi dan bicara lebih dekat ke mikrofon.',
+);
+
+/// Pengenal berhenti tanpa hasil dan tanpa kesalahan.
+const _Failure _noResult = (what: 'Pengenal suara berhenti tanpa hasil.', fix: _retryThenInstall);
+
+/// Kode dari plugin speech_to_text (`SpeechRecognizer.ERROR_*` di Android).
+_Failure _errorFailure(String code) => switch (code) {
+  'error_permission' => _issueFailure(SpeechIssue.noPermission),
   'error_language_not_supported' ||
-  'error_language_unavailable' => _issueMessage(SpeechIssue.noOffline),
-  'error_no_match' || 'error_speech_timeout' =>
-    'Tidak ada suara yang terdengar. Coba lagi dan bicara lebih dekat ke mikrofon.',
-  _ => 'Pengenalan suara gagal ($code). Coba lagi, atau ketik catatanmu.',
+  'error_language_unavailable' => _issueFailure(SpeechIssue.noOffline),
+  // Pengenalan hanya offline: kesalahan jaringan/server berarti paketnya tidak ada.
+  'error_server' || 'error_network' || 'error_network_timeout' => (
+    what: 'Pengenalan suara offline tidak bisa berjalan.',
+    fix: _installPack,
+  ),
+  'error_busy' || 'error_too_many_requests' => (
+    what: 'Pengenal suara masih sibuk.',
+    fix: 'Tunggu sebentar, lalu coba lagi.',
+  ),
+  'error_audio_error' => (
+    what: 'Mikrofon tidak bisa dipakai.',
+    fix: 'Tutup aplikasi lain yang sedang merekam, lalu coba lagi.',
+  ),
+  'error_no_match' || 'error_speech_timeout' => _silent,
+  // error_client, error_server_disconnected, "error_unknown (N)", dan kode baru.
+  _ => (what: 'Pengenalan suara gagal.', fix: _retryThenInstall),
 };
 
 /// Pop dengan draf (boleh tanpa nominal, untuk "Isi manual") atau null bila batal.
@@ -55,9 +92,18 @@ class _VoiceScreenState extends State<VoiceScreen> with SingleTickerProviderStat
   late final SpeechPort _speech = QuickServices.current.speech;
   _VoicePhase _phase = _VoicePhase.preparing;
   String _transcript = '';
-  String? _error;
+  _Failure? _failure;
+  String? _code;
   QuickDraft? _partial;
   bool _finishing = false;
+
+  /// Lebih lama dari batas 2 detik plugin untuk menjadikan hasil sebagian sebagai final.
+  static const _settle = Duration(seconds: 3);
+
+  /// `listenFor` 30 detik ditambah jeda; dipakai bila pengenal tidak memberi kabar apa pun.
+  static const _maxSession = Duration(seconds: 35);
+  Timer? _settleTimer;
+  Timer? _sessionTimer;
 
   @override
   void initState() {
@@ -65,75 +111,137 @@ class _VoiceScreenState extends State<VoiceScreen> with SingleTickerProviderStat
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
+  void _stopTimers() {
+    _settleTimer?.cancel();
+    _settleTimer = null;
+    _sessionTimer?.cancel();
+    _sessionTimer = null;
+  }
+
   @override
   void dispose() {
+    _stopTimers();
     _pulse.dispose();
     _speech.cancel();
     super.dispose();
   }
 
-  void _fail(String message) {
+  /// [code] tampil kecil di bawah pesan untuk dukungan; tidak pernah berisi ucapan.
+  void _fail(_Failure failure, {String? code}) {
     if (!mounted) return;
+    _stopTimers();
+    _speech.cancel();
     _pulse.stop();
     setState(() {
       _phase = _VoicePhase.failed;
-      _error = message;
+      _failure = failure;
+      _code = code;
     });
+  }
+
+  /// Pengenal berhenti (atau diam terlalu lama): pakai ucapan yang sudah ada, atau gagal.
+  void _giveUp() {
+    if (_transcript.trim().isEmpty) {
+      _fail(_noResult, code: 'no_result');
+    } else {
+      _finish();
+    }
+  }
+
+  /// Hasil akhir atau kesalahan bisa menyusul setelah pengenal berhenti merekam.
+  void _waitForOutcome() {
+    _settleTimer?.cancel();
+    _settleTimer = Timer(_settle, _giveUp);
+  }
+
+  /// Ketukan "Selesai". Kata terakhir sering baru datang setelah stop, jadi ditunggu
+  /// dulu; tanpa ini "kopi 20 ribu" bisa terbaca "kopi 20".
+  Future<void> _stopAndWait() async {
+    if (_settleTimer != null) return;
+    _waitForOutcome();
+    await _stopQuietly();
+  }
+
+  /// Gagal menghentikan pengenal tidak boleh membuat layar menggantung.
+  Future<void> _stopQuietly() async {
+    try {
+      await _speech.stop();
+    } catch (e) {
+      debugPrint('speech stop: ${e.runtimeType}');
+    }
   }
 
   Future<void> _start() async {
     setState(() {
       _phase = _VoicePhase.preparing;
       _transcript = '';
-      _error = null;
+      _failure = null;
+      _code = null;
       _partial = null;
       _finishing = false;
     });
     final issue = await _speech.prepare(
       onError: (code, permanent) {
         if (_finishing || !mounted) return;
-        _fail(_errorMessage(code));
+        // "Tidak cocok" setelah sebagian ucapan terbaca: pakai yang sudah ada.
+        final nothingMore = code == 'error_no_match' || code == 'error_speech_timeout';
+        if (nothingMore && _transcript.trim().isNotEmpty) {
+          _finish();
+          return;
+        }
+        _fail(_errorFailure(code), code: code);
+      },
+      onStopped: () {
+        if (_finishing || !mounted || _phase != _VoicePhase.listening) return;
+        _waitForOutcome();
       },
     );
     if (!mounted) return;
     if (issue != null) {
-      _fail(_issueMessage(issue));
+      _fail(_issueFailure(issue));
       return;
     }
     setState(() => _phase = _VoicePhase.listening);
     _pulse.repeat(reverse: true);
     HapticFeedback.selectionClick();
+    _sessionTimer = Timer(_maxSession, _giveUp);
     try {
       await _speech.listen(
         onResult: (words, isFinal) {
-          if (!mounted) return;
+          if (!mounted || _phase != _VoicePhase.listening) return;
           setState(() => _transcript = words);
-          if (isFinal) _finish();
+          if (isFinal) {
+            _finish();
+          } else if (_settleTimer != null) {
+            _waitForOutcome();
+          }
         },
       );
     } catch (_) {
-      _fail(_issueMessage(SpeechIssue.unavailable));
+      _fail(_issueFailure(SpeechIssue.unavailable));
     }
   }
 
   Future<void> _finish() async {
     if (_finishing || !mounted) return;
     _finishing = true;
-    await _speech.stop();
-    if (!mounted) return;
+    _stopTimers();
+    await _stopQuietly();
+    // Layar yang sedang ditutup masih mounted; pop di sini akan menutup layar di bawahnya.
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
     _pulse.stop();
     final text = _transcript.trim();
     if (text.isEmpty) {
-      _fail('Tidak ada suara yang terdengar. Coba lagi dan bicara lebih dekat ke mikrofon.');
+      _fail(_silent);
       return;
     }
     final draft = parseQuickText(text);
     if (draft.amount == null) {
       _partial = draft;
-      _fail(
-        'Nominal tidak terdengar dari “$text”. Coba lagi, sebut jumlahnya, mis. '
-        '“kopi dua puluh ribu pakai gopay”.',
-      );
+      _fail((
+        what: 'Nominal tidak terdengar dari “$text”.',
+        fix: 'Coba lagi, sebut jumlahnya, mis. “kopi dua puluh ribu pakai gopay”.',
+      ));
       return;
     }
     Navigator.of(context).pop(draft);
@@ -153,118 +261,158 @@ class _VoiceScreenState extends State<VoiceScreen> with SingleTickerProviderStat
         ),
         title: const Text('Catat Suara'),
       ),
+      // Bisa digulir: pesan kesalahan panjang tidak boleh meluap di layar pendek.
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              const Spacer(),
-              Semantics(
-                button: true,
-                label: listening ? 'Selesai bicara' : 'Mulai bicara',
-                excludeSemantics: true,
-                child: GestureDetector(
-                  onTap: listening ? _finish : (_phase == _VoicePhase.failed ? _start : null),
-                  child: SizedBox(
-                    width: 160,
-                    height: 160,
-                    child: AnimatedBuilder(
-                      animation: _pulse,
-                      builder: (context, child) => Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Transform.scale(
-                            scale: listening
-                                ? 1 + 0.25 * Curves.easeInOut.transform(_pulse.value)
-                                : 1,
-                            child: Container(
-                              width: 128,
-                              height: 128,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: cs.primaryContainer.withValues(alpha: listening ? 0.22 : 0),
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: IntrinsicHeight(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    children: [
+                      const Spacer(),
+                      Semantics(
+                        button: true,
+                        label: listening ? 'Selesai bicara' : 'Mulai bicara',
+                        excludeSemantics: true,
+                        child: GestureDetector(
+                          onTap: listening
+                              ? _stopAndWait
+                              : (_phase == _VoicePhase.failed ? _start : null),
+                          child: SizedBox(
+                            width: 160,
+                            height: 160,
+                            child: AnimatedBuilder(
+                              animation: _pulse,
+                              builder: (context, child) => Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Transform.scale(
+                                    scale: listening
+                                        ? 1 + 0.25 * Curves.easeInOut.transform(_pulse.value)
+                                        : 1,
+                                    child: Container(
+                                      width: 128,
+                                      height: 128,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: cs.primaryContainer.withValues(
+                                          alpha: listening ? 0.22 : 0,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  child!,
+                                ],
+                              ),
+                              child: Container(
+                                width: 96,
+                                height: 96,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: _phase == _VoicePhase.failed
+                                      ? cs.surfaceContainer
+                                      : cs.primaryContainer,
+                                ),
+                                child: Icon(
+                                  _phase == _VoicePhase.failed
+                                      ? Icons.mic_off_rounded
+                                      : Icons.mic_rounded,
+                                  size: 44,
+                                  color: _phase == _VoicePhase.failed
+                                      ? cs.onSurfaceVariant
+                                      : cs.onPrimaryContainer,
+                                ),
                               ),
                             ),
                           ),
-                          child!,
-                        ],
-                      ),
-                      child: Container(
-                        width: 96,
-                        height: 96,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _phase == _VoicePhase.failed
-                              ? cs.surfaceContainer
-                              : cs.primaryContainer,
-                        ),
-                        child: Icon(
-                          _phase == _VoicePhase.failed ? Icons.mic_off_rounded : Icons.mic_rounded,
-                          size: 44,
-                          color: _phase == _VoicePhase.failed
-                              ? cs.onSurfaceVariant
-                              : cs.onPrimaryContainer,
                         ),
                       ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Semantics(
-                liveRegion: true,
-                child: switch (_phase) {
-                  _VoicePhase.preparing => Text('Menyiapkan mikrofon…', style: tt.titleMedium),
-                  _VoicePhase.listening => Column(
-                    children: [
-                      Text(
-                        _transcript.isEmpty ? 'Mendengarkan…' : _transcript,
-                        textAlign: TextAlign.center,
-                        style: tt.headlineSmall,
+                      const SizedBox(height: 24),
+                      Semantics(
+                        liveRegion: true,
+                        child: switch (_phase) {
+                          _VoicePhase.preparing => Text(
+                            'Menyiapkan mikrofon…',
+                            style: tt.titleMedium,
+                          ),
+                          _VoicePhase.listening => Column(
+                            children: [
+                              Text(
+                                _transcript.isEmpty ? 'Mendengarkan…' : _transcript,
+                                textAlign: TextAlign.center,
+                                style: tt.headlineSmall,
+                              ),
+                              if (_transcript.isEmpty) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Contoh: “kopi dua puluh ribu pakai gopay”',
+                                  textAlign: TextAlign.center,
+                                  style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                                ),
+                              ],
+                            ],
+                          ),
+                          _VoicePhase.failed => MergeSemantics(
+                            child: Column(
+                              children: [
+                                Text(
+                                  _failure?.what ?? '',
+                                  textAlign: TextAlign.center,
+                                  style: tt.titleMedium?.copyWith(color: cs.error),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  _failure?.fix ?? '',
+                                  textAlign: TextAlign.center,
+                                  style: tt.bodyMedium?.copyWith(color: cs.onSurface),
+                                ),
+                                if (_code != null) ...[
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    'Kode: $_code',
+                                    textAlign: TextAlign.center,
+                                    style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        },
                       ),
-                      if (_transcript.isEmpty) ...[
+                      const Spacer(),
+                      if (listening)
+                        FilledButton(
+                          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                          onPressed: _stopAndWait,
+                          child: const Text('Selesai'),
+                        ),
+                      if (_phase == _VoicePhase.failed) ...[
+                        FilledButton(
+                          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                          onPressed: _start,
+                          child: const Text('Coba lagi'),
+                        ),
                         const SizedBox(height: 8),
-                        Text(
-                          'Contoh: “kopi dua puluh ribu pakai gopay”',
-                          textAlign: TextAlign.center,
-                          style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                          onPressed: () =>
+                              Navigator.of(context).pop(_partial ?? const QuickDraft()),
+                          child: const Text('Isi manual'),
                         ),
                       ],
+                      const SizedBox(height: 12),
+                      Text(
+                        'Suara diproses di perangkat dan tidak diunggah.',
+                        style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
+                      ),
                     ],
                   ),
-                  _VoicePhase.failed => Text(
-                    _error ?? '',
-                    textAlign: TextAlign.center,
-                    style: tt.bodyLarge?.copyWith(color: cs.error),
-                  ),
-                },
+                ),
               ),
-              const Spacer(),
-              if (listening)
-                FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                  onPressed: _finish,
-                  child: const Text('Selesai'),
-                ),
-              if (_phase == _VoicePhase.failed) ...[
-                FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                  onPressed: _start,
-                  child: const Text('Coba lagi'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                  onPressed: () => Navigator.of(context).pop(_partial ?? const QuickDraft()),
-                  child: const Text('Isi manual'),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Text(
-                'Suara diproses di perangkat dan tidak diunggah.',
-                style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
-              ),
-            ],
+            ),
           ),
         ),
       ),

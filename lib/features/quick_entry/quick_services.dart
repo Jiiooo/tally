@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
@@ -94,31 +95,70 @@ Future<String> _recognize(String path) async {
   }
 }
 
-enum SpeechIssue { unavailable, noPermission, noIndonesian, noOffline }
+/// Android lama memakai kode bahasa "in" untuk Indonesia. Hanya bagian bahasa dari
+/// [localeId] yang dilihat, jadi "en_IN" (negara India) tidak cocok.
+bool isIndonesian(String localeId) {
+  final language = localeId.split(RegExp('[-_]')).first.toLowerCase();
+  return language == 'id' || language == 'in';
+}
+
+/// Locale untuk `listen`; plugin mengubah "id_ID" menjadi tag "id-ID".
+///
+/// Bila bahasa sistem juga Indonesia, plugin (7.5.0) memakai ulang intent yang dibuat
+/// tanpa EXTRA_PREFER_OFFLINE karena tagnya sama persis. Tag BCP 47 tidak peka huruf
+/// besar/kecil, jadi "id_id" tetap Indonesia tetapi memaksa intent offline yang baru.
+String listenLocaleId(String systemLocale) => isIndonesian(systemLocale) ? 'id_id' : 'id_ID';
+
+enum SpeechIssue { unavailable, noPermission, noOffline }
 
 /// Pengenal suara, dibungkus agar bisa diganti di tes.
 abstract class SpeechPort {
-  /// null bila siap; selain itu alasannya.
-  Future<SpeechIssue?> prepare({required void Function(String message, bool permanent) onError});
+  /// null bila siap; selain itu alasannya. [onStopped] dipanggil saat pengenal berhenti
+  /// merekam, dengan atau tanpa hasil; kesalahan bisa menyusul sesudahnya.
+  Future<SpeechIssue?> prepare({
+    required void Function(String message, bool permanent) onError,
+    required void Function() onStopped,
+  });
   Future<void> listen({required void Function(String words, bool isFinal) onResult});
   Future<void> stop();
   Future<void> cancel();
 }
 
 class DeviceSpeech implements SpeechPort {
-  final _stt = SpeechToText();
-  static const _locale = 'id_ID';
+  DeviceSpeech({SpeechToText? stt, String Function()? systemLocale})
+    : _stt = stt ?? SpeechToText(),
+      _systemLocale = systemLocale ?? _deviceLocale;
 
+  final SpeechToText _stt;
+  final String Function() _systemLocale;
+
+  static String _deviceLocale() => ui.PlatformDispatcher.instance.locale.toLanguageTag();
+
+  // Sengaja tidak memeriksa daftar locales(): di Android 12 ke bawah isinya bisa hanya
+  // bahasa sistem, di 13 ke atas hanya bahasa yang belum diunduh dan panggilannya bisa
+  // tak pernah dijawab. Mencoba mendengarkan memberi kesalahan yang sebenarnya.
   @override
-  Future<SpeechIssue?> prepare({required void Function(String, bool) onError}) async {
-    final ok = await _stt.initialize(
-      onError: (SpeechRecognitionError e) => onError(e.errorMsg, e.permanent),
-    );
-    if (!ok) return await _stt.hasPermission ? SpeechIssue.unavailable : SpeechIssue.noPermission;
-    final locales = await _stt.locales();
-    if (!locales.any((l) => l.localeId.replaceAll('-', '_').toLowerCase() == 'id_id')) {
-      return SpeechIssue.noIndonesian;
+  Future<SpeechIssue?> prepare({
+    required void Function(String, bool) onError,
+    required void Function() onStopped,
+  }) async {
+    void error(SpeechRecognitionError e) => onError(e.errorMsg, e.permanent);
+    void status(String s) {
+      if (s == SpeechToText.notListeningStatus || s == SpeechToText.doneStatus) onStopped();
     }
+
+    final bool ok;
+    try {
+      ok = await _stt.initialize(onError: error, onStatus: status);
+    } on PlatformException catch (e) {
+      debugPrint('speech initialize: ${e.code}');
+      return SpeechIssue.unavailable;
+    }
+    // initialize hanya memasang pendengar pada panggilan sukses pertama; tanpa ini
+    // kesalahan di sesi berikutnya dikirim ke layar yang sudah ditutup.
+    _stt.errorListener = error;
+    _stt.statusListener = status;
+    if (!ok) return await _stt.hasPermission ? SpeechIssue.unavailable : SpeechIssue.noPermission;
     return null;
   }
 
@@ -130,7 +170,7 @@ class DeviceSpeech implements SpeechPort {
       onDevice: true,
       partialResults: true,
       listenMode: ListenMode.dictation,
-      localeId: _locale,
+      localeId: listenLocaleId(_systemLocale()),
       listenFor: const Duration(seconds: 30),
       pauseFor: const Duration(seconds: 3),
     ),
