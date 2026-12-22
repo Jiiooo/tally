@@ -399,6 +399,21 @@ void main() {
       }
     }
 
+    testWidgets('layar pendek 360x640 teks 1.3x: pesan biasa masih bisa digulir', (tester) async {
+      await open(
+        tester,
+        FakeSpeech(errorCode: 'error_audio_error'),
+        size: const Size(360, 640),
+        textScale: 1.3,
+      );
+      expect(tester.takeException(), isNull);
+      for (final label in [_link, 'Isi manual']) {
+        await tester.ensureVisible(find.text(label));
+        await settle(tester);
+        expect(find.text(label).hitTestable(), findsOneWidget, reason: label);
+      }
+    });
+
     testWidgets('TalkBack: judul, langkah berurutan, lalu tombol; gambar dilewati', (tester) async {
       final semantics = tester.ensureSemantics();
       await open(tester, FakeSpeech(errorCode: _missing), size: const Size(360, 2000));
