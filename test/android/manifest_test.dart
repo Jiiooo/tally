@@ -44,7 +44,7 @@ void main() {
     expect(general, greaterThan(voice));
     expect(activity, contains('else -> "none"'));
     // Di task sendiri, agar ikon Tally tidak membuka halaman pengaturan.
-    expect(activity, contains('addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)'));
+    expect(activity, contains('Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK'));
     expect(activity, contains('catch (_: ActivityNotFoundException)'));
   });
 

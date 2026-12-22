@@ -30,7 +30,13 @@ class MainActivity : FlutterActivity() {
 
     private fun open(action: String): Boolean = try {
         // Task terpisah: ikon Tally tetap membuka Tally, bukan halaman pengaturan.
-        startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // CLEAR_TASK: Pengaturan yang masih terbuka di halaman lain tidak muncul lagi,
+        // jadi yang tampil selalu cocok dengan langkah 1 di panduan.
+        startActivity(
+            Intent(action).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK,
+            ),
+        )
         true
     } catch (_: ActivityNotFoundException) {
         false
