@@ -44,8 +44,9 @@ Build release gagal bila `android/key.properties` belum ada; debug key tidak per
    ```
 3. Build APK untuk ponsel:
    ```bash
-   flutter build apk --release --target-platform android-arm64 --dart-define-from-file=env.json
+   flutter build apk --release --target-platform android-arm64 --dart-define-from-file=env.json --split-debug-info=symbols
    ```
+   APK hanya memuat ABI yang disebut di `--target-platform` (build gagal bila ada ABI lain); untuk emulator pakai `android-x64`. Pustaka native dikompres, jadi file yang dibagikan kecil tetapi ukuran terpasang lebih besar. Simpan folder `symbols/` dari tiap rilis untuk membaca stack trace: `flutter symbolize -i <stack.txt> -d symbols/app.android-arm64.symbols`.
 
 APK release tidak bisa dipasang menimpa versi debug (kunci berbeda): hapus app debug dulu.
 

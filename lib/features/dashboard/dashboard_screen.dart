@@ -103,9 +103,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ]);
             }
-            final mine = of(bank);
-            final stats = MonthStats.of(ledger.transactions, month, today: now, bank: bank);
-            final items = mine.where((t) => sameMonth(t.occurredAt, month)).toList();
+            List<Txn> inMonth(Bank? b) =>
+                of(b).where((t) => sameMonth(t.occurredAt, month)).toList();
+            // Kartu dibangun ulang tiap frame selama digeser; angka per bank cukup
+            // dihitung sekali per build layar.
+            final cards = <Bank?, ({MonthStats stats, int count})>{};
+            ({MonthStats stats, int count}) card(Bank? b) => cards[b] ??= (
+                  stats: MonthStats.of(ledger.transactions, month, today: now, bank: b),
+                  count: inMonth(b).length,
+                );
+            final stats = card(bank).stats;
+            final items = inMonth(bank);
             final accent = bank == null
                 ? theme.colorScheme.primary
                 : theme.brightness == Brightness.light && bank == Bank.bni
@@ -129,12 +137,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     onChanged: (i) => setState(() => _bank = banks[i]),
                     builder: (context, i, detail) => _BankCard(
                       bank: banks[i],
-                      stats: detail
-                          ? MonthStats.of(ledger.transactions, month, today: now, bank: banks[i])
-                          : null,
-                      count: detail
-                          ? of(banks[i]).where((t) => sameMonth(t.occurredAt, month)).length
-                          : 0,
+                      stats: detail ? card(banks[i]).stats : null,
+                      count: detail ? card(banks[i]).count : 0,
                     ),
                   ),
                 ),

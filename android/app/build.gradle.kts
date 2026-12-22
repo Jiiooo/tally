@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.zip.ZipFile
 
 plugins {
     id("com.android.application")
@@ -23,6 +24,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // UI berbahasa Indonesia; teks bawaan Android dalam bahasa lain tidak perlu dikemas.
+    // Android menyimpan bahasa Indonesia dengan kode lama "in" (values-in), bukan "id".
+    androidResources { localeFilters += listOf("en", "in") }
 
     defaultConfig {
         applicationId = "com.jiiooo.expense_tracker"
@@ -57,6 +62,47 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+        }
+    }
+}
+
+// Plugin Flutter memaksa ketiga ABI ke abiFilters, jadi tanpa ini APK arm64 ikut
+// membawa pustaka ML Kit untuk CPU lain yang tidak punya engine Flutter.
+val flutterAbis = mapOf(
+    "android-arm" to "armeabi-v7a",
+    "android-arm64" to "arm64-v8a",
+    "android-x64" to "x86_64",
+)
+// Tanpa target-platform (gradlew langsung) semua ABI tetap dikemas.
+val wantedAbis: List<String> = providers.gradleProperty("target-platform").orNull
+    ?.split(",")?.mapNotNull { flutterAbis[it] }?.takeIf { it.isNotEmpty() }
+    ?: flutterAbis.values.toList()
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(
+            (flutterAbis.values - wantedAbis.toSet()).map { "**/$it/**" })
+        // Pustaka native dikompres: APK yang dibagikan sebagai file jauh lebih kecil.
+        variant.packaging.jniLibs.useLegacyPackaging.set(true)
+    }
+}
+
+// Gagalkan build bila APK release memuat ABI yang tidak diminta.
+tasks.matching { it.name == "packageRelease" }.configureEach {
+    val apkDir = layout.buildDirectory.dir("outputs/apk/release")
+    val wanted = wantedAbis
+    doLast {
+        apkDir.get().asFile.listFiles { f -> f.extension == "apk" }.orEmpty().forEach { apk ->
+            val foreign = ZipFile(apk).use { zip ->
+                zip.entries().asSequence()
+                    .map { it.name }
+                    .filter { it.startsWith("lib/") }
+                    .map { it.split("/")[1] }
+                    .toSet() - wanted.toSet()
+            }
+            if (foreign.isNotEmpty()) {
+                throw GradleException("${apk.name} memuat ABI yang tidak diminta: $foreign")
+            }
         }
     }
 }

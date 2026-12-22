@@ -32,6 +32,8 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+# Simbol Dart dari --split-debug-info (untuk membaca stack trace release).
+/symbols/
 
 # Symbolication related
 app.*.symbols
