@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:expense_tracker/features/quick_entry/quick_services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -31,6 +32,20 @@ void main() {
       }
       expect(xml, isNot(contains('<include')), reason: name);
     }
+  });
+
+  test('MainActivity: kanal pengaturan suara, halaman suara dulu baru Pengaturan umum', () {
+    final activity = File('android/app/src/main/kotlin/com/jiiooo/expense_tracker/MainActivity.kt')
+        .readAsStringSync();
+    expect(activity, contains('"${voiceSettingsChannel.name}"'));
+    final voice = activity.indexOf('open(Settings.ACTION_VOICE_INPUT_SETTINGS) -> "voice_input"');
+    final general = activity.indexOf('open(Settings.ACTION_SETTINGS) -> "settings"');
+    expect(voice, isNonNegative);
+    expect(general, greaterThan(voice));
+    expect(activity, contains('else -> "none"'));
+    // Di task sendiri, agar ikon Tally tidak membuka halaman pengaturan.
+    expect(activity, contains('addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)'));
+    expect(activity, contains('catch (_: ActivityNotFoundException)'));
   });
 
   test('release tidak ditandatangani debug key', () {

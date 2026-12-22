@@ -37,7 +37,8 @@ class FakeSpeech implements SpeechPort {
 
   final SpeechIssue? issue;
   final String? words;
-  final String? errorCode;
+  String? errorCode;
+  int listens = 0;
   bool stopped = false;
   bool cancelled = false;
 
@@ -58,6 +59,7 @@ class FakeSpeech implements SpeechPort {
   @override
   Future<void> listen({required void Function(String, bool) onResult}) async {
     this.onResult = onResult;
+    listens++;
     if (listenThrows) throw PlatformException(code: 'listen_failed');
     if (errorCode != null) onError(errorCode!, true);
     if (words != null) onResult(words!, true);
@@ -710,11 +712,6 @@ void main() {
       expect(find.text('Coba lagi'), findsOneWidget);
     });
 
-    testWidgets('suara offline tidak tersedia: pesan', (tester) async {
-      await listen(tester, FakeSpeech(issue: SpeechIssue.noOffline));
-      expect(find.textContaining('offline belum terpasang'), findsOneWidget);
-    });
-
     testWidgets('tidak tersedia di perangkat (emulator)', (tester) async {
       await listen(tester, FakeSpeech(issue: SpeechIssue.unavailable));
       expect(find.textContaining('tidak tersedia di perangkat ini'), findsOneWidget);
@@ -737,30 +734,48 @@ void main() {
       expect(speech.cancelled, isTrue);
     });
 
-    for (final (code, message) in [
-      ('error_language_not_supported', 'suara offline belum terpasang'),
-      ('error_language_unavailable', 'suara offline belum terpasang'),
-      ('error_server', 'offline tidak bisa berjalan'),
-      ('error_network', 'offline tidak bisa berjalan'),
-      ('error_network_timeout', 'offline tidak bisa berjalan'),
-      ('error_client', 'Pengenalan suara gagal'),
-      ('error_server_disconnected', 'Pengenalan suara gagal'),
-      ('error_unknown (14)', 'Pengenalan suara gagal'),
-      ('error_busy', 'masih sibuk'),
-      ('error_too_many_requests', 'masih sibuk'),
-      ('error_audio_error', 'Mikrofon tidak bisa dipakai'),
-      ('error_permission', 'Izin mikrofon ditolak'),
-      ('error_no_match', 'Tidak ada suara'),
-      ('error_speech_timeout', 'Tidak ada suara'),
+    // Kode yang berarti paket belum ada menampilkan panduan: voice_guide_test.dart.
+    const busy = ('Pengenal suara masih sibuk.', 'Tunggu sebentar, lalu coba lagi.');
+    const silent = (
+      'Tidak ada suara yang terdengar.',
+      'Coba lagi dan bicara lebih dekat ke mikrofon.',
+    );
+    const unclear = (
+      'Pengenalan suara gagal.',
+      'Coba lagi. Bila terulang, ikuti panduan paket suara.',
+    );
+    for (final (code, (what, fix)) in [
+      ('error_client', unclear),
+      ('error_server_disconnected', unclear),
+      ('error_unknown (14)', unclear),
+      ('error_busy', busy),
+      ('error_too_many_requests', busy),
+      (
+        'error_audio_error',
+        (
+          'Mikrofon tidak bisa dipakai.',
+          'Tutup aplikasi lain yang sedang merekam, lalu coba lagi.',
+        ),
+      ),
+      (
+        'error_permission',
+        ('Izin mikrofon ditolak.', 'Aktifkan di Pengaturan Android, atau ketik catatanmu.'),
+      ),
+      ('error_no_match', silent),
+      ('error_speech_timeout', silent),
     ]) {
       testWidgets('$code: pesan, kode, dan jalan keluar', (tester) async {
         final speech = FakeSpeech(errorCode: code);
         await listen(tester, speech);
-        expect(find.textContaining(message), findsOneWidget);
+        expect(find.text(what), findsOneWidget);
+        expect(find.text(fix), findsOneWidget);
         expect(find.text('Kode: $code'), findsOneWidget);
         expect(find.text('Mendengarkan…'), findsNothing);
         expect(find.text('Coba lagi'), findsOneWidget);
         expect(find.text('Isi manual'), findsOneWidget);
+        expect(find.text('Unduh paket suara Indonesia dulu'), findsNothing);
+        expect(find.text('Buka pengaturan suara'), findsNothing);
+        expect(find.text('Suara tidak dikenali? Lihat panduan'), findsOneWidget);
         expect(speech.cancelled, isTrue, reason: 'sesi plugin ditutup');
       });
     }
@@ -923,7 +938,7 @@ void main() {
       expect(find.text('Coba lagi'), findsOneWidget);
     });
 
-    testWidgets('360dp teks 1.3x: pesan terpanjang tidak meluap', (tester) async {
+    testWidgets('360dp teks 1.3x: layar pendek dengan panduan tidak meluap', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = 1.3;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       QuickServices.override = QuickServices(

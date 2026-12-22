@@ -32,6 +32,27 @@ class QuickServices {
   static QuickServices get current => override ??= QuickServices();
 }
 
+/// Halaman pengaturan Android yang berhasil dibuka oleh `MainActivity`.
+enum VoiceSettingsPage { voiceInput, settings, none }
+
+const voiceSettingsChannel = MethodChannel('tally/voice_settings');
+
+/// Membuka pengaturan masukan suara, atau Pengaturan umum bila halaman itu tidak ada.
+Future<VoiceSettingsPage> openVoiceSettings() async {
+  try {
+    return switch (await voiceSettingsChannel.invokeMethod<String>('open')) {
+      'voice_input' => VoiceSettingsPage.voiceInput,
+      'settings' => VoiceSettingsPage.settings,
+      _ => VoiceSettingsPage.none,
+    };
+  } on PlatformException catch (e) {
+    debugPrint('voice settings: ${e.code}');
+    return VoiceSettingsPage.none;
+  } on MissingPluginException {
+    return VoiceSettingsPage.none;
+  }
+}
+
 /// Foto sementara dihapus segera setelah dibaca.
 Future<void> deleteQuietly(String path) async {
   try {
