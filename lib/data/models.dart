@@ -66,9 +66,22 @@ class Txn {
   final double covered;
   final Bank? coveredBy;
 
-  Txn withCovered(double value, Bank? wallet) => value == covered && wallet == coveredBy
-      ? this
-      : Txn(
+  Txn withCovered(double value, Bank? wallet) =>
+      value == covered && wallet == coveredBy ? this : _copy(covered: value, coveredBy: wallet);
+
+  Txn withCategory(String? categoryId, String source) => _copy(
+      categoryId: () => categoryId,
+      categorySource: source,
+      covered: covered,
+      coveredBy: coveredBy);
+
+  Txn _copy({
+    required double covered,
+    required Bank? coveredBy,
+    String? Function()? categoryId,
+    String? categorySource,
+  }) =>
+      Txn(
           id: id,
           bank: bank,
           type: type,
@@ -80,12 +93,12 @@ class Txn {
           merchant: merchant,
           referenceNo: referenceNo,
           foreignAmount: foreignAmount,
-          categoryId: categoryId,
+          categoryId: categoryId == null ? this.categoryId : categoryId(),
           note: note,
           manual: manual,
-          categorySource: categorySource,
-          covered: value,
-          coveredBy: wallet,
+          categorySource: categorySource ?? this.categorySource,
+          covered: covered,
+          coveredBy: coveredBy,
         );
 
   bool get isRefund => type == TxType.refund;

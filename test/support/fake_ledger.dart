@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:expense_tracker/data/category_cleanup.dart';
 import 'package:expense_tracker/data/ledger_repository.dart';
 import 'package:expense_tracker/data/models.dart';
+import 'package:expense_tracker/data/transaction_repository.dart';
 import 'package:expense_tracker/parsers/bank_parser.dart';
 
 /// Semua data fiktif. "Sekarang" tetap: 15 Des 2026.
@@ -63,6 +65,14 @@ class FakeLedger implements LedgerRepository {
 
   List<Txn> items;
   List<ParseFailure> failures;
+  List<Category> cats = const [food, shop];
+
+  /// Aturan tersimpan. [rulesError] dilempar hanya saat membaca aturan.
+  final rules = <MerchantRule>[];
+  Object? rulesError;
+
+  /// Menahan tulis "Rapikan kategori".
+  Completer<void>? assignGate;
 
   /// Dilempar oleh setiap baca / tulis.
   Object? readError;
@@ -89,7 +99,7 @@ class FakeLedger implements LedgerRepository {
   Future<List<Txn>> transactions() => _read(items);
 
   @override
-  Future<List<Category>> categories() => _read(const [food, shop]);
+  Future<List<Category>> categories() => _read(cats);
 
   @override
   Future<List<ParseFailure>> parseFailures() => _read(failures);
@@ -112,6 +122,60 @@ class FakeLedger implements LedgerRepository {
   @override
   Future<void> addMerchantRule(String pattern, String categoryId) async =>
       _write('rule $pattern $categoryId');
+
+  @override
+  Future<List<MerchantRule>> merchantRules() async {
+    if (rulesError != null) throw rulesError!;
+    return _read([...rules]);
+  }
+
+  /// Meniru server, termasuk filter baris `auto`.
+  @override
+  Future<void> assignCategory(CategoryChange change) async {
+    await assignGate?.future;
+    _write('assign ${change.pattern} ${change.categoryId} '
+        '${change.rows.map((r) => r.id).join(',')}');
+    if (change.pattern case final pattern?) _setRule(pattern, change.categoryId);
+    final ids = {for (final r in change.rows) r.id};
+    items = [
+      for (final t in items)
+        ids.contains(t.id) && t.categorySource == 'auto'
+            ? _recategorized(t, change.categoryId, change.manual ? 'manual' : 'auto')
+            : t
+    ];
+  }
+
+  @override
+  Future<void> undoCategory(CategoryChange change) async {
+    _write('undo ${change.pattern}');
+    if (change.pattern case final pattern?) _setRule(pattern, change.previousRule);
+    final before = {for (final r in change.rows) r.id: r};
+    final source = change.manual ? 'manual' : 'auto';
+    items = [
+      for (final t in items)
+        before[t.id] != null &&
+                t.categoryId == change.categoryId &&
+                t.categorySource == source
+            ? _recategorized(t, before[t.id]!.categoryId, before[t.id]!.source)
+            : t
+    ];
+  }
+
+  void _setRule(String pattern, String? categoryId) {
+    rules.removeWhere((r) => r.pattern == pattern);
+    if (categoryId != null) rules.add((pattern: pattern, categoryId: categoryId));
+  }
+
+  Txn _recategorized(Txn t, String? categoryId, String source) => txn(
+      t.id, t.amount, t.occurredAt,
+      merchant: t.merchant,
+      type: t.type,
+      bank: t.bank,
+      categoryId: categoryId,
+      internal: t.isInternal,
+      fee: t.fee,
+      manual: t.manual,
+      categorySource: source);
 
   @override
   Future<void> resolveFailure(String id) async {

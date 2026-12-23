@@ -7,6 +7,22 @@ import '../parsers/bank_parser.dart';
 
 const fallbackCategory = 'Lainnya';
 
+/// Aturan yang berlaku untuk [merchant]: pola terpanjang (seri: urut abjad).
+MerchantRule? winningRule(String? merchant, Iterable<MerchantRule> rules) {
+  if (merchant == null) return null;
+  final name = normalizePattern(merchant);
+  MerchantRule? best;
+  for (final rule in rules) {
+    // Bandingkan dulu: mencocokkan hanya bila bisa mengalahkan yang terbaik.
+    if (best != null) {
+      final longer = rule.pattern.length - best.pattern.length;
+      if (longer < 0 || (longer == 0 && rule.pattern.compareTo(best.pattern) >= 0)) continue;
+    }
+    if (normalizedRuleMatches(rule.pattern, name)) best = rule;
+  }
+  return best;
+}
+
 /// Aturan user (terpanjang dulu), lalu kata kunci bawaan, lalu "Lainnya".
 String? categoryFor(
   TxType type,
@@ -15,8 +31,7 @@ String? categoryFor(
   required List<MerchantRule> rules,
   required Map<String, String> categoryIds,
 }) {
-  final sorted = [...rules]..sort((a, b) => b.pattern.length.compareTo(a.pattern.length));
-  return sorted.where((r) => ruleMatches(r.pattern, merchant)).firstOrNull?.categoryId ??
+  return winningRule(merchant, rules)?.categoryId ??
       categoryIds[defaultCategoryName(type, merchant, isInternal: isInternal)] ??
       categoryIds[fallbackCategory];
 }

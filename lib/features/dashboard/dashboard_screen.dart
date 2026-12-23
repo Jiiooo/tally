@@ -18,6 +18,7 @@ import '../../parsers/bank_parser.dart';
 import '../../sync/sync_controller.dart';
 import '../budget/budget_screen.dart';
 import '../budget/budget_section.dart';
+import '../categories/category_cleanup_screen.dart';
 import '../quick_entry/quick_add_menu.dart';
 import '../quick_entry/quick_text_field.dart';
 import '../transactions/transaction_tile.dart';
@@ -201,6 +202,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   for (final c in top)
                     _CategoryRow(ledger: ledger, id: c.id, amount: c.amount, total: stats.total),
                 ],
+                if (ledger.cleanup.groups.isNotEmpty) _CleanupRow(ledger: ledger),
                 if (items.isNotEmpty) ...[
                   const _Heading('Transaksi terbaru'),
                   for (final (i, t) in items.take(5).indexed)
@@ -220,6 +222,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+/// Pintu ke "Rapikan kategori". Tidak ikut saringan bulan dan kartu.
+class _CleanupRow extends StatelessWidget {
+  const _CleanupRow({required this.ledger});
+  final LedgerController ledger;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final groups = ledger.cleanup.groups;
+    final total = groups.fold(0, (sum, g) => sum + (g.total * 100).round()) / 100;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: PressableScale(
+        child: Material(
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            leading: Icon(Icons.sell_outlined, color: cs.primary),
+            title: const Text('Rapikan kategori'),
+            subtitle: Text(keepAmounts(
+                '${groups.length} nama masih di Lainnya, ${Fmt.rupiah(total)} di semua bulan')),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => openCategoryCleanup(context, ledger),
+          ),
         ),
       ),
     );

@@ -5,9 +5,11 @@ import 'package:flutter/foundation.dart' hide Category;
 import '../core/wib.dart';
 import '../sync/errors.dart';
 import 'categorizer.dart';
+import 'category_cleanup.dart';
 import 'ledger_repository.dart';
 import 'models.dart';
 import 'top_up.dart';
+import 'transaction_repository.dart' show MerchantRule;
 
 /// State data untuk semua layar, hidup selama user login.
 class LedgerController extends ChangeNotifier {
@@ -39,6 +41,18 @@ class LedgerController extends ChangeNotifier {
   /// tetap jalan, anggaran hanya tidak tampil.
   bool budgetsAvailable = true;
 
+  List<MerchantRule>? _rules;
+
+  /// false bila aturan merchant belum pernah terbaca: "Tetap Lainnya" tidak bisa
+  /// dikenali, jadi "Rapikan kategori" tidak ditawarkan.
+  bool get rulesAvailable => _rules != null;
+
+  /// Nama yang masih di "Lainnya", dari semua bulan dan sumber.
+  Cleanup get cleanup => _cleanup ??= _rules == null
+      ? (groups: const [], nameless: 0)
+      : cleanupGroups(transactions, categories, _rules!);
+  Cleanup? _cleanup;
+
   /// true setelah muat pertama berhasil.
   bool loaded = false;
 
@@ -67,7 +81,8 @@ class LedgerController extends ChangeNotifier {
       _notify();
     }
     // Dibaca terpisah: kegagalannya tidak boleh menggagalkan muat yang lain.
-    final budgetsRead = _readBudgets();
+    final budgetsRead = _readOptional('anggaran', repository.budgets);
+    final rulesRead = _readOptional('aturan', repository.merchantRules);
     try {
       final (t, c, f) = await (
         repository.transactions(),
@@ -75,11 +90,13 @@ class LedgerController extends ChangeNotifier {
         repository.parseFailures(),
       ).wait;
       final b = await budgetsRead;
+      final r = await rulesRead;
       if (generation != _generation) return await _latest;
       // Gagal baca ulang: pertahankan yang terakhir, agar panel tidak hilang dan
       // ambang yang baru dilewati tidak tertelan.
       if (b != null) budgets = b;
       budgetsAvailable = b != null || budgets.isNotEmpty;
+      _rules = r ?? _rules;
       _all = t;
       categories = c;
       failures = f;
@@ -92,12 +109,12 @@ class LedgerController extends ChangeNotifier {
     _notify();
   }
 
-  Future<Map<String, double>?> _readBudgets() async {
+  Future<T?> _readOptional<T>(String what, Future<T> Function() read) async {
     try {
       // Permintaan yang menggantung tidak boleh menahan muat yang lain.
-      return await repository.budgets().timeout(const Duration(seconds: 10));
+      return await read().timeout(const Duration(seconds: 10));
     } catch (e) {
-      debugPrint('anggaran tidak terbaca: ${e.runtimeType}');
+      debugPrint('$what tidak terbaca: ${e.runtimeType}');
       return null;
     }
   }
@@ -130,6 +147,63 @@ class LedgerController extends ChangeNotifier {
   /// Urungkan [setCategory]: [before] adalah transaksi sebelum diubah.
   Future<String?> restoreCategory(Txn before) => _write(() => repository.restoreCategory(before.id,
       categoryId: before.categoryId, source: before.categorySource));
+
+  /// Baris yang akan berubah bila [group] diberi [categoryId] sekarang.
+  CategoryChange planCategory(CleanupGroup group, String categoryId) => planAssignment(
+      group.key, categoryId,
+      transactions: transactions, categories: categories, rules: _rules ?? const []);
+
+  /// Antre: rencana tiap pilihan dibuat setelah yang sebelumnya termuat.
+  Future<({String? error, CategoryChange change})> assignCategory(
+          CleanupGroup group, String categoryId) =>
+      _queued(() async {
+        final change = planCategory(group, categoryId);
+        final error = await _write(() async {
+          await repository.assignCategory(change);
+          _apply(change);
+        });
+        return (error: error, change: change);
+      });
+
+  Future<String?> undoCategory(CategoryChange change) => _queued(() => _write(() async {
+        await repository.undoCategory(change);
+        _apply(change, undo: true);
+      }));
+
+  /// Yang sudah tersimpan di server diterapkan juga di sini: bila muat ulang
+  /// gagal, rencana berikutnya tidak memakai aturan dan baris yang basi.
+  void _apply(CategoryChange change, {bool undo = false}) {
+    if (change.pattern case final pattern?) {
+      final rule = undo ? change.previousRule : change.categoryId;
+      _rules = [
+        for (final r in _rules ?? const <MerchantRule>[])
+          if (r.pattern != pattern) r,
+        if (rule != null) (pattern: pattern, categoryId: rule),
+      ];
+    }
+    final rows = {for (final r in change.rows) r.id: r};
+    final set = change.manual ? 'manual' : 'auto';
+    _all = [
+      for (final t in _all)
+        if (rows[t.id] case final before?)
+          undo
+              ? (t.categoryId == change.categoryId && t.categorySource == set
+                  ? t.withCategory(before.categoryId, before.source)
+                  : t)
+              : (t.categorySource == 'auto' ? t.withCategory(change.categoryId, set) : t)
+        else
+          t
+    ];
+    _notify();
+  }
+
+  Future<void>? _tail;
+
+  Future<T> _queued<T>(Future<T> Function() job) {
+    final result = _tail?.then((_) => job()) ?? job();
+    _tail = result.then((_) {}, onError: (_) {});
+    return result;
+  }
 
   /// [failureId] ditandai selesai setelah transaksi tersimpan.
   Future<String?> addManual(ManualEntry entry, {String? failureId}) => _write(() async {
@@ -207,6 +281,7 @@ class LedgerController extends ChangeNotifier {
 
   void _notify() {
     _view = null;
+    _cleanup = null;
     if (!_disposed) notifyListeners();
   }
 

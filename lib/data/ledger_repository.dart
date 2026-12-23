@@ -1,9 +1,9 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../parsers/bank_parser.dart';
-import '../core/limits.dart';
 import '../core/wib.dart';
 import 'categorizer.dart';
+import 'category_cleanup.dart';
 import 'models.dart';
 import 'transaction_repository.dart';
 
@@ -19,6 +19,11 @@ abstract class LedgerRepository {
   Future<void> restoreCategory(String id, {required String? categoryId, required String source});
   Future<void> setInternal(String id, bool value);
   Future<void> addMerchantRule(String pattern, String categoryId);
+  Future<List<MerchantRule>> merchantRules();
+  /// Aturan disimpan dulu: bila barisnya gagal, sinkron berikutnya menyusulkan.
+  Future<void> assignCategory(CategoryChange change);
+  /// Hanya baris yang kategorinya masih seperti yang dipasang [assignCategory].
+  Future<void> undoCategory(CategoryChange change);
   Future<void> resolveFailure(String id);
   Future<void> reopenFailure(String id);
   Future<void> addManual(ManualEntry entry);
@@ -111,22 +116,62 @@ class SupabaseLedgerRepository implements LedgerRepository {
   /// yang sama selama kategorinya belum dipilih user.
   @override
   Future<void> addMerchantRule(String pattern, String categoryId) async {
-    String keyOf(String s) => clip(normalizePattern(s), maxRulePattern)!.trim();
-    final key = keyOf(pattern);
-    await _db.from('merchant_rules').upsert(
-        {'user_id': userId, 'pattern': key, 'category_id': categoryId},
-        onConflict: 'user_id,pattern');
-    final ids = [
+    final key = ruleKey(pattern);
+    await _saveRule(key, categoryId);
+    await _sync.setAutoCategory([
       for (final t in await _autoMerchants())
-        if (keyOf(t.merchant) == key) t.id
-    ];
+        if (ruleKey(t.merchant) == key) t.id
+    ], categoryId);
+  }
+
+  Future<void> _saveRule(String pattern, String categoryId) => _db.from('merchant_rules').upsert(
+      {'user_id': userId, 'pattern': pattern, 'category_id': categoryId},
+      onConflict: 'user_id,pattern');
+
+  @override
+  Future<List<MerchantRule>> merchantRules() => _sync.merchantRules();
+
+  @override
+  Future<void> assignCategory(CategoryChange change) async {
+    final pattern = change.pattern;
+    if (pattern != null) await _saveRule(pattern, change.categoryId);
+    final ids = [for (final r in change.rows) r.id];
     for (var i = 0; i < ids.length; i += 100) {
       await _db
           .from('transactions')
-          .update({'category_id': categoryId})
+          .update({
+            'category_id': change.categoryId,
+            if (change.manual) 'category_source': 'manual',
+          })
           .eq('user_id', userId)
           .eq('category_source', 'auto')
           .inFilter('id', ids.skip(i).take(100).toList());
+    }
+  }
+
+  @override
+  Future<void> undoCategory(CategoryChange change) async {
+    if (change.pattern case final pattern?) {
+      if (change.previousRule case final previous?) {
+        await _saveRule(pattern, previous);
+      } else {
+        await _db.from('merchant_rules').delete().eq('user_id', userId).eq('pattern', pattern);
+      }
+    }
+    final before = <(String?, String), List<String>>{};
+    for (final r in change.rows) {
+      (before[(r.categoryId, r.source)] ??= []).add(r.id);
+    }
+    for (final MapEntry(key: (category, source), value: ids) in before.entries) {
+      for (var i = 0; i < ids.length; i += 100) {
+        await _db
+            .from('transactions')
+            .update({'category_id': category, 'category_source': source})
+            .eq('user_id', userId)
+            .eq('category_id', change.categoryId)
+            .eq('category_source', change.manual ? 'manual' : 'auto')
+            .inFilter('id', ids.skip(i).take(100).toList());
+      }
     }
   }
 
