@@ -148,11 +148,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 48),
                 child: ledger.transactions.isEmpty
-                    ? const EmptyState(
-                        icon: Icons.receipt_long_outlined,
-                        title: 'Belum ada transaksi',
-                        message:
-                            'Sinkronkan Gmail di Pengaturan, atau catat sendiri lewat tombol tambah.')
+                    ? const SyncAwareEmpty(
+                        idle: EmptyState(
+                            icon: Icons.receipt_long_outlined,
+                            title: 'Belum ada transaksi',
+                            message:
+                                'Sinkronkan Gmail di Pengaturan, atau catat sendiri lewat tombol tambah.'))
                     : EmptyState(
                         icon: Icons.search_off,
                         title: 'Tidak ada yang cocok',

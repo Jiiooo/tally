@@ -85,6 +85,8 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
     final ledger = context.read<LedgerController>();
     sync.addListener(_onSync);
     final firstLoad = ledger.load();
+    // Bersamaan: layar kosong harus tahu secepatnya apakah ini sinkron pertama.
+    final history = sync.load();
     final background = _background = context.read<BackgroundController?>();
     background?.notifier.onTap(_open);
     final auth = context.read<AuthProvider?>();
@@ -104,7 +106,7 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
       // pemberitahuan anggaran dan ambangnya tidak pernah diberitahukan.
       await firstLoad;
       if (!mounted) return;
-      await sync.load();
+      await history;
       await sync.sync();
     });
   }
@@ -112,7 +114,7 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
   void _onSync() {
     if (_sync.dataVersion == _dataVersion) return;
     _dataVersion = _sync.dataVersion;
-    context.read<LedgerController>().load();
+    _sync.holdFirstRead(context.read<LedgerController>().load());
     if (_sync.syncedByHand) _background?.syncedByHand();
   }
 

@@ -4,7 +4,16 @@ import 'motion.dart';
 import 'tally_logo.dart';
 
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.icon, required this.title, required this.message, this.action});
+  const EmptyState(
+      {super.key,
+      required this.icon,
+      required this.title,
+      required this.message,
+      this.action,
+      this.working = false});
+
+  /// Logo tally digambar berulang menggantikan [icon].
+  final bool working;
   final IconData icon;
   final String title;
   final String message;
@@ -31,10 +40,12 @@ class EmptyState extends StatelessWidget {
                 height: 88,
                 decoration: BoxDecoration(
                     color: cs.surfaceContainer, borderRadius: BorderRadius.circular(28)),
-                child: Stack(alignment: Alignment.center, children: [
-                  Icon(icon, size: 40, color: cs.onSurfaceVariant),
-                  const Positioned(right: 6, bottom: 6, child: DrawnTallyLogo(size: 24)),
-                ]),
+                child: working
+                    ? const Center(child: _WorkingTally())
+                    : Stack(alignment: Alignment.center, children: [
+                        Icon(icon, size: 40, color: cs.onSurfaceVariant),
+                        const Positioned(right: 6, bottom: 6, child: DrawnTallyLogo(size: 24)),
+                      ]),
               ),
             ),
             const SizedBox(height: 20),
@@ -54,4 +65,35 @@ class EmptyState extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Sama dengan indikator tarik-untuk-sinkron: garisnya digambar berulang.
+class _WorkingTally extends StatefulWidget {
+  const _WorkingTally();
+
+  @override
+  State<_WorkingTally> createState() => _WorkingTallyState();
+}
+
+class _WorkingTallyState extends State<_WorkingTally> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+    animationBehavior: AnimationBehavior.preserve,
+  )..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Sedang memuat',
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (context, _) => TallyLogo(size: 48, progress: _c.value),
+        ),
+      );
 }

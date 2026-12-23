@@ -48,7 +48,7 @@ class SyncService {
   final DateTime Function() _now;
 
   static const _overlap = Duration(days: 2);
-  static const _firstWindow = Duration(days: 90);
+  static const firstWindow = Duration(days: 90);
   static const _batch = 4;
 
   Future<SyncResult>? _running;
@@ -88,7 +88,7 @@ class SyncService {
       if (mine != theirs) return result(mismatch: gmail);
 
       final last = await repository.lastSyncedAt();
-      final after = last == null ? startedAt.subtract(_firstWindow) : last.subtract(_overlap);
+      final after = last == null ? startedAt.subtract(firstWindow) : last.subtract(_overlap);
       final context = _Context(
         account: gmail,
         rules: await repository.merchantRules(),

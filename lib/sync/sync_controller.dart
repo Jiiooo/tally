@@ -60,7 +60,39 @@ class SyncController extends ChangeNotifier {
   /// Naik setiap kali sync atau hitung ulang mungkin mengubah data.
   int dataVersion = 0;
 
-  Future<void> load() => _loadLastSynced();
+  /// null = server belum memberi tahu akun ini punya checkpoint atau belum.
+  bool? _neverSynced;
+  /// Run yang sekarang (atau terakhir) dimulai saat akun belum pernah sinkron.
+  bool _firstRun = false;
+  /// Belum pernah sinkron dan run otomatisnya belum mulai.
+  bool _awaitingRun = false;
+  int _reloads = 0;
+
+  /// Selagi [load] atau [sync] belum tahu akun ini pernah sinkron atau belum.
+  bool checkingHistory = false;
+
+  /// true selagi sinkron pertama belum menghasilkan data yang bisa ditampilkan.
+  bool get readingFirstTime => _awaitingRun || (_firstRun && (busy || _reloads > 0));
+
+  /// Layar tetap "sedang membaca" sampai [reload] selesai, berhasil atau tidak.
+  void holdFirstRead(Future<void> reload) {
+    if (!_firstRun || !busy) return;
+    _reloads++;
+    reload.whenComplete(() {
+      _reloads--;
+      _notify();
+    });
+  }
+
+  Future<void> load() async {
+    checkingHistory = true;
+    await _loadLastSynced();
+    // false: sync() sudah mulai lebih dulu dan mengambil alih.
+    if (!checkingHistory) return;
+    checkingHistory = false;
+    _awaitingRun = _neverSynced ?? false;
+    _notify();
+  }
 
   /// Permintaan manual selagi sync otomatis berjalan diantrekan, lalu
   /// dijalankan interaktif setelahnya.
@@ -73,7 +105,17 @@ class SyncController extends ChangeNotifier {
       return;
     }
     busy = true;
-    var next = interactive;
+    // Mendahului [load], atau bacaannya gagal: tanyakan dulu, baru putuskan.
+    if (_neverSynced == null) {
+      checkingHistory = true;
+      _notify();
+      await _loadLastSynced();
+    }
+    // Muat ulang run pertama yang masih tertunda ikut dipertahankan.
+    _firstRun = (_neverSynced ?? false) || (_firstRun && _reloads > 0);
+    _awaitingRun = checkingHistory = false;
+    // Ketukan selagi riwayat dibaca sudah masuk antrean: jangan hilang.
+    var next = interactive || _queued;
     do {
       _runningInteractive = next;
       _queued = false;
@@ -124,7 +166,9 @@ class SyncController extends ChangeNotifier {
 
   Future<void> _loadLastSynced() async {
     try {
-      lastSyncedAt = await repository.lastSyncedAt();
+      // Permintaan yang menggantung tidak boleh mengosongkan layar selamanya.
+      lastSyncedAt = await repository.lastSyncedAt().timeout(const Duration(seconds: 10));
+      _neverSynced = lastSyncedAt == null;
     } catch (e) {
       debugPrint('Gagal membaca sync_state: ${e.runtimeType}');
     }

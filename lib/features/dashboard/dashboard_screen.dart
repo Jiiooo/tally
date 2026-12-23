@@ -98,11 +98,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     SliverToBoxAdapter(child: BackgroundOffer()),
                     SliverFillRemaining(
                       hasScrollBody: false,
-                      child: EmptyState(
-                        icon: Icons.credit_card_rounded,
-                        title: 'Belum ada transaksi',
-                        message:
-                            'Sinkronkan Gmail atau catat sendiri. Ringkasan bulan ini muncul di sini.',
+                      child: SyncAwareEmpty(
+                        idle: EmptyState(
+                          icon: Icons.credit_card_rounded,
+                          title: 'Belum ada transaksi',
+                          message:
+                              'Sinkronkan Gmail atau catat sendiri. Ringkasan bulan ini muncul di sini.',
+                        ),
                       ),
                     ),
                   ]),
@@ -169,13 +171,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   onSelected: (b) => setState(() => _bank = b),
                 ),
                 if (items.isEmpty) ...[
-                  const Padding(
-                    padding: EdgeInsets.only(top: 16),
-                    child: EmptyState(
-                      icon: Icons.credit_card_rounded,
-                      title: 'Belum ada transaksi',
-                      message: 'Tidak ada catatan untuk kartu dan bulan ini.',
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    // Akun baru yang sudah mengatur anggaran juga menunggu email.
+                    child: _emptyMonth(ledger.transactions.isEmpty),
                   ),
                 ] else ...[
                   const _Heading('Pengeluaran harian'),
@@ -225,6 +224,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
+}
+
+Widget _emptyMonth(bool noneAtAll) {
+  const idle = EmptyState(
+    icon: Icons.credit_card_rounded,
+    title: 'Belum ada transaksi',
+    message: 'Tidak ada catatan untuk kartu dan bulan ini.',
+  );
+  return noneAtAll ? const SyncAwareEmpty(idle: idle) : idle;
 }
 
 class _MonthSwitcher extends StatefulWidget {

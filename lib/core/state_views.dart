@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../data/ledger_controller.dart';
 import '../sync/sync_controller.dart';
+import '../sync/sync_service.dart';
 import 'empty_state.dart';
 import 'tally_refresh.dart';
 
@@ -49,6 +50,33 @@ class LedgerBody extends StatelessWidget {
       ),
       Expanded(child: content),
     ]);
+  }
+}
+
+/// Keadaan kosong yang tahu sinkron pertama: selagi email masih dibaca, [idle]
+/// diganti keterangan "sedang bekerja".
+class SyncAwareEmpty extends StatelessWidget {
+  const SyncAwareEmpty({super.key, required this.idle, this.arriving = 'Transaksimu'});
+
+  final Widget idle;
+
+  /// Yang akan muncul di layar ini setelah sinkron selesai.
+  final String arriving;
+
+  @override
+  Widget build(BuildContext context) {
+    final sync = context.watch<SyncController?>();
+    if (sync == null) return idle;
+    // Sekejap saja: jangan sempat menulis "belum ada" sebelum tahu.
+    if (sync.checkingHistory) return const SizedBox.shrink();
+    if (!sync.readingFirstTime) return idle;
+    return EmptyState(
+      icon: Icons.mail_outline_rounded,
+      working: true,
+      title: 'Sedang membaca email bank',
+      message: 'Tally membaca email ${SyncService.firstWindow.inDays} hari terakhir. '
+          '$arriving muncul di sini setelah selesai.',
+    );
   }
 }
 

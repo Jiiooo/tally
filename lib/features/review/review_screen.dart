@@ -47,10 +47,13 @@ class ReviewScreen extends StatelessWidget {
             return const CustomScrollView(slivers: [
               SliverFillRemaining(
                 hasScrollBody: false,
-                child: EmptyState(
-                  icon: Icons.check_circle_outline,
-                  title: 'Semuanya beres',
-                  message: 'Tidak ada email yang perlu dicek.',
+                child: SyncAwareEmpty(
+                  arriving: 'Email yang perlu dicek',
+                  idle: EmptyState(
+                    icon: Icons.check_circle_outline,
+                    title: 'Semuanya beres',
+                    message: 'Tidak ada email yang perlu dicek.',
+                  ),
                 ),
               ),
             ]);

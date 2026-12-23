@@ -54,7 +54,13 @@ class LedgerController extends ChangeNotifier {
     return null;
   }
 
-  Future<void> load() async {
+  Future<void>? _latest;
+
+  /// Selesai setelah data termuat (atau gagal): muat yang tersusul muat lebih
+  /// baru ikut menunggu yang terbaru.
+  Future<void> load() => _latest = _load();
+
+  Future<void> _load() async {
     final generation = ++_generation;
     if (error != null) {
       error = null;
@@ -69,7 +75,7 @@ class LedgerController extends ChangeNotifier {
         repository.parseFailures(),
       ).wait;
       final b = await budgetsRead;
-      if (generation != _generation) return;
+      if (generation != _generation) return await _latest;
       // Gagal baca ulang: pertahankan yang terakhir, agar panel tidak hilang dan
       // ambang yang baru dilewati tidak tertelan.
       if (b != null) budgets = b;
@@ -80,7 +86,7 @@ class LedgerController extends ChangeNotifier {
       loaded = true;
       error = null;
     } catch (e) {
-      if (generation != _generation) return;
+      if (generation != _generation) return await _latest;
       error = describeError(firstError(e));
     }
     _notify();
