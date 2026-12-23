@@ -116,6 +116,13 @@ class BackgroundState {
     }
   }
 
+  /// Akun dihapus: semua catatan miliknya ikut, juga "tawaran sudah dijawab".
+  Future<void> forget(String userId) async {
+    final p = await _prefs();
+    if (p.getString(_owner) == userId) await clear();
+    await p.remove('$_offerDone$userId');
+  }
+
   static LastRun? _decode(String? json) {
     if (json == null) return null;
     try {

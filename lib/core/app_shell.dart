@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../auth/auth_provider.dart';
+
 import '../background/background_controller.dart';
 import '../background/notices.dart';
 import '../data/ledger_controller.dart';
@@ -61,8 +63,18 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
   /// Ketukan notifikasi: tutup layar di atasnya, lalu buka tab tujuannya.
   void _open(NoticeTarget target) {
     if (!mounted) return;
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    // Layar yang sedang menolak ditutup (penghapusan akun berjalan) dibiarkan.
+    Navigator.of(context).popUntil(
+      (route) => route.isFirst || route.popDisposition == RoutePopDisposition.doNotPop,
+    );
     _select(target.index);
+  }
+
+  /// Akun dihapus dari HP lain: layar di atas halaman masuk ikut ditutup.
+  Future<void> _checkAccount(AuthProvider? auth) async {
+    if (auth == null) return;
+    final navigator = Navigator.of(context);
+    if (await auth.checkAccount()) navigator.popUntil((route) => route.isFirst);
   }
 
   @override
@@ -75,8 +87,11 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
     final firstLoad = ledger.load();
     final background = _background = context.read<BackgroundController?>();
     background?.notifier.onTap(_open);
+    final auth = context.read<AuthProvider?>();
+    _checkAccount(auth);
     _lifecycle = AppLifecycleListener(
       onResume: () {
+        _checkAccount(auth);
         background?.refresh();
         sync.sync();
       },

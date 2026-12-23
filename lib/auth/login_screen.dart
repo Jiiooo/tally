@@ -40,6 +40,20 @@ class LoginScreen extends StatelessWidget {
                       Text('Tally', style: tt.headlineMedium),
                     ]),
                     const SizedBox(height: 32),
+                    if (auth.notice != null) ...[
+                      Semantics(
+                        liveRegion: true,
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: cs.surfaceContainer,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(auth.notice!, style: tt.titleMedium),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
                     Entrance(
                       child: Text(
                         'Pengeluaran tercatat otomatis dari email m\u2060-\u2060banking.',

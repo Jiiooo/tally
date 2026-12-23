@@ -77,6 +77,20 @@ void main() {
     expect(kotlin, isNot(contains('Log.')));
   });
 
+  test('simpan CSV: tanpa izin, di luar thread utama, tanpa salinan di cache', () {
+    const root = 'packages/tally_files/android/src/main';
+    expect(File('$root/AndroidManifest.xml').readAsStringSync(), isNot(contains('permission')));
+    final kotlin = File('$root/kotlin/com/jiiooo/tally_files/TallyFilesPlugin.kt')
+        .readAsStringSync();
+    expect(kotlin, contains('Intent.ACTION_CREATE_DOCUMENT'));
+    expect(kotlin, contains('result.error("busy", null, null)'));
+    expect(kotlin, contains('onDetachedFromActivityForConfigChanges'));
+    expect(kotlin, contains('thread {'));
+    for (final forbidden in ['cacheDir', 'createTempFile', 'FileOutputStream', 'Log.']) {
+      expect(kotlin, isNot(contains(forbidden)));
+    }
+  });
+
   test('release tidak ditandatangani debug key', () {
     final gradle = File('android/app/build.gradle.kts').readAsStringSync();
     expect(gradle, isNot(contains('getByName("debug")')));

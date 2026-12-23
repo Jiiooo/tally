@@ -7,17 +7,45 @@ import '../../core/motion.dart';
 import '../../core/tally_logo.dart';
 import '../../core/theme_controller.dart';
 import '../../data/ledger_controller.dart';
+import '../../data/ledger_repository.dart';
 import '../../sync/sync_controller.dart';
 import '../budget/budget_screen.dart';
+import '../export/export_sheet.dart';
 import 'background_section.dart';
+import 'delete_account_screen.dart';
 import 'sync_section.dart';
 import 'theme_section.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, this.onSignOut});
+  const SettingsScreen({super.key, this.onSignOut, this.onDeleteAccount, this.saveFile});
 
   /// Default: keluar lewat [AuthProvider].
   final Future<void> Function()? onSignOut;
+
+  /// Default: hapus lewat [AuthProvider].
+  final Future<String?> Function()? onDeleteAccount;
+
+  /// Default: pemilih berkas Android.
+  final SaveFile? saveFile;
+
+  void _export(BuildContext context, LedgerRepository repository) => saveFile == null
+      ? openExport(context, repository)
+      : openExport(context, repository, save: saveFile!);
+
+  void _openDeleteAccount(BuildContext context, String email) {
+    // Dibaca di sini: layar konfirmasi ada di luar provider milik akun.
+    final repository = context.read<LedgerController>().repository;
+    final delete = onDeleteAccount ?? context.read<AuthProvider>().deleteAccount;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DeleteAccountScreen(
+          email: email,
+          onDelete: delete,
+          onExport: (context) => _export(context, repository),
+        ),
+      ),
+    );
+  }
 
   Future<void> _confirmSignOut(BuildContext context) async {
     final signOut = onSignOut ?? context.read<AuthProvider>().signOut;
@@ -68,6 +96,15 @@ class SettingsScreen extends StatelessWidget {
                 onPressed: () => _confirmSignOut(context),
                 child: const Text('Keluar'),
               ),
+              const SizedBox(height: 4),
+              TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  foregroundColor: theme.colorScheme.error,
+                ),
+                onPressed: () => _openDeleteAccount(context, email),
+                child: const Text('Hapus akun'),
+              ),
             ]),
           ),
           const SizedBox(height: 16),
@@ -90,6 +127,21 @@ class SettingsScreen extends StatelessWidget {
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 onPressed: () => openBudgets(context, context.read<LedgerController>()),
                 child: const Text('Atur anggaran'),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 16),
+          Entrance(
+            delay: 200,
+            child: _Panel(children: [
+              Semantics(header: true, child: Text('Data', style: theme.textTheme.titleLarge)),
+              const SizedBox(height: 8),
+              const Text('Simpan salinan transaksimu sebagai berkas CSV.'),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => _export(context, context.read<LedgerController>().repository),
+                child: const Text('Ekspor ke CSV'),
               ),
             ]),
           ),

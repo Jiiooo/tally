@@ -7,6 +7,7 @@ import '../background/isolate_lock.dart';
 import '../core/env.dart';
 import '../gmail/gmail_client.dart';
 import '../sync/errors.dart';
+import 'account_deletion.dart';
 import 'google_sign_in_init.dart';
 import 'registration.dart';
 import 'session_store.dart';
@@ -30,6 +31,11 @@ class AuthProvider extends ChangeNotifier {
   /// aplikasi belum boleh tampil.
   bool _checking = false;
 
+  /// Kabar untuk layar login (misalnya akun sudah dihapus).
+  String? get notice => _notice;
+  String? _notice;
+  bool _deleting = false;
+
   bool get isLoading => _isLoading;
   Session? get session => _supabase.auth.currentSession;
   User? get user => _checking ? null : _supabase.auth.currentUser;
@@ -48,6 +54,7 @@ class AuthProvider extends ChangeNotifier {
 
   Future<String?> _authenticate({required bool register}) async {
     _checking = true;
+    _notice = null;
     _setLoading(true);
     try {
       final gsi = GoogleSignIn.instance;
@@ -108,7 +115,51 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _leave() async {
+  /// null bila akun terhapus; selain itu pesan, dan pengguna tetap masuk.
+  Future<String?> deleteAccount() async {
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null) return 'Sesi habis. Masuk lagi, lalu coba hapus akun.';
+    if (_deleting) return deleteBusyMessage;
+    _deleting = true;
+    try {
+      return await runAccountDeletion(
+        userId: userId,
+        remove: () => _supabase.rpc<void>('delete_account'),
+        exists: _accountExists,
+        cleanUp: () => _removeDeletedAccount(userId, accountDeletedMessage),
+      );
+    } finally {
+      _deleting = false;
+    }
+  }
+
+  /// Akun bisa dihapus dari HP lain: HP ini ikut keluar, bukan menampilkan data
+  /// kosong sampai token habis. Gagal memeriksa tidak mengubah apa pun.
+  /// `true` bila akun ternyata sudah hilang dan HP ini dikeluarkan.
+  Future<bool> checkAccount() async {
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null || _checking || _deleting) return false;
+    if (await _accountExists() != false) return false;
+    if (_supabase.auth.currentUser?.id != userId) return false;
+    await _removeDeletedAccount(userId, accountGoneMessage);
+    return true;
+  }
+
+  Future<bool?> _accountExists() => accountExists(_supabase.auth.getUser);
+
+  Future<void> _removeDeletedAccount(String userId, String notice) async {
+    _notice = notice;
+    await _leave(revoke: true);
+    try {
+      await forgetAccountPreferences(userId);
+    } catch (e) {
+      debugPrint('catatan akun belum terbuang: ${e.runtimeType}');
+    }
+    notifyListeners();
+  }
+
+  /// [revoke] juga mencabut izin Google (akun dihapus).
+  Future<void> _leave({bool revoke = false}) async {
     // Tiap langkah berdiri sendiri: akses Gmail tetap dibuang walau offline.
     Future<void> step(Future<void> Function() action) async {
       try {
@@ -129,6 +180,14 @@ class AuthProvider extends ChangeNotifier {
     }
     await step(() async {
       await ensureGoogleSignInInitialized();
+      if (revoke) {
+        try {
+          await GoogleSignIn.instance.disconnect();
+          return;
+        } catch (e) {
+          debugPrint('izin Google belum dicabut: ${e.runtimeType}');
+        }
+      }
       await GoogleSignIn.instance.signOut();
     });
     GmailClient.forgetAccount();

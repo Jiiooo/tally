@@ -74,6 +74,31 @@ void main() {
     expect(sql, contains('enforce_user_row_limit(200)'));
   });
 
+  test('migrasi hapus akun: hanya baris sendiri, hanya authenticated, semua tabel ikut', () {
+    final sql = File('supabase/migrations/20261224000000_delete_account.sql').readAsStringSync();
+    expect(sql, contains('create function public.delete_account()\nreturns void'));
+    expect(sql, contains('security definer'));
+    expect(sql, contains("set search_path = ''"));
+    expect(sql, contains('if caller is null then\n    raise exception'));
+    expect(RegExp('delete from [^;]+;').allMatches(sql).map((m) => m[0]), [
+      'delete from auth.users where id = caller;',
+    ]);
+    expect(sql, contains('revoke all on function public.delete_account() from public, anon;'));
+    expect(RegExp(r'^grant .*$', multiLine: true).allMatches(sql).map((m) => m[0]), [
+      'grant execute on function public.delete_account() to authenticated;',
+    ]);
+    // Setiap tabel yang pernah dibuat ikut terhapus lewat cascade.
+    final all = [
+      for (final f in Directory('supabase/migrations').listSync().whereType<File>())
+        f.readAsStringSync(),
+    ].join();
+    final tables = RegExp(r'create table public\.\w+ \(.*?\n\);', dotAll: true).allMatches(all);
+    expect(tables, hasLength(7));
+    for (final table in tables) {
+      expect(table[0], contains('references auth.users(id) on delete cascade'));
+    }
+  });
+
   test('clip memotong per code point', () {
     expect(clip('ab😀cd', 3), 'ab😀');
     expect(clip('ab', 3), 'ab');

@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.2.0+6
+version: 1.3.0+7
 
 environment:
   sdk: ^3.13.5
@@ -49,6 +49,9 @@ dependencies:
   # Notifikasi lokal dengan versi layar kunci tanpa nominal (Kotlin sendiri).
   tally_notify:
     path: packages/tally_notify
+  # Simpan CSV lewat pemilih berkas Android (Kotlin sendiri).
+  tally_files:
+    path: packages/tally_files
   google_sign_in_platform_interface: ^3.1.0
 
 dev_dependencies:

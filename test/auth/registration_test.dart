@@ -10,6 +10,9 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:provider/provider.dart';
 
 class FakeAuth extends ChangeNotifier implements AuthProvider {
+  @override
+  String? get notice => null;
+
   String? reply;
   final calls = <String>[];
 
