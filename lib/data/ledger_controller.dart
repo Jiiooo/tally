@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' hide Category;
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
+import '../core/limits.dart';
 
 import '../core/wib.dart';
 import '../sync/errors.dart';
@@ -98,7 +101,13 @@ class LedgerController extends ChangeNotifier {
       budgetsAvailable = b != null || budgets.isNotEmpty;
       _rules = r ?? _rules;
       _all = t;
-      categories = c;
+      // "Lainnya" selalu terakhir, juga sesudah ada kategori buatan sendiri.
+      categories = [
+        for (final x in c)
+          if (!x.isFallback) x,
+        for (final x in c)
+          if (x.isFallback) x,
+      ];
       failures = f;
       loaded = true;
       error = null;
@@ -174,12 +183,7 @@ class LedgerController extends ChangeNotifier {
   /// gagal, rencana berikutnya tidak memakai aturan dan baris yang basi.
   void _apply(CategoryChange change, {bool undo = false}) {
     if (change.pattern case final pattern?) {
-      final rule = undo ? change.previousRule : change.categoryId;
-      _rules = [
-        for (final r in _rules ?? const <MerchantRule>[])
-          if (r.pattern != pattern) r,
-        if (rule != null) (pattern: pattern, categoryId: rule),
-      ];
+      _setRule(pattern, undo ? change.previousRule : change.categoryId);
     }
     final rows = {for (final r in change.rows) r.id: r};
     final set = change.manual ? 'manual' : 'auto';
@@ -196,6 +200,98 @@ class LedgerController extends ChangeNotifier {
     ];
     _notify();
   }
+
+  /// Aturan merchant yang menuju [categoryId], urut abjad.
+  List<MerchantRule> rulesFor(String categoryId) => [
+        for (final r in _rules ?? const <MerchantRule>[])
+          if (r.categoryId == categoryId) r
+      ]..sort((a, b) => a.pattern.compareTo(b.pattern));
+
+  /// Pesan bila [name] tidak boleh dipakai, null bila boleh.
+  String? categoryNameError(String name, {String? exceptId}) {
+    final wanted = name.trim().toLowerCase();
+    if (wanted.isEmpty) return 'Isi nama kategori.';
+    if (wanted.runes.length > maxCategoryName) return 'Paling panjang $maxCategoryName huruf.';
+    final taken = categories
+        .any((c) => c.id != exceptId && c.name.trim().toLowerCase() == wanted);
+    return taken ? _duplicateName : null;
+  }
+
+  static const _duplicateName = 'Nama ini sudah dipakai kategori lain.';
+
+  static String _categoryError(Object e) => e is PostgrestException && e.code == '23505'
+      ? _duplicateName
+      : describeError(e);
+
+  /// [id] terisi bila kategori tersimpan.
+  Future<({String? error, String? id})> createCategory(
+      {required String name, required String icon, required String color}) async {
+    final invalid = categoryNameError(name);
+    if (invalid != null) return (error: invalid, id: null);
+    String? id;
+    final error = await _write(() async {
+      final created = await repository.createCategory(
+          name: name.trim(), icon: icon, color: color);
+      id = created;
+      // Langsung tampil, juga bila muat ulang gagal.
+      final at = categories.indexWhere((c) => c.isFallback);
+      categories = [...categories]..insert(at < 0 ? categories.length : at,
+          Category(id: created, name: name.trim(), icon: icon, color: color));
+    }, _categoryError);
+    return (error: error, id: id);
+  }
+
+  Future<String?> updateCategory(Category category,
+      {required String name, required String icon, required String color}) async {
+    // Nama "Lainnya" terkunci.
+    final next = category.isFallback ? category.name : name.trim();
+    if (!category.isFallback) {
+      final invalid = categoryNameError(next, exceptId: category.id);
+      if (invalid != null) return invalid;
+    }
+    return _write(
+        () => repository.updateCategory(category.id, name: next, icon: icon, color: color),
+        _categoryError);
+  }
+
+  Future<String?> deleteCategory(String id, String moveTo) => _queued(() => _write(() async {
+        await repository.deleteCategory(id, moveTo);
+        // Juga bila muat ulang aturan gagal, tidak ada aturan yang menunjuk yang sudah hilang.
+        _rules = _rules == null
+            ? null
+            : [
+                for (final r in _rules!)
+                  r.categoryId == id ? (pattern: r.pattern, categoryId: moveTo) : r
+              ];
+      }));
+
+  /// Rencana dan tulis antre seperti [assignCategory]; urungkan dengan [undoCategory].
+  Future<({String? error, CategoryChange change})> moveRule(MerchantRule rule, String categoryId) =>
+      _queued(() async {
+        final change = planRuleMove(rule, categoryId,
+            transactions: transactions, rules: _rules ?? const []);
+        final error = await _write(() async {
+          await repository.assignCategory(change);
+          _apply(change);
+        });
+        return (error: error, change: change);
+      });
+
+  Future<String?> deleteRule(MerchantRule rule) => _queued(() => _write(() async {
+        await repository.deleteRule(rule.pattern);
+        _setRule(rule.pattern, null);
+      }));
+
+  Future<String?> restoreRule(MerchantRule rule) => _queued(() => _write(() async {
+        await repository.saveRule(rule.pattern, rule.categoryId);
+        _setRule(rule.pattern, rule.categoryId);
+      }));
+
+  void _setRule(String pattern, String? categoryId) => _rules = [
+        for (final r in _rules ?? const <MerchantRule>[])
+          if (r.pattern != pattern) r,
+        if (categoryId != null) (pattern: pattern, categoryId: categoryId),
+      ];
 
   Future<void>? _tail;
 
@@ -267,12 +363,13 @@ class LedgerController extends ChangeNotifier {
 
   final _committing = <String>{};
 
-  Future<String?> _write(Future<void> Function() action) async {
+  Future<String?> _write(Future<void> Function() action,
+      [String Function(Object) describe = describeError]) async {
     String? message;
     try {
       await action();
     } catch (e) {
-      message = 'Belum tersimpan. ${describeError(e)}';
+      message = 'Belum tersimpan. ${describe(e)}';
     }
     // Muat ulang juga saat gagal: sebagian langkah mungkin sudah tersimpan.
     await load();

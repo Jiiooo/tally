@@ -18,7 +18,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../support/fake_ledger.dart';
 import '../sync/sync_service_test.dart' show FakeRepo;
 
-const other = Category(id: 'other', name: 'Lainnya');
+const other = Category(id: 'other', name: 'Lainnya', systemKey: 'other');
 const cats = [food, shop, other];
 
 /// Baris belum berkategori.
@@ -281,13 +281,13 @@ void main() {
 
   group('kata kunci baru', () {
     test('beberapa nama', () {
-      String? of(String m) => defaultCategoryName(TxType.qris, m, isInternal: false);
-      expect(of('Sushi Fiktif'), 'Makan & Minum');
-      expect(of('Rumah Makan Rekaan'), 'Makan & Minum');
-      expect(of('Fiktif Mart'), 'Belanja');
-      expect(of('Pertashop Rekaan'), 'Transportasi');
-      expect(of('Karaoke Rekaan'), 'Hiburan');
-      expect(of('MyTelkomsel'), 'Tagihan & Pulsa');
+      String? of(String m) => defaultCategoryKey(TxType.qris, m, isInternal: false);
+      expect(of('Sushi Fiktif'), 'food');
+      expect(of('Rumah Makan Rekaan'), 'food');
+      expect(of('Fiktif Mart'), 'shopping');
+      expect(of('Pertashop Rekaan'), 'transport');
+      expect(of('Karaoke Rekaan'), 'entertainment');
+      expect(of('MyTelkomsel'), 'bills');
       expect(of('Smartfiktif'), isNull);
       expect(of('RM Fiktif'), isNull);
     });

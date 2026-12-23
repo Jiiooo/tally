@@ -78,10 +78,13 @@ class TransactionRepository {
     ];
   }
 
-  /// Nama kategori -> id.
+  /// `system_key` -> id, hanya kategori bawaan yang masih ada.
   Future<Map<String, String>> categoryIds() async {
-    final rows = await _db.from('categories').select('id, name').eq('user_id', userId);
-    return {for (final r in rows) r['name'] as String: r['id'] as String};
+    final rows = await _db.from('categories').select('id, system_key').eq('user_id', userId);
+    return {
+      for (final r in rows)
+        if (r['system_key'] case final String key) key: r['id'] as String
+    };
   }
 
   /// Baris berkategori [categoryId] yang kategorinya belum diubah user.

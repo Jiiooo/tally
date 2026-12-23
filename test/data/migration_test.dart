@@ -99,6 +99,51 @@ void main() {
     }
   });
 
+  test('migrasi kategori sendiri: kunci sistem, Lainnya terkunci, hak per kolom', () {
+    final sql =
+        File('supabase/migrations/20261225000000_custom_categories.sql').readAsStringSync();
+    const keys = "'food','transport','shopping','bills','transfer','entertainment',"
+        "'subscriptions','other'";
+    expect(sql, contains('add column system_key text;'));
+    expect(sql, contains('check (system_key in ($keys))'));
+    expect(sql, contains('unique (user_id, system_key)'));
+    expect(sql, contains('where is_default;'));
+    expect(sql, contains("check (system_key is distinct from 'other' or name = 'Lainnya')"));
+    expect(sql, contains('check (length(trim(name)) > 0) not valid;'));
+    // Seed tetap security definer, tertutup, dan mengisi sync_state.
+    expect(sql, contains('security definer\nset search_path = public\n'));
+    expect(sql, contains('insert into public.sync_state (user_id) values (new.id)'));
+    expect(
+        sql,
+        contains('revoke all on function public.seed_default_categories() '
+            'from public, anon, authenticated;'));
+    for (final key in keys.split(',')) {
+      expect(sql, contains('true, $key)'));
+    }
+    expect(RegExp(r'^grant .*$', multiLine: true).allMatches(sql).map((m) => m[0]), [
+      'grant insert (user_id, name, icon, color) on public.categories to authenticated;',
+      'grant update (name, icon, color) on public.categories to authenticated;',
+      'grant execute on function public.delete_category(uuid, uuid) to authenticated;',
+    ]);
+    expect(sql, contains('revoke insert, update on public.categories from authenticated;'));
+    expect(
+        sql,
+        contains("using (user_id = (select auth.uid()) and system_key is distinct from 'other');"));
+    expect(sql, contains('security invoker\nset search_path = \'\''));
+    expect(
+        sql,
+        contains('revoke all on function public.delete_category(uuid, uuid) from public, anon;'));
+    // Setiap tulis di fungsi disaring pemiliknya, bukan hanya RLS.
+    for (final statement in [
+      't.category_id = category and t.user_id = caller;',
+      'r.category_id = category and r.user_id = caller;',
+      'c.id = category and c.user_id = caller;',
+    ]) {
+      expect(sql, contains(statement));
+    }
+    expect(sql, isNot(contains('category_source =')));
+  });
+
   test('clip memotong per code point', () {
     expect(clip('ab😀cd', 3), 'ab😀');
     expect(clip('ab', 3), 'ab');

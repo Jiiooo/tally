@@ -10,6 +10,7 @@ import '../../data/categorizer.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import '../../parsers/bank_parser.dart';
+import '../categories/category_form.dart';
 import 'transaction_tile.dart';
 
 Future<void> showTransactionDetail(BuildContext context, LedgerController ledger, Txn txn) =>
@@ -178,6 +179,10 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
             categories: widget.ledger.categories,
             selected: _categoryId,
             onSelected: (id) => setState(() => _categoryId = id),
+            onCreate: () async {
+              final id = await showNewCategory(context, widget.ledger);
+              if (id != null && mounted) setState(() => _categoryId = id);
+            },
           ),
           if (merchant.isNotEmpty && category != null)
             CheckboxListTile(

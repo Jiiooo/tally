@@ -92,7 +92,12 @@ class FakeRepo implements TransactionRepository {
   Future<List<MerchantRule>> merchantRules() async => [...rules];
   @override
   Future<Map<String, String>> categoryIds() async => {
-        for (final n in ['Makan & Minum', 'Belanja', 'Transfer', 'Lainnya']) n: 'cat-$n'
+        for (final (key, name) in const [
+          ('food', 'Makan & Minum'),
+          ('shopping', 'Belanja'),
+          ('transfer', 'Transfer'),
+          ('other', 'Lainnya'),
+        ]) key: 'cat-$name'
       };
   @override
   Future<List<CategoryRow>> autoCategoryRows(String categoryId) async => [

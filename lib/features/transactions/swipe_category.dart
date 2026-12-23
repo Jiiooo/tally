@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/category_style.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
+import '../categories/category_form.dart';
 
 /// Geser baris ke samping untuk ganti kategori. Alternatif tanpa geser: pilihan
 /// kategori di detail transaksi.
@@ -95,10 +96,21 @@ Future<void> pickCategory(BuildContext context, LedgerController ledger, Txn txn
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('Kategori untuk ${txn.title}', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
-        CategoryPicker(
-          categories: ledger.categories,
-          selected: txn.categoryId,
-          onSelected: (id) => Navigator.of(context).pop(id),
+        ListenableBuilder(
+          listenable: ledger,
+          builder: (context, _) => CategoryPicker(
+            categories: ledger.categories,
+            selected: txn.categoryId,
+            onSelected: (id) => Navigator.of(context).pop(id),
+            onCreate: () async {
+              final id = await showNewCategory(context, ledger);
+              if (id != null &&
+                  context.mounted &&
+                  (ModalRoute.of(context)?.isCurrent ?? false)) {
+                Navigator.of(context).pop(id);
+              }
+            },
+          ),
         ),
       ]),
     ),

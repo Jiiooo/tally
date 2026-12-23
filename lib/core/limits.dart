@@ -7,6 +7,9 @@ const maxRulePattern = 100;
 const maxSubject = 300;
 const maxSender = 200;
 
+/// Panjang nama kategori di aplikasi (database mengizinkan 50).
+const maxCategoryName = 30;
+
 /// Nominal anggaran terbesar; sama dengan CHECK di migrasi anggaran.
 const maxBudget = 100000000000.0;
 

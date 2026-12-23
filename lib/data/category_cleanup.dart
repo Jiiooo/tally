@@ -38,7 +38,7 @@ int compareGroups(CleanupGroup a, CleanupGroup b) {
 bool Function(Txn) _candidateIn(List<Category> categories) {
   final sorted = {
     for (final c in categories)
-      if (c.name != fallbackCategory) c.id
+      if (!c.isFallback) c.id
   };
   return (t) =>
       t.categorySource == 'auto' &&
@@ -53,7 +53,7 @@ Cleanup cleanupGroups(
   final candidate = _candidateIn(categories);
   final kept = {
     for (final c in categories)
-      if (c.name == fallbackCategory) c.id
+      if (c.isFallback) c.id
   };
   final byName = <String, List<Txn>>{};
   var nameless = 0;
@@ -86,6 +86,27 @@ Cleanup cleanupGroups(
   ]..sort(compareGroups);
   return (groups: groups, nameless: nameless);
 }
+
+/// Aturan [rule] dipindah ke [categoryId]: ikut pindah baris `auto` yang memang
+/// dipegangnya (di kategori lamanya dan pola ini yang menang), tidak pernah baris
+/// pilihan user.
+CategoryChange planRuleMove(
+  MerchantRule rule,
+  String categoryId, {
+  required Iterable<Txn> transactions,
+  required List<MerchantRule> rules,
+}) => CategoryChange(
+      pattern: rule.pattern,
+      previousRule: rule.categoryId,
+      categoryId: categoryId,
+      rows: [
+        for (final t in transactions)
+          if (t.categorySource == 'auto' &&
+              t.categoryId == rule.categoryId &&
+              winningRule(t.merchant, rules)?.pattern == rule.pattern)
+            (id: t.id, categoryId: t.categoryId, source: t.categorySource)
+      ],
+    );
 
 /// Satu pilihan kategori untuk satu nama, lengkap dengan keadaan sebelumnya.
 class CategoryChange {

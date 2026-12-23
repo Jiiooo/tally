@@ -569,11 +569,18 @@ class _CategoryRow extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Row(children: [
-                Expanded(child: Text(categoryName(category))),
-                const SizedBox(width: 8),
-                Text(Fmt.rupiah(amount), style: theme.textTheme.amountRow),
-              ]),
+              // Wrap: bila tidak muat sebaris (huruf besar), nominal turun.
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 8,
+                children: [
+                  Text(categoryName(category)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(Fmt.rupiah(amount), style: theme.textTheme.amountRow),
+                  ),
+                ],
+              ),
               const SizedBox(height: 8),
               TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: share),

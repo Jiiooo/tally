@@ -71,14 +71,14 @@ void main() {
 
   group('kategori bawaan', () {
     String? of(String merchant, [TxType type = TxType.qris]) =>
-        defaultCategoryName(type, merchant, isInternal: false);
+        defaultCategoryKey(type, merchant, isInternal: false);
     const cases = {
-      'Makan & Minum': ['Kedai Kopi Rekaan', 'FICTIVE COFFEE-HO', 'ayam fried chicken', 'Mie Uji'],
-      'Tagihan & Pulsa': ['PT TELEKOMUNIKASI CONTOH', 'XL Prepaid', 'PLN Token'],
-      'Hiburan': ['CGV Contoh Mall', 'CINEPOLIS'],
-      'Langganan': ['ANTHROPIC* CLAUDE SUB', 'Netflix.com', 'GOOGLE *YouTube'],
-      'Belanja': ['TOKO REKAAN', 'Contoh Cosmetic', 'Tokopedia'],
-      'Transportasi': ['GRAB* A-1', 'GO-JEK', 'SPBU 00.000', 'Parkir Fiktif'],
+      'food': ['Kedai Kopi Rekaan', 'FICTIVE COFFEE-HO', 'ayam fried chicken', 'Mie Uji'],
+      'bills': ['PT TELEKOMUNIKASI CONTOH', 'XL Prepaid', 'PLN Token'],
+      'entertainment': ['CGV Contoh Mall', 'CINEPOLIS'],
+      'subscriptions': ['ANTHROPIC* CLAUDE SUB', 'Netflix.com', 'GOOGLE *YouTube'],
+      'shopping': ['TOKO REKAAN', 'Contoh Cosmetic', 'Tokopedia'],
+      'transport': ['GRAB* A-1', 'GO-JEK', 'SPBU 00.000', 'Parkir Fiktif'],
     };
     for (final MapEntry(key: name, value: merchants) in cases.entries) {
       test(name, () {
@@ -95,8 +95,8 @@ void main() {
     });
 
     test('transfer bukan internal', () {
-      expect(of('BUDI FIKTIF', TxType.bifast), 'Transfer');
-      expect(defaultCategoryName(TxType.transfer, 'BUDI', isInternal: true), isNull);
+      expect(of('BUDI FIKTIF', TxType.bifast), 'transfer');
+      expect(defaultCategoryKey(TxType.transfer, 'BUDI', isInternal: true), isNull);
     });
 
     test('aturan user: minimal 4 karakter, batas kata, abaikan huruf besar', () {

@@ -1,5 +1,6 @@
 import '../core/wib.dart';
 import '../parsers/bank_parser.dart';
+import 'categorizer.dart';
 
 typedef SpendingItem = ({double amount, TxType type, Direction direction, bool isInternal});
 
@@ -119,13 +120,15 @@ class Txn {
 }
 
 class Category {
-  const Category({required this.id, required this.name, this.icon, this.color});
+  const Category(
+      {required this.id, required this.name, this.icon, this.color, this.systemKey});
 
   factory Category.fromRow(Map<String, dynamic> r) => Category(
         id: r['id'] as String,
         name: r['name'] as String,
         icon: r['icon'] as String?,
         color: r['color'] as String?,
+        systemKey: r['system_key'] as String?,
       );
 
   final String id;
@@ -134,7 +137,16 @@ class Category {
 
   /// `#RRGGBB`.
   final String? color;
+
+  /// Terisi untuk kategori bawaan (lihat categorizer.dart).
+  final String? systemKey;
+
+  bool get isFallback => systemKey == fallbackKey;
 }
+
+/// Kategori bawaan dengan kunci [key], null bila sudah dihapus.
+Category? systemCategory(Iterable<Category> categories, String key) =>
+    categories.where((c) => c.systemKey == key).firstOrNull;
 
 /// Metadata email yang gagal dibaca (isi email tidak disimpan).
 class ParseFailure {

@@ -5,8 +5,6 @@ import '../data/categorizer.dart';
 import '../data/transaction_repository.dart';
 import '../parsers/bank_parser.dart';
 
-const fallbackCategory = 'Lainnya';
-
 /// Aturan yang berlaku untuk [merchant]: pola terpanjang (seri: urut abjad).
 MerchantRule? winningRule(String? merchant, Iterable<MerchantRule> rules) {
   if (merchant == null) return null;
@@ -32,15 +30,16 @@ String? categoryFor(
   required Map<String, String> categoryIds,
 }) {
   return winningRule(merchant, rules)?.categoryId ??
-      categoryIds[defaultCategoryName(type, merchant, isInternal: isInternal)] ??
-      categoryIds[fallbackCategory];
+      // Kategori bawaan yang sudah dihapus jatuh ke "Lainnya".
+      categoryIds[defaultCategoryKey(type, merchant, isInternal: isInternal)] ??
+      categoryIds[fallbackKey];
 }
 
 /// Isi ulang kategori baris yang masih "Lainnya" dan belum diubah user.
 Future<void> recategorize(TransactionRepository repository) async {
   try {
     final ids = await repository.categoryIds();
-    final fallback = ids[fallbackCategory];
+    final fallback = ids[fallbackKey];
     if (fallback == null) return;
     final rules = await repository.merchantRules();
     final changes = <String, List<String>>{};

@@ -12,6 +12,7 @@ import '../../data/models.dart';
 import '../../parsers/bank_parser.dart';
 import '../../quick_entry/quick_text_parser.dart';
 import '../../quick_entry/receipt_parser.dart';
+import '../categories/category_form.dart';
 
 /// Buka form tambah manual; [failure] mengisi awal dari email yang gagal dibaca,
 /// [draft] dari catat cepat (teks, suara, struk). true bila tersimpan.
@@ -113,12 +114,14 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
     if (widget.draft == null || _categoryTouched || _income) return;
     final items = widget.draft!.items;
     // Merchant dulu, lalu nama barang; struk tanpa kata kunci dikenal dianggap belanja.
-    final name =
-        defaultCategoryName(_type, _merchant.text, isInternal: false) ??
-        defaultCategoryName(_type, items.map((i) => i.name).join(' '), isInternal: false) ??
-        (items.isEmpty ? null : 'Belanja');
-    final match = widget.ledger.categories.where((c) => c.name == name);
-    _categoryId = match.isEmpty ? null : match.first.id;
+    final key =
+        defaultCategoryKey(_type, _merchant.text, isInternal: false) ??
+        defaultCategoryKey(_type, items.map((i) => i.name).join(' '), isInternal: false) ??
+        (items.isEmpty ? null : shoppingKey);
+    final categories = widget.ledger.categories;
+    _categoryId = key == null
+        ? null
+        : (systemCategory(categories, key) ?? systemCategory(categories, fallbackKey))?.id;
   }
 
   @override
@@ -128,6 +131,11 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
     _note.dispose();
     super.dispose();
   }
+
+  void _choose(String id) => setState(() {
+        _categoryId = id;
+        _categoryTouched = true;
+      });
 
   Future<void> _pickDate() async {
     final today = DateUtils.dateOnly(widget.ledger.now());
@@ -355,10 +363,11 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
           CategoryPicker(
             categories: widget.ledger.categories,
             selected: _categoryId,
-            onSelected: (id) => setState(() {
-              _categoryId = id;
-              _categoryTouched = true;
-            }),
+            onSelected: _choose,
+            onCreate: () async {
+              final id = await showNewCategory(context, widget.ledger);
+              if (id != null && mounted) _choose(id);
+            },
           ),
           if (draft != null && draft.items.isNotEmpty) ...[
             const SizedBox(height: 16),

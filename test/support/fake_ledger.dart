@@ -9,8 +9,10 @@ import 'package:expense_tracker/parsers/bank_parser.dart';
 /// Semua data fiktif. "Sekarang" tetap: 15 Des 2026.
 final fakeNow = DateTime(2026, 12, 15, 20);
 
-const food = Category(id: 'food', name: 'Makan & Minum', icon: 'restaurant', color: '#D9822B');
-const shop = Category(id: 'shop', name: 'Belanja', icon: 'shopping_bag', color: '#8E5BA8');
+const food = Category(
+    id: 'food', name: 'Makan & Minum', icon: 'restaurant', color: '#D9822B', systemKey: 'food');
+const shop = Category(
+    id: 'shop', name: 'Belanja', icon: 'shopping_bag', color: '#8E5BA8', systemKey: 'shopping');
 
 Txn txn(
   String id,
@@ -176,6 +178,62 @@ class FakeLedger implements LedgerRepository {
       fee: t.fee,
       manual: t.manual,
       categorySource: source);
+
+  @override
+  Future<void> saveRule(String pattern, String categoryId) async {
+    _write('saveRule $pattern $categoryId');
+    _setRule(pattern, categoryId);
+  }
+
+  @override
+  Future<void> deleteRule(String pattern) async {
+    _write('deleteRule $pattern');
+    _setRule(pattern, null);
+  }
+
+  /// Dilempar hanya saat menulis kategori (misalnya 23505 dari server).
+  Object? categoryError;
+
+  @override
+  Future<String> createCategory(
+      {required String name, required String icon, required String color}) async {
+    if (categoryError != null) throw categoryError!;
+    _write('createCategory $name $icon $color');
+    final id = 'baru-${cats.length}';
+    cats = [...cats, Category(id: id, name: name, icon: icon, color: color)];
+    return id;
+  }
+
+  @override
+  Future<void> updateCategory(String id,
+      {required String name, required String icon, required String color}) async {
+    if (categoryError != null) throw categoryError!;
+    _write('updateCategory $id $name $icon $color');
+    cats = [
+      for (final c in cats)
+        c.id == id
+            ? Category(id: id, name: name, icon: icon, color: color, systemKey: c.systemKey)
+            : c
+    ];
+  }
+
+  /// Meniru fungsi `delete_category`.
+  @override
+  Future<void> deleteCategory(String id, String moveTo) async {
+    _write('deleteCategory $id $moveTo');
+    cats = [
+      for (final c in cats)
+        if (c.id != id) c
+    ];
+    items = [
+      for (final t in items)
+        t.categoryId == id ? _recategorized(t, moveTo, t.categorySource) : t
+    ];
+    for (final r in [...rules]) {
+      if (r.categoryId == id) _setRule(r.pattern, moveTo);
+    }
+    limits.remove(id);
+  }
 
   @override
   Future<void> resolveFailure(String id) async {

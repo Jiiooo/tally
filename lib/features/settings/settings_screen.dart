@@ -10,6 +10,7 @@ import '../../data/ledger_controller.dart';
 import '../../data/ledger_repository.dart';
 import '../../sync/sync_controller.dart';
 import '../budget/budget_screen.dart';
+import '../categories/categories_screen.dart';
 import '../categories/category_cleanup_screen.dart';
 import '../export/export_sheet.dart';
 import 'background_section.dart';
@@ -137,8 +138,15 @@ class SettingsScreen extends StatelessWidget {
             child: _Panel(children: [
               Semantics(header: true, child: Text('Kategori', style: theme.textTheme.titleLarge)),
               const SizedBox(height: 8),
-              const Text('Pilah nama yang masih di Lainnya, sekali per nama.'),
+              const Text(
+                  'Buat dan ubah kategori, atau pilah nama yang masih di Lainnya, sekali per nama.'),
               const SizedBox(height: 12),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => openCategories(context, context.read<LedgerController>()),
+                child: const Text('Kelola kategori'),
+              ),
+              const SizedBox(height: 8),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 onPressed: () => openCategoryCleanup(context, context.read<LedgerController>()),

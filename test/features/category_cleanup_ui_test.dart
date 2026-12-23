@@ -17,7 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../support/fake_ledger.dart';
 import '../sync/sync_service_test.dart' show FakeRepo;
 
-const other = Category(id: 'other', name: 'Lainnya');
+const other = Category(id: 'other', name: 'Lainnya', systemKey: 'other');
 
 void main() {
   // Berkas tersendiri: font asli mengubah ukuran teks untuk seluruh isolate tes.

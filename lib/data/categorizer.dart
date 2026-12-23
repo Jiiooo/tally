@@ -5,9 +5,18 @@ library;
 import '../core/limits.dart';
 import '../parsers/bank_parser.dart';
 
+/// Kategori bawaan dikenali lewat `categories.system_key`, bukan nama: nama boleh
+/// diubah pemiliknya.
+const foodKey = 'food';
+const shoppingKey = 'shopping';
+const transferKey = 'transfer';
+
+/// "Lainnya": tempat jatuh, namanya terkunci dan tidak bisa dihapus.
+const fallbackKey = 'other';
+
 /// Urutan = prioritas bila satu nama cocok dengan beberapa kategori.
 const _keywords = <String, List<String>>{
-  'Makan & Minum': [
+  foodKey: [
     'COFFEE', 'KOPI', 'CAFE', 'BAKERY', 'BAKSO', 'MIE', 'PEMPEK', 'FRIED CHICKEN', 'KEBAB',
     'WARUNG', 'RESTO', 'RESTORAN', 'GORENGAN', 'BATAGOR', 'SIOMAY', 'KFC', 'MCD', 'STARBUCKS',
     'RESTAURANT', 'RESTORANT', 'COFFE', 'KAFE',
@@ -16,21 +25,21 @@ const _keywords = <String, List<String>>{
     'DONUT', 'GEPREK', 'PENTOL', 'JUICE', 'FOOD', 'MIXUE', 'WEDRINK', 'ES TEH', 'RUMAH MAKAN',
     // Sengaja tanpa "RM": juga gelar Raden Mas pada nama orang.
   ],
-  'Tagihan & Pulsa': [
+  'bills': [
     'TELKOMSEL', 'TELEKOMUNIKASI', 'PLN', 'PULSA', 'PREPAID', 'INDIHOME', 'XL', 'BPJS', 'PDAM',
     'MYTELKOMSEL', 'INDOSAT', 'SMARTFREN', 'BIZNET',
   ],
-  'Hiburan': [
+  'entertainment': [
     'CINEPOLIS', 'XXI', 'CGV', 'BILLIARD', 'BILLIAR', 'BILIAR', 'KARAOKE', 'TIMEZONE',
     'BIOSKOP', 'CINEMAXX', 'TIX ID',
   ],
-  'Langganan': ['ANTHROPIC', 'CLAUDE', 'NETFLIX', 'SPOTIFY', 'YOUTUBE', 'GOOGLE', 'APPLE'],
-  'Belanja': [
+  'subscriptions': ['ANTHROPIC', 'CLAUDE', 'NETFLIX', 'SPOTIFY', 'YOUTUBE', 'GOOGLE', 'APPLE'],
+  shoppingKey: [
     'SHOPEE', 'TOKOPEDIA', 'WATSONS', 'COSMETIC', 'INDOMARET', 'ALFAMART', 'TOKO', 'KIOS',
     'SOUVENIR', 'KELONTONG', 'SUPERMARKET', 'MINIMARKET', 'SWALAYAN', 'HYPERMART', 'MART', 'IDM',
     'ALFAGIFT', 'LAZADA', 'BLIBLI', 'STORE', 'SHOP',
   ],
-  'Transportasi': [
+  'transport': [
     'GRAB', 'GOJEK', 'GO-JEK', 'MAXIM', 'PERTAMINA', 'SPBU', 'PARKIR', 'BLUEBIRD', 'PERTASHOP',
     'TRANSJAKARTA', 'BENGKEL', 'CAR WASH', 'KERETA API',
   ],
@@ -65,8 +74,8 @@ bool normalizedRuleMatches(String pattern, String name) {
   return phrase.length >= minRuleLength && _containsWords(name, phrase);
 }
 
-/// Nama kategori bawaan, atau null bila tidak ada yang cocok.
-String? defaultCategoryName(TxType type, String? merchant, {required bool isInternal}) {
+/// Kunci kategori bawaan, atau null bila tidak ada yang cocok.
+String? defaultCategoryKey(TxType type, String? merchant, {required bool isInternal}) {
   if (merchant != null) {
     final text = normalizePattern(merchant);
     for (final MapEntry(key: name, value: words) in _keywords.entries) {
@@ -74,5 +83,5 @@ String? defaultCategoryName(TxType type, String? merchant, {required bool isInte
     }
   }
   final transfer = type == TxType.transfer || type == TxType.bifast;
-  return transfer && !isInternal ? 'Transfer' : null;
+  return transfer && !isInternal ? transferKey : null;
 }

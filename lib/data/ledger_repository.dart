@@ -20,6 +20,17 @@ abstract class LedgerRepository {
   Future<void> setInternal(String id, bool value);
   Future<void> addMerchantRule(String pattern, String categoryId);
   Future<List<MerchantRule>> merchantRules();
+  /// Menyimpan aturan saja, tanpa mengubah transaksi (untuk "Urungkan").
+  Future<void> saveRule(String pattern, String categoryId);
+  /// Transaksi yang ada tidak diubah.
+  Future<void> deleteRule(String pattern);
+  /// Mengembalikan id kategori baru.
+  Future<String> createCategory(
+      {required String name, required String icon, required String color});
+  Future<void> updateCategory(String id,
+      {required String name, required String icon, required String color});
+  /// Transaksi dan aturannya pindah ke [moveTo]; anggarannya ikut terhapus.
+  Future<void> deleteCategory(String id, String moveTo);
   /// Aturan disimpan dulu: bila barisnya gagal, sinkron berikutnya menyusulkan.
   Future<void> assignCategory(CategoryChange change);
   /// Hanya baris yang kategorinya masih seperti yang dipasang [assignCategory].
@@ -68,7 +79,7 @@ class SupabaseLedgerRepository implements LedgerRepository {
   Future<List<Category>> categories() async {
     final rows = await _db
         .from('categories')
-        .select('id, name, icon, color')
+        .select('id, name, icon, color, system_key')
         .eq('user_id', userId)
         .order('created_at', ascending: true)
         .order('name', ascending: true);
@@ -117,14 +128,15 @@ class SupabaseLedgerRepository implements LedgerRepository {
   @override
   Future<void> addMerchantRule(String pattern, String categoryId) async {
     final key = ruleKey(pattern);
-    await _saveRule(key, categoryId);
+    await saveRule(key, categoryId);
     await _sync.setAutoCategory([
       for (final t in await _autoMerchants())
         if (ruleKey(t.merchant) == key) t.id
     ], categoryId);
   }
 
-  Future<void> _saveRule(String pattern, String categoryId) => _db.from('merchant_rules').upsert(
+  @override
+  Future<void> saveRule(String pattern, String categoryId) => _db.from('merchant_rules').upsert(
       {'user_id': userId, 'pattern': pattern, 'category_id': categoryId},
       onConflict: 'user_id,pattern');
 
@@ -132,9 +144,37 @@ class SupabaseLedgerRepository implements LedgerRepository {
   Future<List<MerchantRule>> merchantRules() => _sync.merchantRules();
 
   @override
+  Future<void> deleteRule(String pattern) =>
+      _db.from('merchant_rules').delete().eq('user_id', userId).eq('pattern', pattern);
+
+  @override
+  Future<String> createCategory(
+      {required String name, required String icon, required String color}) async {
+    final row = await _db
+        .from('categories')
+        .insert({'user_id': userId, 'name': name, 'icon': icon, 'color': color})
+        .select('id')
+        .single();
+    return row['id'] as String;
+  }
+
+  @override
+  Future<void> updateCategory(String id,
+          {required String name, required String icon, required String color}) =>
+      _db
+          .from('categories')
+          .update({'name': name, 'icon': icon, 'color': color})
+          .eq('id', id)
+          .eq('user_id', userId);
+
+  @override
+  Future<void> deleteCategory(String id, String moveTo) =>
+      _db.rpc('delete_category', params: {'category': id, 'move_to': moveTo});
+
+  @override
   Future<void> assignCategory(CategoryChange change) async {
     final pattern = change.pattern;
-    if (pattern != null) await _saveRule(pattern, change.categoryId);
+    if (pattern != null) await saveRule(pattern, change.categoryId);
     final ids = [for (final r in change.rows) r.id];
     for (var i = 0; i < ids.length; i += 100) {
       await _db
@@ -153,9 +193,9 @@ class SupabaseLedgerRepository implements LedgerRepository {
   Future<void> undoCategory(CategoryChange change) async {
     if (change.pattern case final pattern?) {
       if (change.previousRule case final previous?) {
-        await _saveRule(pattern, previous);
+        await saveRule(pattern, previous);
       } else {
-        await _db.from('merchant_rules').delete().eq('user_id', userId).eq('pattern', pattern);
+        await deleteRule(pattern);
       }
     }
     final before = <(String?, String), List<String>>{};

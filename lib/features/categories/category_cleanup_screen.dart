@@ -12,9 +12,9 @@ import '../../data/categorizer.dart';
 import '../../data/category_cleanup.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
-import '../../sync/category_rule.dart';
 import '../../sync/sync_controller.dart';
 import '../budget/budget_section.dart' show keepAmounts;
+import 'category_form.dart';
 
 /// [ledger] diteruskan: rute baru tidak melihat provider milik layar utama.
 /// Sync ikut diteruskan untuk tarik-untuk-sinkron.
@@ -193,10 +193,9 @@ class _CategoryCleanupScreenState extends State<CategoryCleanupScreen> {
         '${Fmt.rupiah(amount)} di ${waiting.length} nama belum punya kategori');
     final categories = [
       for (final c in ledger.categories)
-        if (c.name != fallbackCategory) c
+        if (!c.isFallback) c
     ];
-    final fallback =
-        ledger.categories.where((c) => c.name == fallbackCategory).firstOrNull?.id;
+    final fallback = systemCategory(ledger.categories, fallbackKey)?.id;
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -233,6 +232,11 @@ class _CategoryCleanupScreenState extends State<CategoryCleanupScreen> {
                 categories: categories,
                 onOpen: () => setState(() => _open = g.key),
                 onCategory: (id) => _assign(g, id),
+                // Sekali ketuk tetap berlaku: kategori baru langsung dipakai nama ini.
+                onCreate: () async {
+                  final id = await showNewCategory(context, ledger);
+                  if (id != null && mounted) await _assign(g, id);
+                },
                 onKeep: fallback == null ? null : () => _assign(g, fallback),
               ),
             ),
@@ -317,6 +321,7 @@ class _NameCard extends StatelessWidget {
     required this.categories,
     required this.onOpen,
     required this.onCategory,
+    required this.onCreate,
     required this.onKeep,
   });
 
@@ -325,6 +330,7 @@ class _NameCard extends StatelessWidget {
   final List<Category> categories;
   final VoidCallback onOpen;
   final ValueChanged<String> onCategory;
+  final VoidCallback onCreate;
   final VoidCallback? onKeep;
 
   @override
@@ -413,7 +419,10 @@ class _NameCard extends StatelessWidget {
                         ),
                       const SizedBox(height: 8),
                       CategoryPicker(
-                          categories: categories, selected: null, onSelected: onCategory),
+                          categories: categories,
+                          selected: null,
+                          onSelected: onCategory,
+                          onCreate: onCreate),
                       if (onKeep != null)
                         TextButton(
                           style: TextButton.styleFrom(
