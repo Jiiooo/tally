@@ -33,9 +33,13 @@ Object firstError(Object e) {
 /// Error yang akan terulang untuk email yang sama. Selain ini (jaringan, 5xx,
 /// kuota, izin, skema database) checkpoint ditahan agar email dicoba lagi.
 bool isPermanentMessageError(Object e) => switch (e) {
-      // SQLSTATE 22 = data tidak sah, 23 = melanggar constraint.
-      PostgrestException(:final code) =>
-        code != null && code.length == 5 && (code.startsWith('22') || code.startsWith('23')),
+      // SQLSTATE 22 = data tidak sah, 23 = melanggar constraint. Kecuali 23503
+      // (rujukan hilang): kategori dihapus selagi sinkron berjalan; run
+      // berikutnya membaca kategori yang baru.
+      PostgrestException(:final code) => code != null &&
+          code.length == 5 &&
+          code != '23503' &&
+          (code.startsWith('22') || code.startsWith('23')),
       DetailedApiRequestError(:final status) =>
         status != null && status >= 400 && status < 500 && !const {401, 403, 429}.contains(status),
       _ => !isAuthError(e) && !_isNetworkError(e),

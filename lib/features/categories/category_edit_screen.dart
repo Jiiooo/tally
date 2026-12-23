@@ -224,13 +224,19 @@ class _DeleteDialogState extends State<_DeleteDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final rules = widget.rules == null ? 'semua aturan otomatisnya' : '${widget.rules} aturan otomatis';
+    final rules =
+        widget.rules == null ? 'semua aturan otomatisnya' : '${widget.rules} aturan otomatis';
+    // Aturan ke "Lainnya" berarti "Tetap Lainnya", jadi di sana aturan dihapus.
+    final toFallback = widget.targets.any((c) => c.id == _target && c.isFallback);
+    final moved = toFallback
+        ? '${widget.transactions} transaksi dipindah dan $rules dihapus; namanya muncul '
+            'lagi di Rapikan kategori.'
+        : '${widget.transactions} transaksi dan $rules dipindah.';
     return AlertDialog(
       scrollable: true,
       title: Text('Hapus ${widget.category.name}?'),
       content: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('${widget.transactions} transaksi dan $rules dipindah. '
-            'Anggaran kategori ini, bila ada, ikut dihapus. Tidak bisa diurungkan.'),
+        Text('$moved Anggaran kategori ini, bila ada, ikut dihapus. Tidak bisa diurungkan.'),
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           initialValue: _target,

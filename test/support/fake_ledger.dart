@@ -221,6 +221,7 @@ class FakeLedger implements LedgerRepository {
   @override
   Future<void> deleteCategory(String id, String moveTo) async {
     _write('deleteCategory $id $moveTo');
+    final dropRules = cats.any((c) => c.id == moveTo && c.isFallback);
     cats = [
       for (final c in cats)
         if (c.id != id) c
@@ -230,7 +231,7 @@ class FakeLedger implements LedgerRepository {
         t.categoryId == id ? _recategorized(t, moveTo, t.categorySource) : t
     ];
     for (final r in [...rules]) {
-      if (r.categoryId == id) _setRule(r.pattern, moveTo);
+      if (r.categoryId == id) _setRule(r.pattern, dropRules ? null : moveTo);
     }
     limits.remove(id);
   }

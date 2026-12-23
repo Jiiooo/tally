@@ -265,7 +265,8 @@ void main() {
   for (final scale in [1.0, 1.3]) {
     testWidgets('360dp, teks ${scale}x: tanpa overflow, target 48dp, gambar layar', (tester) async {
       Future<void> shot(String name) async {
-        if (scale != 1.0) return;
+        // Berkas terlacak hanya ditulis ulang atas permintaan.
+        if (scale != 1.0 || Platform.environment['TALLY_SHOTS'] != '1') return;
         final render = boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
         await tester.runAsync(() async {
           final image = await render.toImage(pixelRatio: 2);

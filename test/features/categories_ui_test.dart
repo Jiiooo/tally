@@ -11,6 +11,7 @@ import 'package:expense_tracker/features/dashboard/dashboard_screen.dart';
 import 'package:expense_tracker/features/manual/manual_form_sheet.dart';
 import 'package:expense_tracker/features/transactions/swipe_category.dart';
 import 'package:expense_tracker/features/transactions/transaction_detail_sheet.dart';
+import 'package:expense_tracker/features/transactions/transactions_screen.dart';
 import 'package:expense_tracker/sync/sync_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -148,12 +149,25 @@ void main() {
     repo.rules.add((pattern: 'toko rekaan', categoryId: 'shop'));
     await pump(tester, CategoryEditScreen(ledger: ledger, id: 'shop'));
     await tap(tester, find.text('Hapus kategori'));
-    expect(find.textContaining('2 transaksi dan 1 aturan otomatis'), findsOneWidget);
+    // Tujuan bawaan "Lainnya": aturan dihapus.
+    expect(find.textContaining('2 transaksi dipindah dan 1 aturan otomatis dihapus'),
+        findsOneWidget);
     expect(find.textContaining('Anggaran'), findsOneWidget);
     await tap(tester, find.byType(DropdownButtonFormField<String>));
     await tap(tester, find.text('Makan & Minum').last);
+    expect(find.textContaining('2 transaksi dan 1 aturan otomatis dipindah'), findsOneWidget);
     await tap(tester, find.widgetWithText(TextButton, 'Hapus'));
     expect(repo.calls, ['deleteCategory shop food']);
+  });
+
+  testWidgets('Transaksi: filter kategori yang dihapus dilepas', (tester) async {
+    await pump(tester, const Scaffold(body: TransactionsScreen()));
+    await tap(tester, find.text('Semua kategori'));
+    await tap(tester, find.widgetWithText(MenuItemButton, 'Belanja'));
+    await ledger.deleteCategory('shop', 'food');
+    await tester.pumpAndSettle();
+    expect(find.text('Semua kategori'), findsOneWidget);
+    expect(find.text('Tanpa kategori'), findsNothing);
   });
 
   testWidgets('aturan: pindah dan hapus, keduanya bisa diurungkan', (tester) async {

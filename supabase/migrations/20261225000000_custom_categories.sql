@@ -64,7 +64,9 @@ create policy "categories_delete_own" on public.categories
   using (user_id = (select auth.uid()) and system_key is distinct from 'other');
 
 -- Pindahkan transaksi (category_source tetap) dan aturan, lalu hapus kategori;
--- anggarannya ikut lewat cascade. Satu transaksi database.
+-- anggarannya ikut lewat cascade. Satu transaksi database. Bila tujuannya
+-- "Lainnya", aturannya tidak dipindah (aturan ke Lainnya berarti "Tetap
+-- Lainnya") tetapi ikut terhapus lewat cascade.
 create function public.delete_category(category uuid, move_to uuid)
 returns void
 language plpgsql
@@ -74,6 +76,7 @@ as $$
 declare
   caller constant uuid := auth.uid();
   found_key text;
+  target_key text;
 begin
   if caller is null then
     raise exception 'harus masuk untuk menghapus kategori' using errcode = '42501';
@@ -96,8 +99,12 @@ begin
   end if;
   update public.transactions t set category_id = move_to
     where t.category_id = category and t.user_id = caller;
-  update public.merchant_rules r set category_id = move_to
-    where r.category_id = category and r.user_id = caller;
+  select c.system_key into target_key from public.categories c
+    where c.id = move_to and c.user_id = caller;
+  if target_key is distinct from 'other' then
+    update public.merchant_rules r set category_id = move_to
+      where r.category_id = category and r.user_id = caller;
+  end if;
   delete from public.categories c where c.id = category and c.user_id = caller;
 end;
 $$;

@@ -265,14 +265,29 @@ class LedgerController extends ChangeNotifier {
         _categoryError);
   }
 
+  /// Aturannya ikut pindah, kecuali tujuannya "Lainnya": aturan ke sana berarti
+  /// "Tetap Lainnya", jadi aturannya dihapus agar namanya tampil lagi.
   Future<String?> deleteCategory(String id, String moveTo) => _queued(() => _write(() async {
+        final dropRules = category(moveTo)?.isFallback ?? false;
         await repository.deleteCategory(id, moveTo);
+        // Diterapkan juga di sini: bila muat ulang gagal, yang sudah hilang tidak
+        // tetap bisa dipilih.
+        categories = [
+          for (final c in categories)
+            if (c.id != id) c
+        ];
+        budgets = {...budgets}..remove(id);
+        _all = [
+          for (final t in _all)
+            t.categoryId == id ? t.withCategory(moveTo, t.categorySource) : t
+        ];
         // Juga bila muat ulang aturan gagal, tidak ada aturan yang menunjuk yang sudah hilang.
         _rules = _rules == null
             ? null
             : [
                 for (final r in _rules!)
-                  r.categoryId == id ? (pattern: r.pattern, categoryId: moveTo) : r
+                  if (!dropRules || r.categoryId != id)
+                    r.categoryId == id ? (pattern: r.pattern, categoryId: moveTo) : r
               ];
       }));
 

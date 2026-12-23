@@ -58,11 +58,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     // Filter yang sumbernya sudah tidak punya transaksi (dihapus) dilepas.
     final bank = sources.contains(_bank) ? _bank : null;
     final allSources = sources.every((b) => b.isBank) ? 'Semua bank' : 'Semua sumber';
+    // Sama untuk kategori yang sudah dihapus.
+    final categoryId = ledger.category(_categoryId)?.id;
     final shown = [
       for (final t in ledger.transactions)
         if ((month == _allMonths || sameMonth(t.occurredAt, month)) &&
             (bank == null || t.bank == bank) &&
-            (_categoryId == null || t.categoryId == _categoryId) &&
+            (categoryId == null || t.categoryId == categoryId) &&
             (query.isEmpty || t.title.toLowerCase().contains(query)))
           t
     ];
@@ -87,7 +89,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       for (final t in ledger.transactions) DateTime(t.occurredAt.year, t.occurredAt.month),
     }.toList()
       ..sort((a, b) => b.compareTo(a));
-    final filtered = bank != null || _categoryId != null || query.isNotEmpty;
+    final filtered = bank != null || categoryId != null || query.isNotEmpty;
 
     return ListView.builder(
       padding: EdgeInsets.only(bottom: 88 + MediaQuery.paddingOf(context).bottom),
@@ -133,13 +135,13 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   onSelected: (b) => setState(() => _bank = b),
                 ),
                 _FilterMenu<String?>(
-                  label: _categoryId == null
+                  label: categoryId == null
                       ? 'Semua kategori'
-                      : categoryName(ledger.category(_categoryId)),
+                      : categoryName(ledger.category(categoryId)),
                   values: [null, for (final c in ledger.categories) c.id],
                   labelOf: (id) =>
                       id == null ? 'Semua kategori' : categoryName(ledger.category(id)),
-                  active: _categoryId != null,
+                  active: categoryId != null,
                   onSelected: (id) => setState(() => _categoryId = id),
                 ),
               ]),

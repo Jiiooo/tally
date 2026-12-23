@@ -142,6 +142,8 @@ void main() {
       expect(sql, contains(statement));
     }
     expect(sql, isNot(contains('category_source =')));
+    // Tujuan "Lainnya": aturan tidak dipindah, jadi terhapus lewat cascade.
+    expect(sql, contains("if target_key is distinct from 'other' then\n    update public.merchant_rules"));
   });
 
   test('clip memotong per code point', () {

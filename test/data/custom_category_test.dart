@@ -127,6 +127,24 @@ void main() {
     });
   });
 
+  test('hapus ke Lainnya: aturan dihapus, namanya muncul lagi di Rapikan kategori', () async {
+    await use([row('1', 'Gerai Contoh', 'jalan')]);
+    repo.rules.add((pattern: 'gerai contoh', categoryId: 'jalan'));
+    await ledger.load();
+    expect(await ledger.deleteCategory('jalan', 'other'), isNull);
+    expect(repo.rules, isEmpty);
+    expect(ledger.rulesFor('other'), isEmpty);
+    expect(ledger.cleanup.groups.single.key, 'gerai contoh');
+  });
+
+  test('muat ulang gagal sesudah hapus: tetap hilang dari layar', () async {
+    await use([row('1', 'Gerai Contoh', 'jalan')]);
+    repo.readError = StateError('jaringan');
+    expect(await ledger.deleteCategory('jalan', 'shop'), isNull);
+    expect(ledger.category('jalan'), isNull);
+    expect(ledger.transactions.single.categoryId, 'shop');
+  });
+
   group('aturan', () {
     const rule = (pattern: 'gerai contoh', categoryId: 'shop');
 

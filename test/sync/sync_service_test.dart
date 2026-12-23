@@ -359,6 +359,8 @@ void main() {
     for (final error in <Object>[
       const PostgrestException(message: 'x', code: '503'),
       const PostgrestException(message: 'x', code: 'PGRST204'),
+      // Kategori dihapus di tengah sinkron.
+      const PostgrestException(message: 'x', code: '23503'),
       const SocketException('x'),
     ]) {
       repo.insertError = error;
