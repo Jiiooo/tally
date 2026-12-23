@@ -34,7 +34,7 @@ class SyncSection extends StatelessWidget {
         ),
         if (c.autoRunning) ...[
           const SizedBox(height: 8),
-          const Text('Sinkron otomatis sedang berjalan…'),
+          const Text('Sedang mengambil email baru…'),
         ],
         if (result != null && !c.busy) ...[
           const SizedBox(height: 12),

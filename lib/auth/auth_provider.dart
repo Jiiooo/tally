@@ -2,17 +2,25 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../background/background_controller.dart';
+import '../background/isolate_lock.dart';
+import '../core/env.dart';
 import '../gmail/gmail_client.dart';
 import '../sync/errors.dart';
 import 'google_sign_in_init.dart';
 import 'registration.dart';
+import 'session_store.dart';
 
 /// Pola Pod Tracker (google_sign_in v7 + signInWithIdToken, Masuk dan Daftar
 /// terpisah), tetapi client ID dibaca dari --dart-define. Penanda terdaftar:
 /// metadata `registration_complete` (lihat registration.dart).
 class AuthProvider extends ChangeNotifier {
   AuthProvider() {
-    _sub = Supabase.instance.client.auth.onAuthStateChange.listen((_) => notifyListeners());
+    _sub = Supabase.instance.client.auth.onAuthStateChange.listen((change) {
+      // Juga bila Supabase sendiri yang mengeluarkan (sesi dicabut dari server).
+      if (change.event == AuthChangeEvent.signedOut) stopBackgroundWork();
+      notifyListeners();
+    });
   }
 
   late final dynamic _sub;
@@ -110,7 +118,15 @@ class AuthProvider extends ChangeNotifier {
       }
     }
 
-    await step(_supabase.auth.signOut);
+    await step(stopBackgroundWork);
+    // Menunggu refresh latar yang sedang berjalan, agar tidak menulis sesi lagi.
+    final release = await IsolateLock.session.acquire(wait: const Duration(seconds: 25));
+    try {
+      await step(_supabase.auth.signOut);
+      await step(SessionStore(supabaseSessionKey(Env.supabaseUrl)).remove);
+    } finally {
+      release?.call();
+    }
     await step(() async {
       await ensureGoogleSignInInitialized();
       await GoogleSignIn.instance.signOut();

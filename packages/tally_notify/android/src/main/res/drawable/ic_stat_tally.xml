@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikon status bar: garis tally satu warna, sama dengan TallyMarkPainter. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:pathData="M29,18 L29,82 M43,18 L43,82 M57,18 L57,82 M71,18 L71,82 M13,70 L87,30"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="8" android:strokeLineCap="round" />
+</vector>

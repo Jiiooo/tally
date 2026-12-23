@@ -22,6 +22,14 @@ bool _isNetworkError(Object e) =>
     e is ClientException ||
     e is AuthRetryableFetchException;
 
+/// Error asli dari `(a, b, c).wait`; selain itu [e] apa adanya.
+Object firstError(Object e) {
+  if (e is! ParallelWaitError) return e;
+  final errors = e.errors;
+  if (errors is! (AsyncError?, AsyncError?, AsyncError?)) return e;
+  return (errors.$1 ?? errors.$2 ?? errors.$3)?.error ?? e;
+}
+
 /// Error yang akan terulang untuk email yang sama. Selain ini (jaringan, 5xx,
 /// kuota, izin, skema database) checkpoint ditahan agar email dicoba lagi.
 bool isPermanentMessageError(Object e) => switch (e) {

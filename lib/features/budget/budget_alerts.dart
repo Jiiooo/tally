@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../background/app_presence.dart';
 import '../../core/category_style.dart';
 import '../../data/budget.dart';
-import '../../data/dashboard_stats.dart';
+import '../../data/budget_watch.dart';
 import '../../data/ledger_controller.dart';
 
 /// Snackbar singkat saat simpan, catat cepat, ganti kategori, atau sinkron
@@ -22,10 +22,7 @@ class BudgetAlerts extends StatefulWidget {
 
 class _BudgetAlertsState extends State<BudgetAlerts> {
   late final LedgerController _ledger;
-
-  /// Pemakaian per kategori (sen) pada data sebelumnya; null sebelum muat pertama.
-  Map<String, int>? _before;
-  DateTime? _month;
+  late final _watch = BudgetWatch(widget.userId);
 
   /// Berurutan, agar dua perubahan cepat tidak saling menimpa catatan.
   Future<void> _queue = Future.value();
@@ -44,36 +41,32 @@ class _BudgetAlertsState extends State<BudgetAlerts> {
   }
 
   void _check() {
-    if (!_ledger.loaded) return;
+    // Anggaran yang tidak terbaca tidak boleh menggeser titik awal.
+    if (!_ledger.loaded || !_ledger.budgetsAvailable) return;
+    final transactions = _ledger.transactions;
+    final budgets = _ledger.budgets;
     final now = _ledger.now();
-    final month = DateTime(now.year, now.month);
-    final categories = MonthStats.of(_ledger.transactions, month, today: now).categories;
-    // Bulan berganti saat aplikasi terbuka: bulan baru mulai dari nol.
-    final before = _before == null || _month == month ? _before : const <String, int>{};
-    _before = spentCents(categories);
-    _month = month;
-    if (before == null || _ledger.budgets.isEmpty) return;
-    final statuses = [
-      for (final s in budgetStatuses(_ledger.budgets, categories))
-        if (_ledger.category(s.categoryId) != null) s,
-    ];
-    _queue = _queue.then((_) => _announce(before, statuses, month)).catchError((Object e) {
-      // Angkanya tetap terlihat di Ringkasan; cukup lewati pemberitahuannya.
-      debugPrint('pemberitahuan anggaran gagal: ${e.runtimeType}');
-    });
+    _queue = _queue
+        .then(
+          (_) => _watch.evaluate(
+            transactions: transactions,
+            budgets: budgets,
+            known: (id) => _ledger.category(id) != null,
+            now: now,
+            deliver: _announce,
+          ),
+        )
+        .catchError((Object e) {
+          // Angkanya tetap terlihat di Ringkasan; cukup lewati pemberitahuannya.
+          debugPrint('pemberitahuan anggaran gagal: ${e.runtimeType}');
+        });
   }
 
-  Future<void> _announce(
-    Map<String, int> before,
-    List<BudgetStatus> statuses,
-    DateTime month,
-  ) async {
-    final prefs = await SharedPreferences.getInstance();
-    final key = 'budget_alerts_${widget.userId}';
-    final shown = {...?prefs.getStringList(key)};
-    final crossed = newlyCrossed(before: before, after: statuses, month: month, shown: shown);
-    if (crossed.alerts.isEmpty || !mounted) return;
-    final message = budgetAlertMessage(crossed.alerts, (id) => categoryName(_ledger.category(id)));
+  Future<bool> _announce(List<BudgetAlert> alerts) async {
+    // Tersembunyi: snackbar tidak terlihat. Jangan dicatat sebagai sudah diberitahukan;
+    // sync saat kembali, atau run latar, yang memberi tahu.
+    if (!mounted || !AppPresence.isVisible(WidgetsBinding.instance.lifecycleState)) return false;
+    final message = budgetAlertMessage(alerts, (id) => categoryName(_ledger.category(id)));
     // Sesudah frame: aksi pemicunya (mis. ganti kategori) lebih dulu menutup dan
     // menampilkan snackbar-nya sendiri, yang ini mengantre di belakangnya.
     WidgetsBinding.instance
@@ -82,9 +75,7 @@ class _BudgetAlertsState extends State<BudgetAlerts> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       })
       ..ensureVisualUpdate();
-    // Catatan bulan lalu dibuang.
-    final prefix = '${budgetMonthKey(month)}|';
-    await prefs.setStringList(key, [...shown.where((k) => k.startsWith(prefix)), ...crossed.keys]);
+    return true;
   }
 
   @override

@@ -21,6 +21,7 @@ import '../budget/budget_section.dart';
 import '../quick_entry/quick_add_menu.dart';
 import '../quick_entry/quick_text_field.dart';
 import '../transactions/transaction_tile.dart';
+import 'background_offer.dart';
 import 'card_stack.dart';
 import 'daily_bars.dart';
 
@@ -93,6 +94,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 QuickTextField(ledger: ledger),
                 const Expanded(
                   child: CustomScrollView(slivers: [
+                    // Ikut digulir, agar tidak meluap di layar pendek atau huruf besar.
+                    SliverToBoxAdapter(child: BackgroundOffer()),
                     SliverFillRemaining(
                       hasScrollBody: false,
                       child: EmptyState(
@@ -140,6 +143,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               padding: EdgeInsets.only(bottom: 96 + MediaQuery.paddingOf(context).bottom),
               children: [
                 QuickTextField(ledger: ledger),
+                const BackgroundOffer(),
                 _MonthSwitcher(
                   month: month,
                   onPrevious: month.isAfter(oldest) ? () => shift(-1) : null,

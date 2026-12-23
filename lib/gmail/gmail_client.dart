@@ -1,5 +1,10 @@
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart'
+    show
+        AuthorizationRequestDetails,
+        ClientAuthorizationTokensForScopesParameters,
+        GoogleSignInPlatform;
 import 'package:googleapis/gmail/v1.dart';
 import 'package:googleapis_auth/googleapis_auth.dart' show AuthClient;
 
@@ -34,6 +39,27 @@ class GmailClient {
     if (authz == null && interactive) authz = await auth.authorizeScopes(scopes);
     if (authz == null) return null;
     return GmailClient._(authz.authClient(scopes: scopes), authz.accessToken);
+  }
+
+  /// Untuk sync latar: tanpa Activity dan tanpa dialog. [email] disebut agar di
+  /// HP dengan beberapa akun Google yang diminta tepat akun Tally. null = izin
+  /// belum ada.
+  static Future<GmailClient?> connectInBackground(String email) async {
+    await ensureGoogleSignInInitialized();
+    const scopes = [gmailReadonlyScope];
+    final tokens = await GoogleSignInPlatform.instance.clientAuthorizationTokensForScopes(
+      ClientAuthorizationTokensForScopesParameters(
+        request: AuthorizationRequestDetails(
+          scopes: scopes,
+          userId: null,
+          email: email,
+          promptIfUnauthorized: false,
+        ),
+      ),
+    );
+    if (tokens == null) return null;
+    final authz = GoogleSignInClientAuthorization(accessToken: tokens.accessToken);
+    return GmailClient._(authz.authClient(scopes: scopes), tokens.accessToken);
   }
 
   /// Cabut izin akun sekarang, lalu minta user memilih akun lain.

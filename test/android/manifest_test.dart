@@ -48,6 +48,35 @@ void main() {
     expect(activity, contains('catch (_: ActivityNotFoundException)'));
   });
 
+  test(
+    'sinkron latar: tanpa layanan latar depan, alarm persis, atau minta pengecualian baterai',
+    () {
+      final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+      for (final p in ['FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_SHORT_SERVICE']) {
+        expect(manifest, contains('android.permission.$p" tools:node="remove"'));
+      }
+      expect(manifest, isNot(contains('REQUEST_IGNORE_BATTERY_OPTIMIZATIONS')));
+      expect(manifest, isNot(contains('SCHEDULE_EXACT_ALARM')));
+      final plugin = File('packages/tally_notify/android/src/main/AndroidManifest.xml')
+          .readAsStringSync();
+      expect('uses-permission'.allMatches(plugin), hasLength(1));
+      expect(plugin, contains('android.permission.POST_NOTIFICATIONS'));
+    },
+  );
+
+  test('notifikasi: layar kunci tanpa isi, tidak diteruskan, ketukan tidak bisa diubah', () {
+    final kotlin = File(
+      'packages/tally_notify/android/src/main/kotlin/com/jiiooo/tally_notify/TallyNotifyPlugin.kt',
+    ).readAsStringSync();
+    expect(kotlin, contains('setVisibility(Notification.VISIBILITY_PRIVATE)'));
+    expect(kotlin, contains('setPublicVersion(public)'));
+    expect(kotlin, contains('val public = builder(channelId, publicTitle, tap).build()'));
+    expect(kotlin, contains('setLocalOnly(true)'));
+    expect(kotlin, contains('PendingIntent.FLAG_IMMUTABLE'));
+    expect(kotlin, contains('setComponent(launcher.component)'));
+    expect(kotlin, isNot(contains('Log.')));
+  });
+
   test('release tidak ditandatangani debug key', () {
     final gradle = File('android/app/build.gradle.kts').readAsStringSync();
     expect(gradle, isNot(contains('getByName("debug")')));

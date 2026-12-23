@@ -2,7 +2,7 @@
 
 Aplikasi Android (Flutter) pencatat pengeluaran non-tunai otomatis dari email notifikasi m-banking di Gmail. Rencana lengkap: [PLAN.md](PLAN.md). Desain: [DESIGN.md](DESIGN.md).
 
-Status: M1–M5 selesai (desain, scaffold, login, migrasi, Gmail client, parser, sync saat app dibuka + manual, UI Ringkasan, Transaksi, Perlu dicek, tambah manual, Pengaturan). Fixture parser di `test/fixtures/` berasal dari email asli dengan PII disamarkan.
+Status: M1–M5 selesai (desain, scaffold, login, migrasi, Gmail client, parser, sync saat app dibuka + manual, sinkron latar opsional dengan notifikasi, UI Ringkasan, Transaksi, Perlu dicek, tambah manual, Pengaturan). Fixture parser di `test/fixtures/` berasal dari email asli dengan PII disamarkan.
 
 ## Setup manual
 

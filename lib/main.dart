@@ -8,6 +8,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth/auth_provider.dart';
 import 'auth/login_screen.dart';
+import 'auth/session_guard.dart';
+import 'auth/session_store.dart';
+import 'background/app_presence.dart';
+import 'background/background_controller.dart';
 import 'core/app_shell.dart';
 import 'core/env.dart';
 import 'core/motion.dart';
@@ -23,8 +27,17 @@ Future<void> main() async {
   LicenseRegistry.addLicense(_fontLicenses);
   await initializeDateFormatting('id_ID');
   if (Env.isConfigured) {
-    // ignore: deprecated_member_use -- anon key legacy tetap valid; ganti ke publishableKey nanti.
-    await Supabase.initialize(url: Env.supabaseUrl, anonKey: Env.supabaseAnonKey);
+    AppPresence().start();
+    // Refresh token sekali pakai dan dipakai juga oleh sinkron latar: semua
+    // refresh lewat SessionGuard, di kunci penyimpanan yang sama seperti dulu.
+    final session = SessionStore(supabaseSessionKey(Env.supabaseUrl));
+    await Supabase.initialize(
+      url: Env.supabaseUrl,
+      // ignore: deprecated_member_use -- anon key legacy tetap valid; ganti ke publishableKey nanti.
+      anonKey: Env.supabaseAnonKey,
+      httpClient: SessionGuard(session),
+      authOptions: FlutterAuthClientOptions(localStorage: GuardedSessionStorage(session)),
+    );
   }
   runApp(ChangeNotifierProvider.value(
       value: await ThemeController.load(), child: const ExpenseTrackerApp()));
@@ -92,6 +105,8 @@ class _Gate extends StatelessWidget {
         ChangeNotifierProvider(
             create: (_) =>
                 LedgerController(SupabaseLedgerRepository(Supabase.instance.client, user.id))),
+        ChangeNotifierProvider(
+            lazy: false, create: (_) => BackgroundController(userId: user.id)..load()),
       ],
       child: BudgetAlerts(userId: user.id, child: const AppShell()),
     );

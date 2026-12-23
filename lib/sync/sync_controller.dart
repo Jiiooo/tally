@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../background/isolate_lock.dart';
 import '../data/transaction_repository.dart';
 import '../gmail/gmail_client.dart';
 import 'errors.dart';
@@ -14,6 +15,8 @@ class SyncController extends ChangeNotifier {
     this.ownerName,
     SyncService? service,
     Future<void> Function()? switchAccount,
+    this.lock,
+    this.lockWait = const Duration(minutes: 5),
   })  : _service = service ?? SyncService(repository: repository),
         _switchAccount = switchAccount ?? GmailClient.switchAccount;
 
@@ -23,8 +26,17 @@ class SyncController extends ChangeNotifier {
       repository: TransactionRepository(db, user.id),
       userEmail: user.email ?? '',
       ownerName: (meta?['full_name'] ?? meta?['name']) as String?,
+      lock: IsolateLock.sync,
     );
   }
+
+  /// Satu sinkron sekaligus, bersama run latar. null di tes yang tidak butuh.
+  final IsolateLock? lock;
+  final Duration lockWait;
+  static const busyMessage = 'Sinkron latar masih berjalan. Coba lagi sebentar.';
+
+  /// true setelah run manual terakhir berhasil.
+  bool syncedByHand = false;
 
   final TransactionRepository repository;
   final String userEmail;
@@ -66,9 +78,11 @@ class SyncController extends ChangeNotifier {
       _runningInteractive = next;
       _queued = false;
       _notify();
+      syncedByHand = false;
       try {
-        result = await _service.run(
-            userEmail: userEmail, ownerName: ownerName, interactive: next);
+        final done = result = await _run(next);
+        syncedByHand =
+            next && done.error == null && !done.needsAuth && done.accountMismatch == null;
       } finally {
         // Run yang gagal di tengah tetap bisa sudah menyimpan sebagian.
         dataVersion++;
@@ -79,6 +93,21 @@ class SyncController extends ChangeNotifier {
     busy = false;
     _runningInteractive = false;
     _notify();
+  }
+
+  Future<SyncResult> _run(bool interactive) async {
+    final release = await lock?.acquire(wait: lockWait);
+    // Dibuang selagi menunggu (keluar akun): jangan jalankan untuk akun lama.
+    if (lock != null && (release == null || _disposed)) {
+      release?.call();
+      return const SyncResult(error: busyMessage);
+    }
+    try {
+      return await _service.run(
+          userEmail: userEmail, ownerName: ownerName, interactive: interactive);
+    } finally {
+      release?.call();
+    }
   }
 
   Future<void> changeGmailAccount() async {

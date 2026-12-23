@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../background/background_controller.dart';
+import '../background/notices.dart';
 import '../data/ledger_controller.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/review/review_screen.dart';
@@ -54,6 +56,14 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
   int _dataVersion = 0;
   late final SyncController _sync;
   late final AppLifecycleListener _lifecycle;
+  BackgroundController? _background;
+
+  /// Ketukan notifikasi: tutup layar di atasnya, lalu buka tab tujuannya.
+  void _open(NoticeTarget target) {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    _select(target.index);
+  }
 
   @override
   void initState() {
@@ -63,8 +73,18 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
     final ledger = context.read<LedgerController>();
     sync.addListener(_onSync);
     final firstLoad = ledger.load();
-    _lifecycle = AppLifecycleListener(onResume: sync.sync, onHide: ledger.flushDeletes);
+    final background = _background = context.read<BackgroundController?>();
+    background?.notifier.onTap(_open);
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        background?.refresh();
+        sync.sync();
+      },
+      onHide: ledger.flushDeletes,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final launched = await background?.notifier.launchTarget();
+      if (launched != null) _open(launched);
       // Muat pertama dulu: bila sync mendahuluinya, email baru ikut jadi titik awal
       // pemberitahuan anggaran dan ambangnya tidak pernah diberitahukan.
       await firstLoad;
@@ -78,10 +98,12 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
     if (_sync.dataVersion == _dataVersion) return;
     _dataVersion = _sync.dataVersion;
     context.read<LedgerController>().load();
+    if (_sync.syncedByHand) _background?.syncedByHand();
   }
 
   @override
   void dispose() {
+    _background?.notifier.onTap(null);
     _sync.removeListener(_onSync);
     _lifecycle.dispose();
     _dockVisible.dispose();

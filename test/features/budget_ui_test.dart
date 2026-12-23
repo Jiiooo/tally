@@ -397,6 +397,25 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
+    testWidgets('aplikasi tersembunyi: belum dicatat, diberitahukan saat tampil lagi', (
+      tester,
+    ) async {
+      use(FakeLedger(items: [], limits: {'food': 100000}));
+      await pump(tester, app());
+      void to(AppLifecycleState s) => tester.binding.handleAppLifecycleStateChanged(s);
+      to(AppLifecycleState.inactive);
+      to(AppLifecycleState.hidden);
+      await spend(tester, 82000, 'a');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getStringList('budget_alerts_u1'), isNull);
+
+      to(AppLifecycleState.inactive);
+      to(AppLifecycleState.resumed);
+      await ledger.load();
+      await tester.pumpAndSettle();
+      expect(find.text('Makan & Minum sudah 82% dari anggaran'), findsOneWidget);
+    });
+
     testWidgets('tercatat di perangkat per akun: turun lalu naik tidak mengulang', (tester) async {
       use(FakeLedger(items: [], limits: {'food': 100000}));
       await pump(tester, app());

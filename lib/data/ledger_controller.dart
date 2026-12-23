@@ -81,7 +81,7 @@ class LedgerController extends ChangeNotifier {
       error = null;
     } catch (e) {
       if (generation != _generation) return;
-      error = describeError(e is ParallelWaitError ? _first(e) : e);
+      error = describeError(firstError(e));
     }
     _notify();
   }
@@ -94,11 +94,6 @@ class LedgerController extends ChangeNotifier {
       debugPrint('anggaran tidak terbaca: ${e.runtimeType}');
       return null;
     }
-  }
-
-  static Object _first(ParallelWaitError e) {
-    final errors = e.errors as (AsyncError?, AsyncError?, AsyncError?);
-    return (errors.$1 ?? errors.$2 ?? errors.$3)?.error ?? e;
   }
 
   /// Semua aksi tulis mengembalikan null bila sukses, atau pesan untuk UI.

@@ -1,0 +1,34 @@
+group = 'com.jiiooo.tally_notify'
+version = '1.0'
+
+apply plugin: 'com.android.library'
+
+// Sama dengan workmanager: proyek ini memakai android.builtInKotlin=false.
+def agpMajor = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.tokenize('.')[0] as int
+if (!(agpMajor >= 9 && project.findProperty('android.builtInKotlin')?.toString() != 'false')) {
+    apply plugin: 'kotlin-android'
+}
+
+android {
+    namespace = 'com.jiiooo.tally_notify'
+    compileSdk = 36
+
+    defaultConfig {
+        minSdkVersion 24
+    }
+
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}

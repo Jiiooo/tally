@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../auth/auth_provider.dart';
+import '../../background/background_controller.dart';
 import '../../core/motion.dart';
 import '../../core/tally_logo.dart';
 import '../../core/theme_controller.dart';
 import '../../data/ledger_controller.dart';
 import '../../sync/sync_controller.dart';
 import '../budget/budget_screen.dart';
+import 'background_section.dart';
 import 'sync_section.dart';
 import 'theme_section.dart';
 
@@ -38,6 +40,7 @@ class SettingsScreen extends StatelessWidget {
     final email = context.watch<SyncController>().userEmail;
     final theme = Theme.of(context);
     final themeController = context.watch<ThemeController?>();
+    final background = context.watch<BackgroundController?>();
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
       body: ListView(
@@ -70,6 +73,12 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 16),
           const Entrance(delay: 80, child: _Panel(children: [SyncSection()])),
           const SizedBox(height: 16),
+          if (background != null) ...[
+            Entrance(
+                delay: 120,
+                child: _Panel(children: [BackgroundSection(controller: background)])),
+            const SizedBox(height: 16),
+          ],
           Entrance(
             delay: 160,
             child: _Panel(children: [

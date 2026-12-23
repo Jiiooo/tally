@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Foto Struk dan Catat Suara; keduanya diminta saat fitur dipakai, bukan saat pertama dibuka. -->
     <uses-permission android:name="android.permission.CAMERA"/>
@@ -6,6 +7,9 @@
     <!-- Perangkat tanpa kamera atau mikrofon tetap bisa memasang aplikasi. -->
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <!-- workmanager menambahkan izin layanan latar depan; sinkron latar tidak memakainya. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE" tools:node="remove"/>
     <application
         android:label="Tally"
         android:name="${applicationName}"

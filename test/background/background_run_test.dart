@@ -1,0 +1,477 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:expense_tracker/auth/session_guard.dart';
+import 'package:expense_tracker/auth/session_store.dart';
+import 'package:expense_tracker/background/background_run.dart';
+import 'package:expense_tracker/background/background_state.dart';
+import 'package:expense_tracker/background/isolate_lock.dart';
+import 'package:expense_tracker/background/notices.dart';
+import 'package:expense_tracker/data/budget_watch.dart';
+import 'package:expense_tracker/data/models.dart';
+import 'package:expense_tracker/gmail/gmail_client.dart';
+import 'package:expense_tracker/parsers/bank_parser.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
+import '../support/auth_server.dart';
+import '../support/fake_background.dart';
+import '../support/fake_ledger.dart';
+import '../sync/sync_service_test.dart' show FakeGmail, FakeRepo;
+
+/// Baris yang disimpan sync langsung terlihat oleh pembacaan ledger.
+class _Repo extends FakeRepo {
+  _Repo(this.ledger);
+  final FakeLedger ledger;
+
+  @override
+  Future<bool> insertTransaction(
+    ParsedTransaction t, {
+    required String gmailMessageId,
+    required String? categoryId,
+    required bool isInternal,
+  }) async {
+    final added = await super.insertTransaction(
+      t,
+      gmailMessageId: gmailMessageId,
+      categoryId: categoryId,
+      isInternal: isInternal,
+    );
+    if (added) {
+      ledger.items = [
+        ...ledger.items,
+        Txn(
+          id: gmailMessageId,
+          bank: t.bank,
+          type: t.type,
+          amount: t.amount,
+          merchant: t.merchant,
+          occurredAt: t.occurredAt,
+          categoryId: 'food',
+          isInternal: isInternal,
+          direction: t.direction,
+        ),
+      ];
+    }
+    return added;
+  }
+
+  @override
+  Future<void> insertParseFailure({
+    required String gmailMessageId,
+    required String sender,
+    required String subject,
+    DateTime? receivedAt,
+  }) async {
+    ledger.failures = [
+      ...ledger.failures,
+      ParseFailure(
+        id: gmailMessageId,
+        gmailMessageId: gmailMessageId,
+        sender: sender,
+        subject: subject,
+      ),
+    ];
+  }
+}
+
+const _key = 'sb-uji-auth-token';
+
+/// Memberi tahu saat run sampai ke pembacaan anggaran.
+class _AskedLedger extends FakeLedger {
+  _AskedLedger() : super(items: []);
+  final asked = Completer<void>();
+
+  @override
+  Future<Map<String, double>> budgets() {
+    if (!asked.isCompleted) asked.complete();
+    return super.budgets();
+  }
+}
+
+void main() {
+  setUpAll(() => initializeDateFormatting('id_ID'));
+
+  const store = SessionStore(_key);
+  const state = BackgroundState();
+  var number = 0;
+
+  late AuthServer server;
+  late FakeLedger ledger;
+  late _Repo repo;
+  late FakeGmail gmail;
+  late FakeNotifier notifier;
+  late IsolateLock ui, syncLock, notifyLock, sessionLock;
+  late Future<GmailClient?> Function(String) connect;
+  late List<String> connected;
+  late List<String> tokens;
+  var closed = 0;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    number++;
+    ui = IsolateLock('uji.run.ui$number', probe: const Duration(seconds: 1));
+    syncLock = IsolateLock('uji.run.sync$number', probe: const Duration(seconds: 1));
+    notifyLock = IsolateLock('uji.run.notify$number', probe: const Duration(seconds: 1));
+    sessionLock = IsolateLock('uji.run.session$number');
+    server = AuthServer();
+    ledger = FakeLedger(items: []);
+    repo = _Repo(ledger);
+    gmail = FakeGmail(['livin_qris']);
+    notifier = FakeNotifier();
+    connected = [];
+    tokens = [];
+    closed = 0;
+    connect = (email) async {
+      connected.add(email);
+      return gmail;
+    };
+    await store.write(server.sessionJson(0));
+    await state.bind('u1');
+    await state.setEnabled(true);
+    await state.setNotify(true);
+  });
+
+  BackgroundRun run({
+    Duration deadline = const Duration(minutes: 3),
+    DateTime Function()? now,
+    http.Client? refresher,
+  }) => BackgroundRun(
+    store: store,
+    refresher: refresher ?? SessionGuard(store, inner: server.client, lock: sessionLock),
+    supabaseUrl: 'https://uji.example.com',
+    anonKey: 'anon-uji',
+    open: (session) {
+      tokens.add(session.refreshToken!);
+      return (sync: repo, ledger: ledger, close: () async => closed++);
+    },
+    connect: (email) => connect(email),
+    notifier: notifier,
+    ui: ui,
+    syncLock: syncLock,
+    notifyLock: notifyLock,
+    deadline: deadline,
+    now: now,
+  );
+
+  Future<LastRun?> last() async => (await state.read('u1')).last;
+
+  Future<void> expectQuiet() async {
+    expect(connected, isEmpty);
+    expect(notifier.shown, isEmpty);
+    expect(server.calls, 0);
+    expect(await last(), isNull);
+  }
+
+  test('transaksi baru: tersimpan, satu notifikasi, hasil dicatat', () async {
+    expect(await run().run(), isTrue);
+    expect(connected, ['saya@example.com']);
+    expect(repo.transactions.keys, ['livin_qris']);
+    final notice = notifier.shown.single;
+    expect(notice.target, NoticeTarget.transactions);
+    expect(notice.title, startsWith('Rp '));
+    expect(notice.publicTitle, 'Ada transaksi baru');
+    expect(((await last())!.status, (await last())!.count), (RunStatus.ok, 1));
+    expect(closed, 1);
+    expect(await syncLock.isHeld(), isFalse);
+    // Token masih lama berlakunya: tidak di-refresh.
+    expect(server.calls, 0);
+  });
+
+  test('run berikutnya tanpa email baru: diam', () async {
+    await run().run();
+    notifier.shown.clear();
+    expect(await run().run(), isTrue);
+    expect(notifier.shown, isEmpty);
+    expect((await last())!.summary, 'Tidak ada transaksi baru');
+  });
+
+  test('email yang gagal dibaca: baris "perlu dicek" membuka Perlu dicek', () async {
+    gmail.emails
+      ..clear()
+      ..['x'] = const EmailMessage(
+        id: 'x',
+        sender: 'Livin <noreply.livin@bankmandiri.co.id>',
+        subject: 'Transfer Berhasil',
+        body: '',
+        to: ['saya@example.com'],
+        authResults: 'mx.google.com; dmarc=pass header.from=bankmandiri.co.id',
+      );
+    await run().run();
+    final notice = notifier.shown.single;
+    expect(notice.target, NoticeTarget.review);
+    expect(notice.title, '1 email perlu dicek');
+  });
+
+  test('sakelar notifikasi mati: tetap sinkron, tidak ada notifikasi', () async {
+    await state.setNotify(false);
+    await run().run();
+    expect(repo.transactions, hasLength(1));
+    expect(notifier.shown, isEmpty);
+    expect((await last())!.count, 1);
+  });
+
+  test('mati, akun lain, atau tanpa sesi: tidak melakukan apa pun', () async {
+    await state.setEnabled(false);
+    expect(await run().run(), isTrue);
+    await expectQuiet();
+
+    await state.setEnabled(true);
+    await store.write(server.sessionJson(0, user: 'u2'));
+    expect(await run().run(), isTrue);
+    await expectQuiet();
+
+    await store.remove();
+    expect(await run().run(), isTrue);
+    await expectQuiet();
+  });
+
+  test('aplikasi sedang tampil: dilewati; debug paksa tetap jalan', () async {
+    final release = await ui.acquire();
+    expect(await run().run(), isTrue);
+    await expectQuiet();
+    expect(await run().run(force: true), isTrue);
+    expect(repo.transactions, hasLength(1));
+    release!();
+  });
+
+  test('sinkron aplikasi sedang berjalan: dilewati', () async {
+    final release = await syncLock.acquire();
+    expect(await run().run(), isTrue);
+    await expectQuiet();
+    release!();
+  });
+
+  test('aplikasi dibuka di tengah run: tidak ada notifikasi di atasnya', () async {
+    void Function()? held;
+    connect = (email) async {
+      held = await ui.acquire();
+      return gmail;
+    };
+    await run().run();
+    expect(repo.transactions, hasLength(1));
+    expect(notifier.shown, isEmpty);
+    held!();
+  });
+
+  test('keluar akun di tengah run: tidak ada notifikasi dan tidak dicatat', () async {
+    connect = (email) async {
+      await state.clear();
+      await store.remove();
+      return gmail;
+    };
+    await run().run();
+    expect(notifier.shown, isEmpty);
+    expect(await last(), isNull);
+    expect(await state.owner(), isNull);
+  });
+
+  group('sesi', () {
+    test('token hampir habis: di-refresh sekali, disimpan, dipakai', () async {
+      await store.write(server.sessionJson(0, life: const Duration(minutes: 2)));
+      expect(await run().run(), isTrue);
+      expect(server.calls, 1);
+      expect(tokens, ['r1']);
+      expect((await store.session())!.refreshToken, 'r1');
+    });
+
+    test('akun berganti selagi refresh: akun baru tidak disinkronkan', () async {
+      await store.write(server.sessionJson(0, life: const Duration(minutes: 2)));
+      final other = server.sessionJson(9, user: 'u2');
+      final swapped = MockClient((_) async {
+        await store.write(other);
+        return http.Response(other, 200);
+      });
+      expect(await run(refresher: swapped).run(), isTrue);
+      expect(tokens, isEmpty);
+      expect(connected, isEmpty);
+      expect(repo.transactions, isEmpty);
+      expect(notifier.shown, isEmpty);
+    });
+
+    for (final status in [400, 401, 403]) {
+      test('refresh ditolak $status: berhenti diam, sesi tidak dihapus', () async {
+        await store.write(server.sessionJson(0, life: const Duration(minutes: 2)));
+        server.status = status;
+        expect(await run().run(), isTrue);
+        expect((await store.session())!.refreshToken, 'r0');
+        expect((await last())!.status, RunStatus.needsOpen);
+        expect(connected, isEmpty);
+        expect(notifier.shown, isEmpty);
+      });
+    }
+
+    for (final (name, set) in <(String, void Function(AuthServer))>[
+      ('jaringan putus', (s) => s.error = const SocketException('putus')),
+      ('server 503', (s) => s.status = 503),
+      ('dibatasi 429', (s) => s.status = 429),
+    ]) {
+      test('refresh gagal ($name): coba lagi nanti, sesi tetap', () async {
+        await store.write(server.sessionJson(0, life: const Duration(minutes: 2)));
+        set(server);
+        expect(await run().run(), isFalse);
+        expect((await store.session())!.refreshToken, 'r0');
+        expect((await last())!.status, RunStatus.problem);
+        expect(await syncLock.isHeld(), isFalse);
+      });
+    }
+  });
+
+  group('izin Gmail', () {
+    test('tidak ada izin: satu notifikasi saja sampai beres', () async {
+      connect = (email) async => null;
+      expect(await run().run(), isTrue);
+      expect(await run().run(), isTrue);
+      final notice = notifier.shown.single;
+      expect((notice.title, notice.target), (gmailNoticeTitle, NoticeTarget.settings));
+      expect((await last())!.status, RunStatus.needsGmail);
+
+      connect = (email) async => gmail;
+      await run().run();
+      connect = (email) async => null;
+      notifier.shown.clear();
+      await run().run();
+      expect(notifier.shown.single.title, gmailNoticeTitle);
+    });
+
+    test('akun Gmail berbeda: tidak ada yang disimpan, satu notifikasi', () async {
+      gmail.address = 'lain@example.com';
+      await run().run();
+      await run().run();
+      expect(repo.transactions, isEmpty);
+      expect(notifier.shown.single.body, contains('bukan akun Tally'));
+      expect((await last())!.status, RunStatus.mismatch);
+    });
+
+    test('gangguan Play Services: bukan "izin", dicoba lagi tanpa notifikasi', () async {
+      connect = (email) async =>
+          throw const GoogleSignInException(code: GoogleSignInExceptionCode.unknownError);
+      expect(await run().run(), isFalse);
+      expect(notifier.shown, isEmpty);
+      expect((await last())!.status, RunStatus.problem);
+    });
+  });
+
+  test('gagal jaringan saat mengambil email: false supaya di-back-off', () async {
+    gmail.brokenIds.add('livin_qris');
+    expect(await run().run(), isFalse);
+    expect((await last())!.status, RunStatus.problem);
+    expect(repo.synced, isNull);
+    gmail.brokenIds.clear();
+    expect(await run().run(), isTrue);
+    expect(repo.transactions, hasLength(1));
+  });
+
+  test('lewat batas waktu: tidak mengambil lagi, checkpoint tidak maju', () async {
+    var time = DateTime.now();
+    final r = run(
+      deadline: const Duration(minutes: 3),
+      now: () {
+        final value = time;
+        time = time.add(const Duration(minutes: 4));
+        return value;
+      },
+    );
+    expect(await r.run(), isFalse);
+    expect(gmail.fetched, 0);
+    expect(repo.synced, isNull);
+  });
+
+  test('ledger tidak terbaca: false, kunci dilepas, tidak ada detail di catatan', () async {
+    ledger.readError = const PostgrestException(message: 'rahasia 123456');
+    expect(await run().run(), isFalse);
+    final saved = await last();
+    expect(saved!.status, RunStatus.problem);
+    expect(saved.summary, 'Server sedang bermasalah. Coba lagi nanti.');
+    expect(await syncLock.isHeld(), isFalse);
+    expect(closed, 1);
+  });
+
+  test('keluar akun selagi anggaran diunduh: tidak menunggu, tidak ada notifikasi', () async {
+    final slow = _AskedLedger()..budgetGate = Completer<void>();
+    ledger = slow;
+    repo = _Repo(slow);
+    final running = run().run();
+    await slow.asked.future;
+    expect(await notifyLock.isHeld(), isFalse);
+    await state.clear();
+    await store.remove();
+    slow.budgetGate!.complete();
+    await running;
+    expect(notifier.shown, isEmpty);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(BudgetWatch.baselineKey('u1')), isNull);
+  });
+
+  group('anggaran', () {
+    setUp(() => ledger.limits['food'] = 1000);
+
+    Iterable<Notice> budgetNotices() =>
+        notifier.shown.where((n) => n.channel == NoticeChannel.budget);
+
+    // Email contoh bertanggal tetap; "sekarang" diikutkan ke bulannya.
+    Future<DateTime> mailMonth() async {
+      await run().run(force: true);
+      final at = ledger.items.single.occurredAt;
+      ledger.items = [];
+      repo.transactions.clear();
+      repo.synced = null;
+      notifier.shown.clear();
+      SharedPreferences.setMockInitialValues({});
+      await store.write(server.sessionJson(0));
+      await state.bind('u1');
+      await state.setEnabled(true);
+      await state.setNotify(true);
+      return at;
+    }
+
+    Future<void> baseline(DateTime now) => const BudgetWatch('u1').evaluate(
+      transactions: const [],
+      budgets: ledger.limits,
+      known: (_) => true,
+      now: now,
+      deliver: (_) async => true,
+    );
+
+    test('ambang yang dilewati diberitahukan sekali', () async {
+      final now = await mailMonth();
+      await baseline(now);
+      await run(now: () => now.toUtc()).run();
+      await run(now: () => now.toUtc()).run();
+      final notice = budgetNotices().single;
+      expect(notice.target, NoticeTarget.dashboard);
+      expect(notice.body, contains('Makan & Minum'));
+      expect(notice.publicTitle, 'Ada kabar anggaran');
+    });
+
+    test('sudah diumumkan aplikasi: latar tidak mengulang', () async {
+      final now = await mailMonth();
+      await baseline(now);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(BudgetWatch.alertsKey('u1'), [
+        '${now.year}-${now.month.toString().padLeft(2, '0')}|food|80',
+        '${now.year}-${now.month.toString().padLeft(2, '0')}|food|100',
+      ]);
+      await run(now: () => now.toUtc()).run();
+      expect(budgetNotices(), isEmpty);
+    });
+
+    test('notifikasi ditolak HP: titik awal tidak digeser', () async {
+      final now = await mailMonth();
+      await baseline(now);
+      final before = (await SharedPreferences.getInstance()).getString(
+        BudgetWatch.baselineKey('u1'),
+      );
+      notifier.allowed = false;
+      await run(now: () => now.toUtc()).run();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(BudgetWatch.baselineKey('u1')), before);
+      expect(prefs.getStringList(BudgetWatch.alertsKey('u1')), isNull);
+    });
+  });
+}
