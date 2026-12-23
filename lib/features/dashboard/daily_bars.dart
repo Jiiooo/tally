@@ -8,7 +8,11 @@ import '../../core/formatters.dart';
 
 /// Batang pengeluaran harian yang tumbuh bertahap. Ketuk/geser untuk nominalnya.
 class DailyBars extends StatefulWidget {
-  const DailyBars({super.key, required this.values, required this.color, this.today});
+  const DailyBars(
+      {super.key, required this.values, required this.color, this.today, this.height = 128});
+
+  /// Tinggi batang, di luar ringkasan dan label tanggal.
+  final double height;
 
   final List<double> values;
   final Color color;
@@ -77,7 +81,7 @@ class _DailyBarsState extends State<DailyBars> with SingleTickerProviderStateMix
             onHorizontalDragUpdate: (d) => _pick(d.localPosition.dx, box.maxWidth),
             child: RepaintBoundary(
               child: CustomPaint(
-                size: Size(box.maxWidth, 128),
+                size: Size(box.maxWidth, widget.height),
                 painter: _BarsPainter(
                   values: values,
                   max: max <= 0 ? 1 : max,

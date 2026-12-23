@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 
 import '../auth/auth_provider.dart';
@@ -34,8 +35,40 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
   );
   late final _curve = CurvedAnimation(parent: _fade, curve: Curves.easeOutCubic);
 
+  /// Menu filter yang sedang terbuka di tab Transaksi.
+  MenuController? _menu;
+
+  void _menuChanged(MenuController menu, bool open) {
+    void apply() {
+      if (!mounted || (!open && _menu != menu)) return;
+      setState(() => _menu = open ? menu : null);
+    }
+
+    // Menu juga bisa menutup sendiri saat build (ukuran layar berubah).
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => apply());
+    } else {
+      apply();
+    }
+  }
+
+  /// Satu-satunya pengatur tombol Kembali di cangkang, satu langkah tiap tekan:
+  /// menu terbuka, lalu ke Ringkasan, lalu keluar. Dua PopScope terpisah akan
+  /// sama-sama dipanggil.
+  void _back(bool didPop, Object? result) {
+    if (didPop) return;
+    final menu = _menu;
+    if (menu != null) {
+      menu.close();
+    } else {
+      _select(0);
+    }
+  }
+
   void _select(int i) {
     if (i == _index) return;
+    // Lewat ketukan notifikasi menu bisa masih terbuka.
+    _menu?.close();
     setState(() => _index = i);
     _dockVisible.value = true;
     _fade.forward(from: 0);
@@ -157,7 +190,7 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
                 child: IndexedStack(index: _index, children: [
                   for (final (i, screen) in [
                     DashboardScreen(onSeeAll: () => _select(1)),
-                    const TransactionsScreen(),
+                    TransactionsScreen(onMenu: _menuChanged),
                     const ReviewScreen(),
                     const SettingsScreen(),
                   ].indexed)
@@ -205,11 +238,15 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
       ]),
     );
     // SnackBar menempel di Scaffold terluar ini; tanpa ini ia tertutup papan ketik.
-    return MediaQuery(
-      data: mq.copyWith(
-          viewPadding:
-              mq.viewPadding.copyWith(bottom: math.max(mq.viewPadding.bottom, keyboard))),
-      child: scaffold,
+    return PopScope(
+      canPop: _index == 0 && _menu == null,
+      onPopInvokedWithResult: _back,
+      child: MediaQuery(
+        data: mq.copyWith(
+            viewPadding:
+                mq.viewPadding.copyWith(bottom: math.max(mq.viewPadding.bottom, keyboard))),
+        child: scaffold,
+      ),
     );
   }
 }

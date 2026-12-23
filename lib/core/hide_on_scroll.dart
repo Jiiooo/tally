@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 /// FAB yang menyusut saat daftar digulir ke bawah dan muncul lagi saat digulir
-/// ke atas atau berhenti di ujung, agar nominal tidak tertutup.
+/// ke atas atau berhenti di ujung, agar nominal tidak tertutup. Selama papan
+/// ketik terbuka ia juga tersembunyi.
 class HideFabOnScroll extends StatefulWidget {
   const HideFabOnScroll({super.key, required this.fab, required this.builder});
 
@@ -27,7 +28,10 @@ class _HideFabOnScrollState extends State<HideFabOnScroll> {
   }
 
   @override
-  Widget build(BuildContext context) => NotificationListener<ScrollMetricsNotification>(
+  Widget build(BuildContext context) {
+    // Dibaca di sini: Scaffold layar menghapus inset dari anak-anaknya.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return NotificationListener<ScrollMetricsNotification>(
         // Isi berubah jadi pendek (ganti filter): tidak ada lagi yang bisa digulir.
         onNotification: (n) {
           _update(n.depth, n.metrics, visible: n.metrics.maxScrollExtent <= 0 ? true : null);
@@ -56,20 +60,24 @@ class _HideFabOnScrollState extends State<HideFabOnScroll> {
               child: Padding(
                   padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
                   child: widget.fab),
-              builder: (context, visible, child) => IgnorePointer(
-                ignoring: !visible,
-                child: ExcludeSemantics(
-                  excluding: !visible,
-                  child: AnimatedScale(
-                    scale: visible ? 1 : 0,
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    child: child,
+              builder: (context, scrolledTo, child) {
+                final visible = scrolledTo && !keyboard;
+                return IgnorePointer(
+                  ignoring: !visible,
+                  child: ExcludeSemantics(
+                    excluding: !visible,
+                    child: AnimatedScale(
+                      scale: visible ? 1 : 0,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: child,
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
         ),
       );
+  }
 }

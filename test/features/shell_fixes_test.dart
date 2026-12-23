@@ -1,0 +1,316 @@
+import 'package:expense_tracker/core/app_shell.dart';
+import 'package:expense_tracker/core/theme.dart';
+import 'package:expense_tracker/core/thousands_formatter.dart';
+import 'package:expense_tracker/data/ledger_controller.dart';
+import 'package:expense_tracker/data/models.dart';
+import 'package:expense_tracker/features/dashboard/daily_bars.dart';
+import 'package:expense_tracker/features/manual/manual_form_sheet.dart';
+import 'package:expense_tracker/features/transactions/transactions_screen.dart';
+import 'package:expense_tracker/quick_entry/quick_text_parser.dart';
+import 'package:expense_tracker/sync/sync_controller.dart';
+import 'package:expense_tracker/sync/sync_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:provider/provider.dart';
+
+import '../support/fake_ledger.dart';
+import '../sync/sync_service_test.dart' show FakeGmail, FakeRepo;
+
+/// Perbaikan hasil penelusuran di HP 360x820 dp.
+void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('id_ID');
+    // Ukuran nyata: font bawaan test jauh lebih lebar.
+    for (final (family, file) in [
+      ('Bricolage Grotesque', 'BricolageGrotesque'),
+      ('Plus Jakarta Sans', 'PlusJakartaSans'),
+    ]) {
+      await (FontLoader(family)..addFont(rootBundle.load('assets/fonts/$file.ttf'))).load();
+    }
+  });
+
+  late LedgerController ledger;
+
+  /// Desember berjalan dibanding November penuh: teks perbandingan dua baris.
+  List<Txn> history() => [...sampleTransactions(), txn('9', 90000, DateTime(2026, 11, 1))];
+
+  Future<void> pump(
+    WidgetTester tester,
+    Widget home, {
+    Size size = const Size(360, 820),
+    double textScale = 1,
+    double statusBar = 24,
+    List<Txn>? items,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = FakeViewPadding(top: statusBar);
+    tester.view.viewPadding = FakeViewPadding(top: statusBar);
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final repo = FakeRepo();
+    ledger = LedgerController(FakeLedger(items: items ?? history()), now: () => fakeNow);
+    await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: ledger),
+        ChangeNotifierProvider(
+          create: (_) => SyncController(
+            repository: repo,
+            userEmail: 'saya@example.com',
+            service: SyncService(
+                repository: repo, connect: ({bool interactive = true}) async => FakeGmail([])),
+          ),
+        ),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        locale: const Locale('id', 'ID'),
+        supportedLocales: const [Locale('id', 'ID')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: home,
+      ),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  group('tombol Kembali', () {
+    /// Berapa kali aplikasi diminta keluar.
+    List<MethodCall> watchExit(WidgetTester tester) {
+      final calls = <MethodCall>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform,
+          (call) async {
+        if (call.method == 'SystemNavigator.pop') calls.add(call);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      return calls;
+    }
+
+    Future<void> back(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    int tab(WidgetTester tester) => tester.widget<IndexedStack>(find.byType(IndexedStack)).index!;
+
+    testWidgets('menu filter, lalu tab, lalu keluar: satu langkah tiap kali', (tester) async {
+      await pump(tester, const AppShell());
+      final exits = watchExit(tester);
+      await tester.tap(find.byIcon(Icons.receipt_long_outlined));
+      await tester.pumpAndSettle();
+      for (final chip in ['Desember 2026', 'Semua bank', 'Semua kategori']) {
+        await tester.tap(find.text(chip));
+        await tester.pumpAndSettle();
+        expect(find.byType(MenuItemButton), findsWidgets);
+        await back(tester);
+        expect(find.byType(MenuItemButton), findsNothing, reason: chip);
+        expect(tab(tester), 1);
+        expect(exits, isEmpty);
+      }
+      await back(tester);
+      expect(tab(tester), 0);
+      expect(exits, isEmpty);
+      await back(tester);
+      expect(exits, hasLength(1));
+    });
+
+    testWidgets('dari Perlu dicek dan Pengaturan ke Ringkasan dulu', (tester) async {
+      await pump(tester, const AppShell());
+      final exits = watchExit(tester);
+      for (final icon in [Icons.fact_check_outlined, Icons.settings_outlined]) {
+        await tester.tap(find.byIcon(icon));
+        await tester.pumpAndSettle();
+        await back(tester);
+        expect(tab(tester), 0);
+      }
+      expect(exits, isEmpty);
+    });
+
+    testWidgets('lembar di atas cangkang ditutup dulu, tab tetap', (tester) async {
+      await pump(tester, const AppShell());
+      final exits = watchExit(tester);
+      await tester.tap(find.byIcon(Icons.receipt_long_outlined));
+      await tester.pumpAndSettle();
+      showManualForm(tester.element(find.byType(TransactionsScreen)), ledger);
+      await tester.pumpAndSettle();
+      await back(tester);
+      expect(find.byType(ManualFormSheet), findsNothing);
+      expect(tab(tester), 1);
+      expect(exits, isEmpty);
+    });
+
+    testWidgets('di Ringkasan tanpa menu, Kembali tidak ditahan (predictive back)',
+        (tester) async {
+      await pump(tester, const AppShell());
+      final route = ModalRoute.of(tester.element(find.byType(IndexedStack)))!;
+      expect(route.popDisposition, isNot(RoutePopDisposition.doNotPop));
+    });
+  });
+
+  group('bulan pembanding belum lengkap', () {
+    testWidgets('kartu tidak memberi persentase', (tester) async {
+      await pump(tester, const AppShell(), items: [
+        ...sampleTransactions().where((t) => t.occurredAt.month == 12),
+        txn('9', 90000, DateTime(2026, 11, 24)),
+      ]);
+      final text = find.text('Data November belum lengkap');
+      expect(text, findsOneWidget);
+      expect(tester.getSize(text).height, lessThan(20));
+      expect(find.textContaining('%'), findsNothing);
+    });
+  });
+
+  group('tombol tambah', () {
+    Finder fabScale() => find.ancestor(
+        of: find.byType(FloatingActionButton), matching: find.byType(AnimatedScale));
+
+    for (final (name, icon) in [
+      ('Ringkasan', Icons.space_dashboard_outlined),
+      ('Transaksi', Icons.receipt_long_outlined),
+    ]) {
+      testWidgets('$name: tersembunyi selama papan ketik terbuka', (tester) async {
+        await pump(tester, const AppShell());
+        await tester.tap(find.byIcon(icon).first);
+        await tester.pumpAndSettle();
+        double scale() => tester.widget<AnimatedScale>(fabScale().last).scale;
+        expect(scale(), 1);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 350);
+        await tester.pumpAndSettle();
+        expect(scale(), 0);
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pumpAndSettle();
+        expect(scale(), 1);
+      });
+    }
+
+    testWidgets('360x820: grafik harian dan label tanggalnya di atas tombol', (tester) async {
+      await pump(tester, const AppShell(), statusBar: 32);
+      final chart = tester.getRect(find.byType(DailyBars));
+      final fab = tester.getRect(find.byType(FloatingActionButton));
+      expect(chart.bottom, lessThanOrEqualTo(fab.top - 8));
+    });
+
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('kartu muat di layar pendek (huruf $scale)', (tester) async {
+        await pump(tester, const AppShell(), textScale: scale);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('layar tinggi tetap memakai ukuran lama', (tester) async {
+      await pump(tester, const AppShell(), size: const Size(400, 900));
+      // Grafik 128 + ringkasan dan label tanggal.
+      expect(
+          tester
+              .getSize(find.descendant(
+                  of: find.byType(DailyBars), matching: find.byType(CustomPaint)))
+              .height,
+          128);
+    });
+  });
+
+  for (final scale in [1.0, 1.3]) {
+    testWidgets('Input Manual: tanggal dan jam satu baris (huruf $scale)', (tester) async {
+      // Tanggal terpanjang: "23 Des 2026".
+      await pump(
+        tester,
+        Scaffold(
+          body: Builder(
+            builder: (context) => ManualFormSheet(
+                ledger: ledger,
+                failure: ParseFailure(
+                    id: 'f1',
+                    gmailMessageId: 'g1',
+                    sender: 'contoh@example.com',
+                    subject: 'Contoh',
+                    receivedAt: DateTime(2026, 12, 23, 19, 7))),
+          ),
+        ),
+        textScale: scale,
+      );
+      for (final icon in [Icons.calendar_today_outlined, Icons.schedule]) {
+        final button =
+            find.ancestor(of: find.byIcon(icon), matching: find.bySubtype<OutlinedButton>());
+        final label = find.descendant(of: button, matching: find.byType(Text));
+        expect(tester.getSize(label).height, lessThan(24 * scale), reason: '$icon');
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('Input Manual: pemisah ribuan selagi mengetik', (tester) async {
+    await pump(tester, Scaffold(body: Builder(builder: (_) => ManualFormSheet(ledger: ledger))));
+    final field = find.byKey(const Key('amount'));
+    String shown() => tester.widget<TextField>(field).controller!.text;
+    for (final (typed, expected) in [
+      ('12345', '12.345'),
+      ('417668,58', '417.668,58'),
+      ('Rp 1.250.000', '1.250.000'),
+      ('1.5', '1.5'),
+      ('12345.67', '12345.67'),
+    ]) {
+      await tester.enterText(field, '');
+      await tester.enterText(field, typed);
+      await tester.pump();
+      expect(shown(), expected, reason: typed);
+    }
+    expect(find.text('Titik hanya untuk ribuan; desimal pakai koma.'), findsOneWidget);
+  });
+
+  test('pemisah ribuan: ketik per huruf, koma, sisip, dan hapus melewati titik', () {
+    final f = ThousandsFormatter();
+    TextEditingValue value(String s, [int? at]) => TextEditingValue(
+        text: s, selection: TextSelection.collapsed(offset: at ?? s.length));
+    String type(String keys) {
+      var v = value('');
+      for (final k in keys.split('')) {
+        v = f.formatEditUpdate(v, value('${v.text}$k'));
+      }
+      return v.text;
+    }
+
+    expect(type('417668,58'), '417.668,58');
+    expect(parseAmount(type('417668,58')), 417668.58);
+    expect(type('0,5'), '0,5');
+    // Titik yang diketik sendiri tidak diubah menjadi angka lain.
+    for (final bad in ['1.5', '12345.67']) {
+      expect(parseAmount(type(bad)), isNull, reason: bad);
+    }
+    // Sisip di tengah angka berdesimal: kursor tetap sesudah angka yang disisipkan.
+    final inserted = f.formatEditUpdate(value('1.234,5', 1), value('19.234,5', 2));
+    expect((inserted.text, inserted.selection.end), ('19.234,5', 2));
+    // Backspace tepat sesudah titik: titik kembali, kursor pindah ke depannya.
+    final back = f.formatEditUpdate(value('1.234', 2), value('1234', 1));
+    expect((back.text, back.selection.end), ('1.234', 1));
+    expect(f.formatEditUpdate(back, value('.234', 0)).text, '234');
+    expect(f.formatEditUpdate(value('1.000', 1), value('.000', 0)).text, '000');
+  });
+
+  testWidgets('Input Manual: isian awal dari catat cepat tetap bisa diubah', (tester) async {
+    await pump(
+      tester,
+      Scaffold(
+        body: Builder(
+          builder: (_) => ManualFormSheet(
+              ledger: ledger,
+              draft: const QuickDraft(amount: 417668.5, merchant: 'Toko Rekaan')),
+        ),
+      ),
+    );
+    final field = find.byKey(const Key('amount'));
+    String shown() => tester.widget<TextField>(field).controller!.text;
+    expect(shown(), '417.668,5');
+    await tester.showKeyboard(field);
+    tester.testTextInput.updateEditingValue(const TextEditingValue(
+        text: '417.668,58', selection: TextSelection.collapsed(offset: 10)));
+    await tester.pump();
+    expect(shown(), '417.668,58');
+    expect(parseAmount(shown()), 417668.58);
+  });
+}

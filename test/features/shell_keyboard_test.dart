@@ -74,7 +74,10 @@ void main() {
     expect(text.top, greaterThanOrEqualTo(appBar));
     expect(text.bottom, lessThanOrEqualTo(_height - _keyboard));
     // Tanpa sisa ruang dok di antara FAB dan papan ketik.
-    expect(fab(tester).bottom, _height - _keyboard - kFloatingActionButtonMargin);
+    // FAB menyusut selama papan ketik terbuka; yang diukur tempatnya.
+    final slot = find.ancestor(
+        of: find.byType(FloatingActionButton), matching: find.byType(AnimatedScale));
+    expect(tester.getRect(slot.last).bottom, _height - _keyboard - kFloatingActionButtonMargin);
     expect(tester.takeException(), isNull);
   }
 

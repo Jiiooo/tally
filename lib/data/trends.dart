@@ -14,6 +14,11 @@ import 'top_up.dart';
 /// Riwayat yang mulai sesudah tanggal ini membuat bulan pertamanya "data sebagian".
 const partialAfterDay = 3;
 
+/// [month] adalah bulan pertama riwayat ([first] = transaksi terawal dari semua
+/// sumber) dan datanya baru mulai di tengah: tidak layak jadi pembanding.
+bool partialFirstMonth(DateTime month, DateTime first) =>
+    sameMonth(month, first) && first.day > partialAfterDay;
+
 /// Selisih di bawah persen ini disebut "kurang lebih sama".
 const sameWithinPercent = 5;
 
@@ -124,7 +129,7 @@ class Trends {
     final firstMonth = index(first);
     for (var m = max(firstMonth, current - count + 1); m <= current; m++) {
       final rows = byMonth[m] ?? const <Txn>[];
-      final partial = m == firstMonth && first.day > partialAfterDay;
+      final partial = partialFirstMonth(DateTime(m ~/ 12, m % 12 + 1), first);
       final month = summarize(m, rows, partial: partial, running: m == current);
       months.add(month);
       if (month.complete) {

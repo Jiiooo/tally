@@ -15,7 +15,10 @@ import '../quick_entry/quick_add_menu.dart';
 import 'transaction_tile.dart';
 
 class TransactionsScreen extends StatefulWidget {
-  const TransactionsScreen({super.key});
+  const TransactionsScreen({super.key, this.onMenu});
+
+  /// Menu filter dibuka atau ditutup; cangkang memakainya untuk tombol Kembali.
+  final void Function(MenuController menu, bool open)? onMenu;
 
   @override
   State<TransactionsScreen> createState() => _TransactionsScreenState();
@@ -125,6 +128,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   values: [_allMonths, ...months],
                   labelOf: (m) => m == _allMonths ? 'Semua bulan' : m.monthLabel,
                   active: _month != null,
+                  onMenu: widget.onMenu,
                   onSelected: (m) => setState(() => _month = m),
                 ),
                 _FilterMenu<Bank?>(
@@ -132,6 +136,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   values: [null, ...sources],
                   labelOf: (b) => b?.label ?? allSources,
                   active: bank != null,
+                  onMenu: widget.onMenu,
                   onSelected: (b) => setState(() => _bank = b),
                 ),
                 _FilterMenu<String?>(
@@ -142,6 +147,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   labelOf: (id) =>
                       id == null ? 'Semua kategori' : categoryName(ledger.category(id)),
                   active: categoryId != null,
+                  onMenu: widget.onMenu,
                   onSelected: (id) => setState(() => _categoryId = id),
                 ),
               ]),
@@ -183,13 +189,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
 }
 
 /// Chip filter yang membuka menu pilihan; berubah warna saat aktif.
-class _FilterMenu<T> extends StatelessWidget {
+class _FilterMenu<T> extends StatefulWidget {
   const _FilterMenu({
     required this.label,
     required this.values,
     required this.labelOf,
     required this.onSelected,
     required this.active,
+    this.onMenu,
   });
 
   final String label;
@@ -197,13 +204,32 @@ class _FilterMenu<T> extends StatelessWidget {
   final String Function(T) labelOf;
   final ValueChanged<T> onSelected;
   final bool active;
+  final void Function(MenuController menu, bool open)? onMenu;
+
+  @override
+  State<_FilterMenu<T>> createState() => _FilterMenuState<T>();
+}
+
+class _FilterMenuState<T> extends State<_FilterMenu<T>> {
+  final _menu = MenuController();
+
+  @override
+  void dispose() {
+    // Dibuang selagi terbuka, MenuAnchor tidak memanggil onClose.
+    widget.onMenu?.call(_menu, false);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final _FilterMenu<T>(:label, :values, :labelOf, :onSelected, :active) = widget;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final ink = active ? cs.onPrimaryContainer : cs.onSurface;
     return MenuAnchor(
+      controller: _menu,
+      onOpen: () => widget.onMenu?.call(_menu, true),
+      onClose: () => widget.onMenu?.call(_menu, false),
       menuChildren: [
         for (final v in values)
           MenuItemButton(onPressed: () => onSelected(v), child: Text(labelOf(v))),

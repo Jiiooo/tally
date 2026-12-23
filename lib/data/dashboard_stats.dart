@@ -2,6 +2,7 @@ import '../parsers/bank_parser.dart';
 import 'models.dart';
 import 'top_up.dart';
 import 'totals.dart';
+import 'trends.dart';
 
 bool sameMonth(DateTime a, DateTime b) => a.year == b.year && a.month == b.month;
 
@@ -10,8 +11,8 @@ double netTotal(Iterable<Txn> items) => spendingTotal(items.map((t) => t.spendin
 
 /// Angka-angka Ringkasan untuk satu bulan.
 class MonthStats {
-  MonthStats._(
-      this.month, this.total, this.previousTotal, this.partial, this.categories, this.daily);
+  MonthStats._(this.month, this.total, this.previousTotal, this.previousIncomplete,
+      this.partial, this.categories, this.daily);
 
   /// Bila [month] adalah bulan [today], pembandingnya tanggal 1 s.d. tanggal hari
   /// ini di bulan lalu; bulan yang sudah lewat dibandingkan penuh.
@@ -43,15 +44,28 @@ class MonthStats {
     final partial = today != null && sameMonth(today, first);
     final before = window((t) =>
         sameMonth(t.occurredAt, previous) && (!partial || t.occurredAt.day <= today.day));
-    return MonthStats._(first, netTotal(current), before.isEmpty ? null : netTotal(before),
-        partial, categories, daily);
+    // Dinilai dari seluruh riwayat, bukan per kartu.
+    final oldest = all.fold<DateTime?>(
+        null, (a, t) => a == null || t.occurredAt.isBefore(a) ? t.occurredAt : a);
+    final incomplete = oldest != null && partialFirstMonth(previous, oldest);
+    return MonthStats._(
+        first,
+        netTotal(current),
+        incomplete || before.isEmpty ? null : netTotal(before),
+        incomplete,
+        partial,
+        categories,
+        daily);
   }
 
   final DateTime month;
   final double total;
 
-  /// null bila bulan lalu tidak punya transaksi.
+  /// null bila bulan lalu tidak punya transaksi atau datanya belum lengkap.
   final double? previousTotal;
+
+  /// Bulan lalu adalah awal riwayat yang mulai di tengah bulan.
+  final bool previousIncomplete;
 
   /// true bila pembandingnya hanya sampai tanggal hari ini.
   final bool partial;

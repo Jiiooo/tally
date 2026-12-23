@@ -5,6 +5,7 @@ import '../../core/category_style.dart';
 import '../../core/formatters.dart';
 import '../../core/limits.dart';
 import '../../core/motion.dart';
+import '../../core/thousands_formatter.dart';
 import '../../core/wib.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/categorizer.dart';
@@ -197,6 +198,10 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
     }
   }
 
+  /// Mengecil hanya bila huruf sangat besar tidak muat.
+  static Widget _oneLine(String text) =>
+      FittedBox(fit: BoxFit.scaleDown, child: Text(text, softWrap: false));
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -204,7 +209,10 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
     final failure = widget.failure;
     final draft = widget.draft;
     final future = fromWib(_at).isAfter(fromWib(widget.ledger.now()));
-    final secondary = OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48));
+    final secondary = OutlinedButton.styleFrom(
+      minimumSize: const Size.fromHeight(48),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+    );
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: ListView(
@@ -267,7 +275,10 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
             controller: _amount,
             autofocus: draft == null || draft.amount == null,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+              ThousandsFormatter(),
+            ],
             style: theme.textTheme.displayMedium,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
@@ -329,23 +340,26 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
             ),
           ],
           const SizedBox(height: 12),
+          // Tanggal lebih panjang dari jam, jadi dapat ruang lebih; keduanya satu baris.
           Row(
             spacing: 12,
             children: [
               Expanded(
+                flex: 3,
                 child: OutlinedButton.icon(
                   style: secondary,
                   onPressed: _pickDate,
                   icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                  label: Text(Fmt.date(_at)),
+                  label: _oneLine(Fmt.date(_at)),
                 ),
               ),
               Expanded(
+                flex: 2,
                 child: OutlinedButton.icon(
                   style: secondary,
                   onPressed: _pickTime,
                   icon: const Icon(Icons.schedule, size: 18),
-                  label: Text(_at.clock),
+                  label: _oneLine(_at.clock),
                 ),
               ),
             ],

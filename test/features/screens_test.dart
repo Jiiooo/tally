@@ -109,7 +109,7 @@ void main() {
   testWidgets('Ringkasan: total, perbandingan, kategori, ganti bulan', (tester) async {
     await pump(tester, const DashboardScreen());
     expect(find.text('Rp 137.000'), findsOneWidget);
-    expect(find.text('Belum ada pembanding dari periode yang sama bulan lalu'), findsOneWidget);
+    expect(find.text('Data November belum lengkap'), findsOneWidget);
     expect(find.text('Rp 100.000'), findsOneWidget);
     expect(find.text('Tertinggi Rp 100.000 pada tanggal 14.'), findsOneWidget);
     await tester.tap(find.byTooltip('Bulan sebelumnya'));

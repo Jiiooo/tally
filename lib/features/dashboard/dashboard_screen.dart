@@ -156,7 +156,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Padding(
                   padding: const EdgeInsets.only(left: 16),
                   child: CardStack(
-                    height: 140 + MediaQuery.textScalerOf(context).scale(72),
+                    // Layar pendek: ruang kosong kartu dipangkas, sisanya ikut ukuran huruf.
+                    height: _compact(context)
+                        ? 60 + MediaQuery.textScalerOf(context).scale(124)
+                        : 140 + MediaQuery.textScalerOf(context).scale(72),
                     count: banks.length,
                     index: banks.indexOf(bank),
                     onChanged: (i) => setState(() => _bank = banks[i]),
@@ -186,6 +189,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       values: stats.daily,
                       color: accent,
                       today: sameMonth(stats.month, now) ? now.day : null,
+                      height: _compact(context) ? 108 : 128,
                     ),
                   ),
                 ],
@@ -230,6 +234,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 }
+
+/// Di bawah tinggi ini jarak dirapatkan agar grafik harian tampil di atas tombol
+/// tambah (HP 360x820 dp).
+bool _compact(BuildContext context) => MediaQuery.sizeOf(context).height < 860;
 
 /// Pintu ke "Rapikan kategori". Tidak ikut saringan bulan dan kartu.
 class _CleanupRow extends StatelessWidget {
@@ -292,7 +300,7 @@ class _MonthSwitcherState extends State<_MonthSwitcher> {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+        padding: EdgeInsets.fromLTRB(4, 0, 4, _compact(context) ? 0 : 8),
         child: Row(children: [
           IconButton(
             tooltip: 'Bulan sebelumnya',
@@ -496,6 +504,8 @@ class _Change extends StatelessWidget {
     final change = stats.changePercent;
     final versus = stats.partial ? 'periode yang sama bulan lalu' : previous;
     final (icon, text) = switch (change) {
+      null when stats.previousIncomplete =>
+        (Icons.remove_rounded, 'Data $previous belum lengkap'),
       null => (Icons.remove_rounded, 'Belum ada pembanding dari $versus'),
       0 => (Icons.remove_rounded, 'Sama dengan $versus'),
       > 0 => (Icons.arrow_upward_rounded, '$change% lebih tinggi dari $versus'),
@@ -521,7 +531,9 @@ class _Heading extends StatelessWidget {
     final title = Semantics(
         header: true, child: Text(text, style: Theme.of(context).textTheme.titleLarge));
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+      padding: _compact(context)
+          ? const EdgeInsets.fromLTRB(16, 16, 16, 4)
+          : const EdgeInsets.fromLTRB(16, 24, 16, 8),
       child: onBudgets == null
           ? title
           // Wrap: di layar sempit dengan huruf besar, tombol turun ke baris baru.

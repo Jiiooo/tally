@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/formatters.dart';
 import '../../core/motion.dart';
+import '../../core/thousands_formatter.dart';
 import '../../data/budget.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
@@ -23,44 +23,6 @@ Future<void> showBudgetSheet(
   builder: (_) =>
       BudgetSheet(ledger: ledger, category: category, current: current, previous: previous),
 );
-
-/// Memberi pemisah ribuan selagi angka diketik. Hanya bertindak bila yang diubah
-/// angka pada teks yang sudah terkelompok; titik yang diketik sendiri dibiarkan,
-/// sehingga "1.5jt" tidak berubah menjadi "15jt".
-class ThousandsFormatter extends TextInputFormatter {
-  static final _grouped = RegExp(r'^(\d+|\d{1,3}(\.\d{3})+)?$');
-  static final _digitsAndDots = RegExp(r'^[\d.]+$');
-
-  @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    final text = newValue.text;
-    int dots(String s) => '.'.allMatches(s).length;
-    // Teks yang ditempel membawa titiknya sendiri ("1.5"): jangan jadi "15".
-    final old = oldValue.selection;
-    if (old.isValid) {
-      final end = text.length - (oldValue.text.length - old.end);
-      if (end > old.start && text.substring(old.start, end).contains('.')) return newValue;
-    }
-    if (!_grouped.hasMatch(oldValue.text) ||
-        !_digitsAndDots.hasMatch(text) ||
-        dots(text) > dots(oldValue.text)) {
-      return newValue;
-    }
-    final grouped = text.replaceAll('.', '').replaceAll(RegExp(r'\B(?=(\d{3})+(?!\d))'), '.');
-    // Kursor tetap sesudah angka yang sama.
-    final cursor = newValue.selection.end.clamp(0, text.length);
-    var digits = text.substring(0, cursor).replaceAll('.', '').length;
-    var at = 0;
-    while (at < grouped.length && digits > 0) {
-      if (grouped[at] != '.') digits--;
-      at++;
-    }
-    return TextEditingValue(
-      text: grouped,
-      selection: TextSelection.collapsed(offset: at),
-    );
-  }
-}
 
 /// Atur, ubah, atau hapus anggaran satu kategori.
 class BudgetSheet extends StatefulWidget {

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:expense_tracker/core/thousands_formatter.dart';
 import 'package:expense_tracker/core/theme.dart';
 import 'package:expense_tracker/data/ledger_controller.dart';
 import 'package:expense_tracker/data/budget_watch.dart';
