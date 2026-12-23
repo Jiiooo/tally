@@ -189,17 +189,13 @@ class BackgroundRun {
       });
       return true;
     }
-    if (result.needsAuth) {
-      // Token ditolak (401) dan sudah dibuang; run berikutnya meminta yang baru.
-      await _record(
-        userId,
-        LastRun(now(), RunStatus.problem, message: 'Izin Google belum berhasil. Dicoba lagi.'),
-      );
-      return false;
-    }
-
-    // Tidak ada baris baru: seluruh riwayat tidak perlu diunduh dua kali.
-    final after = result.inserted + result.failed == 0 ? before : await _load(backend.ledger);
+    // Diambil sebelum kunci notifikasi: keluar akun tidak boleh menunggu jaringan.
+    final budgets = await _budgets(backend.ledger);
+    // Tanpa baris baru dan tanpa anggaran, riwayat tidak perlu diunduh dua kali.
+    // Dengan anggaran tetap dibaca ulang: sync juga menghitung ulang transfer
+    // internal dan kategori.
+    final reload = result.inserted + result.failed > 0 || (budgets?.isNotEmpty ?? false);
+    final after = reload ? await _load(backend.ledger) : before;
     final known = {for (final t in before.transactions) t.id};
     final knownFailures = {for (final f in before.failures) f.id};
     final fresh = [
@@ -208,13 +204,22 @@ class BackgroundRun {
     ];
     final toReview = after.failures.where((f) => !knownFailures.contains(f.id)).length;
 
-    // Diambil sebelum kunci notifikasi: keluar akun tidak boleh menunggu jaringan.
-    final budgets = await _budgets(backend.ledger);
     await _deliver(userId, force, () async {
       final notice = transactionsNotice(fresh, toReview);
       if (notice != null) await notifier.show(notice);
       if (budgets != null) await _announceBudgets(userId, budgets, after);
     });
+
+    // Token ditolak (401) di tengah run dan sudah dibuang; run berikutnya meminta
+    // yang baru. Diperiksa sesudah notifikasi: baris yang sudah tersimpan tidak
+    // akan terhitung baru lagi.
+    if (result.needsAuth) {
+      await _record(
+        userId,
+        LastRun(now(), RunStatus.problem, message: 'Izin Google belum berhasil. Dicoba lagi.'),
+      );
+      return false;
+    }
 
     await _record(
       userId,

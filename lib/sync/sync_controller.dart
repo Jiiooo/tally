@@ -35,7 +35,7 @@ class SyncController extends ChangeNotifier {
   final Duration lockWait;
   static const busyMessage = 'Sinkron latar masih berjalan. Coba lagi sebentar.';
 
-  /// true setelah run manual terakhir berhasil.
+  /// true bila run terakhir adalah sync manual yang berhasil.
   bool syncedByHand = false;
 
   final TransactionRepository repository;

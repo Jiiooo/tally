@@ -13,6 +13,9 @@ class AuthServer {
 
   final String userId;
   final List<String> chain;
+
+  /// Dasar iat: satu nilai, agar urutan sesi tidak bergantung pada detik berjalan.
+  final _born = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   bool revoked = false;
 
   /// Jumlah permintaan refresh yang sampai ke server.
@@ -59,7 +62,7 @@ class AuthServer {
     final jwt = [
       part({'alg': 'HS256', 'typ': 'JWT'}),
       // iat naik bersama n agar urutan sesi jelas.
-      part({'sub': user ?? userId, 'iat': now - 1000 + n, 'exp': expiresAt}),
+      part({'sub': user ?? userId, 'iat': _born - 1000 + n, 'exp': expiresAt}),
       'tanda',
     ].join('.');
     return jsonEncode({

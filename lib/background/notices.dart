@@ -65,8 +65,8 @@ Notice? transactionsNotice(List<Txn> fresh, int toReview) {
   String line(Txn t) => t.isRefund
       ? 'Refund ${Fmt.rupiah(t.amount)} · ${t.title}'
       : '${Fmt.rupiah(t.amount)} · ${t.title}';
-  // Sama dengan angka di aplikasi: refund mengurangi, top-up yang sudah terpakai
-  // tidak dihitung dua kali.
+  // Hanya uang keluar: refund tidak mengurangi. Top-up yang sudah terpakai tidak
+  // dihitung dua kali, seperti di aplikasi.
   final total = netTotal(items.where((t) => t.direction == Direction.out));
   final single = items.length == 1;
   final rest = items.length - maxNoticeLines;

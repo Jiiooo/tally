@@ -13,6 +13,7 @@ import 'package:expense_tracker/gmail/gmail_client.dart';
 import 'package:expense_tracker/parsers/bank_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:googleapis_auth/googleapis_auth.dart' show AccessDeniedException;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -81,6 +82,18 @@ class _Repo extends FakeRepo {
 }
 
 const _key = 'sb-uji-auth-token';
+
+/// Menghitung berapa kali seluruh riwayat diunduh.
+class _CountingLedger extends FakeLedger {
+  _CountingLedger() : super(items: []);
+  var loads = 0;
+
+  @override
+  Future<List<Txn>> transactions() {
+    loads++;
+    return super.transactions();
+  }
+}
 
 /// Memberi tahu saat run sampai ke pembacaan anggaran.
 class _AskedLedger extends FakeLedger {
@@ -406,6 +419,54 @@ void main() {
     expect(notifier.shown, isEmpty);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(BudgetWatch.baselineKey('u1')), isNull);
+  });
+
+  test('token Gmail ditolak di tengah run: yang sudah tersimpan tetap dikabarkan', () async {
+    gmail.emails['b'] = gmail.emails['livin_qris']!;
+    gmail.brokenIds.add('b');
+    gmail.fetchError = AccessDeniedException('ditolak');
+    expect(await run().run(), isFalse);
+    expect(repo.transactions.keys, ['livin_qris']);
+    expect(notifier.shown.single.target, NoticeTarget.transactions);
+    expect((await last())!.status, RunStatus.problem);
+  });
+
+  test('tanpa email baru dan tanpa anggaran: riwayat diunduh sekali saja', () async {
+    final counting = _CountingLedger();
+    ledger = counting;
+    repo = _Repo(counting);
+    gmail.emails.clear();
+    await run().run();
+    expect(counting.loads, 1);
+  });
+
+  test('anggaran tidak terbaca: transaksi tetap dikabarkan, titik awal utuh', () async {
+    ledger.budgetError = StateError('x');
+    expect(await run().run(), isTrue);
+    expect(notifier.shown.single.target, NoticeTarget.transactions);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(BudgetWatch.baselineKey('u1')), isNull);
+  });
+
+  test('tanpa email baru, baris diubah sync: anggaran dinilai dari data terbaru', () async {
+    final at = DateTime(2026, 12, 15, 12);
+    ledger.limits['food'] = 1000;
+    ledger.items = [txn('x', 900, at, categoryId: 'shop')];
+    gmail.emails.clear();
+    await const BudgetWatch('u1').evaluate(
+      transactions: ledger.items,
+      budgets: ledger.limits,
+      known: (_) => true,
+      now: at,
+      deliver: (_) async => true,
+    );
+    connect = (email) async {
+      // Seperti hitung ulang kategori di ujung sync.
+      ledger.items = [txn('x', 900, at, categoryId: 'food')];
+      return gmail;
+    };
+    await run(now: () => at.toUtc()).run();
+    expect(notifier.shown.single.channel, NoticeChannel.budget);
   });
 
   group('anggaran', () {

@@ -132,6 +132,26 @@ void main() {
     expect(await state.isOn('u2'), isFalse);
   });
 
+  test('satu langkah keluar gagal: langkah lain tetap jalan', () async {
+    await (await open()).setEnabled(true);
+    notifier.cancelled = 0;
+    scheduler.error = StateError('x');
+    await stopBackgroundWork(notifier: notifier, scheduler: scheduler);
+    expect(notifier.cancelled, 1);
+    expect(await state.owner(), isNull);
+  });
+
+  test('sinkron yang melempar tidak meninggalkan tanda "berhasil dengan tangan"', () async {
+    final repo = FakeRepo();
+    final service = _FlakyService(repo);
+    final c = SyncController(repository: repo, userEmail: 'saya@example.com', service: service);
+    await c.sync(interactive: true);
+    expect(c.syncedByHand, isTrue);
+    service.fail = true;
+    await expectLater(c.sync(interactive: true), throwsStateError);
+    expect(c.syncedByHand, isFalse);
+  });
+
   test('keluar menunggu notifikasi latar yang sedang ditampilkan', () async {
     const lock = IsolateLock('uji.keluar');
     final release = await lock.acquire();
@@ -244,6 +264,19 @@ void main() {
     expect(client, isNotNull);
     client!.close();
   });
+}
+
+class _FlakyService extends SyncService {
+  _FlakyService(FakeRepo repo)
+    : super(repository: repo, connect: ({bool interactive = false}) async => null);
+  var fail = false;
+
+  @override
+  Future<SyncResult> run({
+    required String userEmail,
+    String? ownerName,
+    bool interactive = false,
+  }) async => fail ? throw StateError('putus') : const SyncResult();
 }
 
 class _FakeGoogle extends GoogleSignInPlatform {

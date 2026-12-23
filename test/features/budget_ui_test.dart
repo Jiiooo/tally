@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:expense_tracker/core/theme.dart';
 import 'package:expense_tracker/data/ledger_controller.dart';
+import 'package:expense_tracker/data/budget_watch.dart';
 import 'package:expense_tracker/features/budget/budget_alerts.dart';
 import 'package:expense_tracker/features/budget/budget_screen.dart';
 import 'package:expense_tracker/features/budget/budget_section.dart';
@@ -411,6 +412,26 @@ void main() {
 
       to(AppLifecycleState.inactive);
       to(AppLifecycleState.resumed);
+      await ledger.load();
+      await tester.pumpAndSettle();
+      expect(find.text('Makan & Minum sudah 82% dari anggaran'), findsOneWidget);
+    });
+
+    testWidgets('anggaran belum terbaca saat dibuka: titik awal tidak digeser', (tester) async {
+      await const BudgetWatch('u1').evaluate(
+        transactions: const [],
+        budgets: const {'food': 100000},
+        known: (_) => true,
+        now: fakeNow,
+        deliver: (_) async => true,
+      );
+      use(
+        FakeLedger(items: [txn('a', 82000, DateTime(2026, 12, 15, 12))], limits: {'food': 100000})
+          ..budgetError = StateError('x'),
+      );
+      await pump(tester, app());
+      expect(find.byType(SnackBar), findsNothing);
+      repo.budgetError = null;
       await ledger.load();
       await tester.pumpAndSettle();
       expect(find.text('Makan & Minum sudah 82% dari anggaran'), findsOneWidget);
