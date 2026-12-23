@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -133,11 +135,17 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
   Widget build(BuildContext context) {
     final pending = context.select<LedgerController, int>((l) => l.failures.length);
     final mq = MediaQuery.of(context);
-    final dockSpace = FloatingDock.reserved + mq.padding.bottom;
-    return Scaffold(
+    final keyboard = mq.viewInsets.bottom;
+    // Ruang dok yang tidak tertutup papan ketik.
+    final dockSpace = math.max(0.0, FloatingDock.reserved + mq.viewPadding.bottom - keyboard);
+    final scaffold = Scaffold(
       extendBody: true,
+      // Tiap tab punya Scaffold sendiri yang sudah menyisakan ruang papan ketik;
+      // bila cangkang ikut menyusut, tingginya terpotong dua kali.
+      resizeToAvoidBottomInset: false,
       body: Stack(children: [
         // Layar anak melihat padding bawah = ruang dok, sehingga FAB duduk di atas dok.
+        // Dari mq (bukan context di bawah), agar viewPadding di bawah tidak ikut.
         MediaQuery(
           data: mq.copyWith(padding: mq.padding.copyWith(bottom: dockSpace)),
           child: NotificationListener<ScrollNotification>(
@@ -162,7 +170,7 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
         Positioned(
           left: FloatingDock.sideMargin,
           right: FloatingDock.sideMargin,
-          bottom: FloatingDock.bottomGap + mq.padding.bottom,
+          bottom: FloatingDock.bottomGap + mq.viewPadding.bottom,
           child: ValueListenableBuilder<bool>(
             valueListenable: _dockVisible,
             builder: (context, visible, child) => IgnorePointer(
@@ -195,6 +203,13 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
           ),
         ),
       ]),
+    );
+    // SnackBar menempel di Scaffold terluar ini; tanpa ini ia tertutup papan ketik.
+    return MediaQuery(
+      data: mq.copyWith(
+          viewPadding:
+              mq.viewPadding.copyWith(bottom: math.max(mq.viewPadding.bottom, keyboard))),
+      child: scaffold,
     );
   }
 }
