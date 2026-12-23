@@ -12,6 +12,16 @@ class Fmt {
     return 'Rp $s';
   }
 
+  /// Ringkas untuk kalimat: "Rp 5,5 jt", "Rp 850 rb", "Rp 500".
+  static String rupiahShort(num v) {
+    final abs = v.abs();
+    if (abs < 1000) return rupiah(v.round());
+    // 999.500 ke atas membulat ke "1 jt", bukan "1000 rb".
+    final (unit, size) = abs < 999500 ? ('rb', 1000) : ('jt', 1000000);
+    final s = NumberFormat(unit == 'rb' ? '#,##0' : '#,##0.#', 'id_ID').format(v / size);
+    return 'Rp $s $unit';
+  }
+
   /// "15 Des 2026"
   static String date(DateTime d) => DateFormat('d MMM yyyy', 'id_ID').format(d);
 }

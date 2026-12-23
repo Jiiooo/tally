@@ -109,7 +109,8 @@ void main() {
     ) async {
       // Anggaran gagal dibaca = layar lama persis.
       repo.budgetError = StateError('tabel belum ada');
-      await pump(tester, const DashboardScreen());
+      // Cukup tinggi agar seluruh daftar terbangun, juga bagian Tren.
+      await pump(tester, const DashboardScreen(), size: const Size(400, 2400));
       final before = texts(tester);
       expect(find.text('Atur anggaran'), findsNothing);
       expect(find.text('Rp 137.000'), findsOneWidget);

@@ -13,6 +13,7 @@ import 'ledger_repository.dart';
 import 'models.dart';
 import 'top_up.dart';
 import 'transaction_repository.dart' show MerchantRule;
+import 'trends.dart';
 
 /// State data untuk semua layar, hidup selama user login.
 class LedgerController extends ChangeNotifier {
@@ -55,6 +56,16 @@ class LedgerController extends ChangeNotifier {
       ? (groups: const [], nameless: 0)
       : cleanupGroups(transactions, categories, _rules!);
   Cleanup? _cleanup;
+
+  /// Tren [months] bulan yang berakhir di bulan ini; dihitung ulang hanya bila
+  /// datanya atau tanggalnya berganti.
+  Trends trends(int months) {
+    final today = now();
+    final key = (months, today.year, today.month, today.day);
+    return _trends[key] ??= Trends.of(transactions, today, months);
+  }
+
+  final _trends = <(int, int, int, int), Trends>{};
 
   /// true setelah muat pertama berhasil.
   bool loaded = false;
@@ -379,6 +390,7 @@ class LedgerController extends ChangeNotifier {
   void _notify() {
     _view = null;
     _cleanup = null;
+    _trends.clear();
     if (!_disposed) notifyListeners();
   }
 

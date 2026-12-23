@@ -22,6 +22,7 @@ import '../categories/category_cleanup_screen.dart';
 import '../quick_entry/quick_add_menu.dart';
 import '../quick_entry/quick_text_field.dart';
 import '../transactions/transaction_tile.dart';
+import '../trends/trend_card.dart';
 import 'background_offer.dart';
 import 'card_stack.dart';
 import 'daily_bars.dart';
@@ -202,6 +203,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   for (final c in top)
                     _CategoryRow(ledger: ledger, id: c.id, amount: c.amount, total: stats.total),
                 ],
+                // Hanya di kartu "Semua": tren menghitung semua sumber.
+                if (bank == null && ledger.trends(6).enough) TrendCard(ledger: ledger),
                 if (ledger.cleanup.groups.isNotEmpty) _CleanupRow(ledger: ledger),
                 if (items.isNotEmpty) ...[
                   const _Heading('Transaksi terbaru'),
