@@ -573,6 +573,17 @@ void main() {
       expect(await recorded(), ['Contoh|2026-12-20']);
     });
 
+    test('sehari sebelumnya ditulis besok', () async {
+      await run(now: () => morning.add(const Duration(days: 1))).run();
+      expect(reminders().single.title, 'Iuran Contoh jatuh tempo besok');
+    });
+
+    test('daftar juga menulis besok', () async {
+      ledger.billRows.add(bill('Kedua', day: 19));
+      await run(now: () => morning).run();
+      expect(reminders().single.lines.first, 'Iuran Kedua · besok · sekitar Rp 150.000');
+    });
+
     test('beberapa sekaligus jadi satu notifikasi', () async {
       ledger.billRows.add(bill('Kedua', day: 18));
       await run(now: () => morning).run();

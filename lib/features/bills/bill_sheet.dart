@@ -131,7 +131,7 @@ class _BillSheetState extends State<BillSheet> {
             Text(
               keepAmounts(
                 [
-                  billAmountText(view.cents),
+                  billAmountText(view),
                   if (view.due != null) 'berikutnya ${billDate(view.due!)}',
                   billStatusText(view),
                 ].nonNulls.join(', '),

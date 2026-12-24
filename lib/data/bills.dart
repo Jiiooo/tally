@@ -347,9 +347,8 @@ class BillSuggestion {
   String get title => '$name sepertinya tagihan bulanan';
 
   String get detail {
-    final range = minCents == maxCents
-        ? _money(minCents)
-        : '${_money(minCents)} sampai ${_money(maxCents)}';
+    final low = _estimate(minCents), high = _estimate(maxCents);
+    final range = low == high ? low : '$low sampai $high';
     return 'Dibayar sekitar tanggal $day, $range.';
   }
 }
@@ -396,8 +395,18 @@ List<BillSuggestion> detectBills(
 
 String _money(int cents) => Fmt.rupiah(cents / 100);
 
-/// "sekitar Rp 308.000", atau null bila nominalnya belum diketahui.
-String? billAmountText(int? cents) => cents == null ? null : 'sekitar ${_money(cents)}';
+/// Perkiraan untuk ditampilkan: mulai Rp 10.000 dibulatkan ke Rp 1.000 terdekat.
+/// Hanya tampilan; hitungan dan yang tersimpan tetap persis.
+String _estimate(int cents) =>
+    _money(cents < 1000000 ? cents : (cents + 50000) ~/ 100000 * 100000);
+
+/// "sekitar Rp 308.000", atau null bila nominalnya belum diketahui. Nominal yang
+/// diisi pengguna sendiri bukan perkiraan dari pembayaran, jadi tampil persis.
+String? billAmountText(BillView v) {
+  final cents = v.cents;
+  if (cents == null) return null;
+  return 'sekitar ${v.bill.pattern == null ? _money(cents) : _estimate(cents)}';
+}
 
 String billDate(DateTime d) => DateFormat('d MMM', 'id_ID').format(d);
 
@@ -405,7 +414,7 @@ String billDate(DateTime d) => DateFormat('d MMM', 'id_ID').format(d);
 String billStatusText(BillView v) => switch (v.state) {
   BillState.overdue => 'Lewat ${-v.days} hari, belum tercatat',
   BillState.today => 'Hari ini',
-  BillState.upcoming => '${v.days} hari lagi',
+  BillState.upcoming => v.days == 1 ? 'Besok' : '${v.days} hari lagi',
   BillState.paid => 'Dibayar ${billDate(v.paidOn!)}',
   BillState.stopped => 'Sepertinya sudah berhenti',
   BillState.unknown => 'Belum ada pembayaran',
@@ -425,7 +434,7 @@ String billSummary(List<BillView> views, DateTime now) {
       cents += v.cents ?? 0;
     }
   }
-  if (open) return 'Sekitar ${_money(cents)} lagi bulan ini';
+  if (open) return 'Sekitar ${_estimate(cents)} lagi bulan ini';
   return paid ? 'Semua tagihan bulan ini sudah dibayar' : 'Tidak ada tagihan lagi bulan ini';
 }
 

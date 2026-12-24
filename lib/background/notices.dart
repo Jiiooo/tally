@@ -103,9 +103,13 @@ Notice budgetNotice(List<BudgetAlert> alerts, String Function(String categoryId)
 
 /// Satu notifikasi untuk semua yang segera jatuh tempo; [due] tidak kosong.
 Notice billNotice(List<BillView> due) {
-  String when(BillView v) => v.days == 0 ? 'hari ini' : '${v.days} hari lagi';
+  String when(BillView v) => switch (v.days) {
+    0 => 'hari ini',
+    1 => 'besok',
+    final days => '$days hari lagi',
+  };
   String about(BillView v) {
-    final amount = billAmountText(v.cents);
+    final amount = billAmountText(v);
     final date = 'perkiraan ${billDate(v.due!)}.';
     return amount == null ? 'Perkiraan ${billDate(v.due!)}.' : 'S${amount.substring(1)}, $date';
   }
@@ -114,7 +118,7 @@ Notice billNotice(List<BillView> due) {
   final lines = [
     if (!single)
       for (final v in due.take(maxNoticeLines))
-        [v.bill.name, when(v), ?billAmountText(v.cents)].join(' · '),
+        [v.bill.name, when(v), ?billAmountText(v)].join(' · '),
     if (due.length > maxNoticeLines) '+${due.length - maxNoticeLines} lainnya',
   ];
   return Notice(

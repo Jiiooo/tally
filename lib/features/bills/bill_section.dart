@@ -99,7 +99,7 @@ class _BillRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final amount = billAmountText(view.cents);
+    final amount = billAmountText(view);
     final status = billStatusText(view);
     final (icon, color) = billStatusStyle(view.state, cs);
     return Semantics(

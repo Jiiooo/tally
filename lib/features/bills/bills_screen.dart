@@ -133,7 +133,7 @@ class _BillTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final amount = billAmountText(view.cents);
+    final amount = billAmountText(view);
     final due = view.due;
     final next = due == null ? null : 'Berikutnya ${billDate(due)}';
     final status = billStatusText(view);

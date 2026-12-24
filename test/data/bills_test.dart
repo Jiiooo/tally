@@ -260,4 +260,40 @@ void main() {
       expect(remind(kos().copyWith(lastPaidOn: () => d(2026, 12, 8)), d(2026, 12, 8)), 0);
     });
   });
+
+  group('tampilan perkiraan', () {
+    List<Txn> paid(List<double> amounts) => spaced([30, 30], amounts: amounts);
+
+    test('saran dibulatkan ke ribuan; ujung yang sama ditulis sekali', () {
+      String detail(List<double> amounts) => detect(paid(amounts)).single.detail;
+      expect(
+        detail([409516.74, 417668.58, 412000]),
+        'Dibayar sekitar tanggal 10, Rp 410.000 sampai Rp 418.000.',
+      );
+      expect(detail([99600, 100400, 100000]), 'Dibayar sekitar tanggal 10, Rp 100.000.');
+      expect(detect(paid([409516.74, 417668.58, 412000])).single.minCents, 40951674);
+    });
+
+    test('tagihan berpola dibulatkan mulai Rp 10.000, isian sendiri persis', () {
+      String? amount(double value) =>
+          billAmountText(view(pattern(), today, [pay(DateTime(2026, 12, 1), value)]));
+      expect(amount(10499.99), 'sekitar Rp 10.000');
+      expect(amount(10500), 'sekitar Rp 11.000');
+      expect(amount(9999), 'sekitar Rp 9.999');
+      final own = Bill(name: 'Iuran', amount: 125500, dueDay: 20, createdOn: d(2026, 12, 1));
+      expect(billAmountText(billViews([own], const [], today).single), 'sekitar Rp 125.500');
+    });
+
+    test('ringkasan: jumlahnya yang dibulatkan, bukan tiap tagihan', () {
+      Bill own(String name) =>
+          Bill(name: name, amount: 10400, dueDay: 20, createdOn: d(2026, 12, 1));
+      final views = billViews([own('A'), own('B')], const [], today);
+      expect(billSummary(views, today), 'Sekitar Rp 21.000 lagi bulan ini');
+    });
+
+    test('sehari lagi ditulis Besok', () {
+      final own = Bill(name: 'Iuran', amount: 1000, dueDay: 16, createdOn: d(2026, 12, 1));
+      expect(billStatusText(billViews([own], const [], today).single), 'Besok');
+    });
+  });
 }
