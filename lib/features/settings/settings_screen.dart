@@ -9,6 +9,7 @@ import '../../core/theme_controller.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/ledger_repository.dart';
 import '../../sync/sync_controller.dart';
+import '../bills/bills_screen.dart';
 import '../budget/budget_screen.dart';
 import '../categories/categories_screen.dart';
 import '../categories/category_cleanup_screen.dart';
@@ -144,6 +145,25 @@ class SettingsScreen extends StatelessWidget {
               ),
             ]),
           ),
+          if (context.select<LedgerController, bool>((l) => l.billsAvailable)) ...[
+            const SizedBox(height: 16),
+            Entrance(
+              delay: 170,
+              child: _Panel(children: [
+                Semantics(
+                    header: true, child: Text('Tagihan rutin', style: theme.textTheme.titleLarge)),
+                const SizedBox(height: 8),
+                const Text('Diingatkan sebelum jatuh tempo, tiap bulan.'),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  onPressed: () => openBills(context, context.read<LedgerController>(),
+                      background: background),
+                  child: const Text('Kelola tagihan rutin'),
+                ),
+              ]),
+            ),
+          ],
           const SizedBox(height: 16),
           Entrance(
             delay: 180,

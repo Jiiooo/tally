@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, Post
 import '../background/background_state.dart';
 import '../background/background_task.dart';
 import '../background/isolate_lock.dart';
+import '../data/bill_watch.dart';
 import '../data/budget_watch.dart';
 import '../sync/errors.dart';
 
@@ -108,6 +109,7 @@ Future<void> forgetAccountPreferences(
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(BudgetWatch.alertsKey(userId));
     await prefs.remove(BudgetWatch.baselineKey(userId));
+    await prefs.remove(BillWatch.remindedKey(userId));
   } finally {
     release?.call();
   }

@@ -8,6 +8,7 @@ import '../core/limits.dart';
 
 import '../core/wib.dart';
 import '../sync/errors.dart';
+import 'bills.dart';
 import 'categorizer.dart';
 import 'category_cleanup.dart';
 import 'csv_import.dart';
@@ -46,6 +47,31 @@ class LedgerController extends ChangeNotifier {
   /// false bila anggaran gagal dibaca (misalnya tabelnya belum ada); layar lain
   /// tetap jalan, anggaran hanya tidak tampil.
   bool budgetsAvailable = true;
+
+  /// Baris tagihan, termasuk yang ditolak.
+  List<Bill> bills = const [];
+
+  /// false selama tabelnya belum pernah terbaca: fiturnya tidak tampil.
+  bool billsAvailable = false;
+
+  /// Tagihan aktif menurut hari ini.
+  List<BillView> get billList => _billData().views;
+
+  /// Saran yang belum dijawab.
+  List<BillSuggestion> get billSuggestions => _billData().suggestions;
+
+  ({DateTime day, List<BillView> views, List<BillSuggestion> suggestions}) _billData() {
+    final day = billDay(now());
+    final cached = _bills;
+    if (cached != null && cached.day == day) return cached;
+    return _bills = (
+      day: day,
+      views: billsAvailable ? billViews(bills, transactions, day) : const [],
+      suggestions: billsAvailable ? detectBills(transactions, bills, day) : const [],
+    );
+  }
+
+  ({DateTime day, List<BillView> views, List<BillSuggestion> suggestions})? _bills;
 
   List<MerchantRule>? _rules;
 
@@ -99,6 +125,7 @@ class LedgerController extends ChangeNotifier {
     // Dibaca terpisah: kegagalannya tidak boleh menggagalkan muat yang lain.
     final budgetsRead = _readOptional('anggaran', repository.budgets);
     final rulesRead = _readOptional('aturan', repository.merchantRules);
+    final billsRead = _readOptional('tagihan', repository.bills);
     try {
       final (t, c, f) = await (
         repository.transactions(),
@@ -107,12 +134,15 @@ class LedgerController extends ChangeNotifier {
       ).wait;
       final b = await budgetsRead;
       final r = await rulesRead;
+      final bl = await billsRead;
       if (generation != _generation) return await _latest;
       // Gagal baca ulang: pertahankan yang terakhir, agar panel tidak hilang dan
       // ambang yang baru dilewati tidak tertelan.
       if (b != null) budgets = b;
       budgetsAvailable = b != null || budgets.isNotEmpty;
       _rules = r ?? _rules;
+      if (bl != null) bills = bl;
+      billsAvailable = billsAvailable || bl != null;
       _all = t;
       // "Lainnya" selalu terakhir, juga sesudah ada kategori buatan sendiri.
       categories = [
@@ -345,6 +375,79 @@ class LedgerController extends ChangeNotifier {
   Future<String?> removeBudget(String categoryId) =>
       _write(() => repository.removeBudget(categoryId));
 
+  /// Tagihan baru atau yang diubah. [bill] tanpa id berarti baru.
+  Future<String?> saveBill(Bill bill) => _queued(() => _writeBill(() => _saveBill(bill)));
+
+  Future<void> _saveBill(Bill bill) async {
+    final id = await repository.saveBill(bill);
+    // Langsung tampil, juga bila muat ulang gagal.
+    final at = bills.indexWhere((b) => b.id == id);
+    final next = [...bills];
+    at < 0 ? next.add(bill.copyWith(id: id)) : next[at] = bill.copyWith(id: id);
+    bills = next;
+  }
+
+  Future<void> _deleteBill(String id) async {
+    await repository.deleteBill(id);
+    bills = [
+      for (final b in bills)
+        if (b.id != id) b
+    ];
+  }
+
+  static String _billError(Object e) => e is PostgrestException && e.code == '23505'
+      ? 'Tagihan ini sudah ada.'
+      : describeError(e);
+
+  Future<String?> _writeBill(Future<void> Function() action) => _write(action, _billError);
+
+  /// "Ya, ingatkan" atau "Bukan". [undo] membatalkannya.
+  Future<({String? error, Future<String?> Function() undo})> answerSuggestion(
+      BillSuggestion suggestion,
+      {required bool remind}) {
+    return _queued(() async {
+      String? id;
+      final error = await _writeBill(() async {
+        final bill = Bill(
+            name: suggestion.name,
+            pattern: suggestion.pattern,
+            ignored: !remind,
+            createdOn: billDay(now()));
+        id = await repository.saveBill(bill);
+        bills = [...bills, bill.copyWith(id: id)];
+      });
+      return (
+        error: error,
+        undo: () => _queued(() async {
+              final saved = id;
+              return saved == null ? null : _writeBill(() => _deleteBill(saved));
+            }),
+      );
+    });
+  }
+
+  /// Tagihan berpola disimpan sebagai ditolak, agar tidak langsung disarankan
+  /// lagi. [undo] mengembalikannya.
+  Future<({String? error, Future<String?> Function() undo})> removeBill(Bill bill) =>
+      _queued(() async {
+        final keep = bill.pattern != null;
+        final error = await _writeBill(() => keep
+            ? _saveBill(bill.copyWith(ignored: true))
+            : _deleteBill(bill.id!));
+        return (error: error, undo: () => saveBill(bill));
+      });
+
+  /// Hanya menandai; tidak ada transaksi yang dibuat.
+  Future<String?> markBillPaid(Bill bill) =>
+      saveBill(bill.copyWith(lastPaidOn: () => billDay(now())));
+
+  Future<String?> unmarkBill(BillView view) {
+    final undo = view.undoTo;
+    return undo == null
+        ? Future.value()
+        : saveBill(view.bill.copyWith(lastPaidOn: () => undo.lastPaidOn));
+  }
+
   /// true sesudah keluar akun: tidak ada tulisan impor lagi.
   bool get isDisposed => _disposed;
 
@@ -476,6 +579,7 @@ class LedgerController extends ChangeNotifier {
   void _notify() {
     _view = null;
     _cleanup = null;
+    _bills = null;
     _trends.clear();
     if (!_disposed) notifyListeners();
   }

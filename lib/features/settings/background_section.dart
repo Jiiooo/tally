@@ -49,7 +49,7 @@ class BackgroundSection extends StatelessWidget {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Notifikasi'),
-                subtitle: Text('Transaksi baru dan batas anggaran.', style: muted),
+                subtitle: Text('Transaksi baru, anggaran, dan tagihan.', style: muted),
                 value: c.enabled && c.notifications,
                 onChanged: c.enabled ? c.setNotifications : null,
               ),

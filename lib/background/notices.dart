@@ -1,4 +1,5 @@
 import '../core/formatters.dart';
+import '../data/bills.dart';
 import '../data/budget.dart';
 import '../data/dashboard_stats.dart';
 import '../data/models.dart';
@@ -7,7 +8,8 @@ import '../parsers/bank_parser.dart';
 /// Saluran Android; pengguna bisa mematikannya satu per satu di Pengaturan HP.
 enum NoticeChannel {
   transactions('transaksi', 'Transaksi baru'),
-  budget('anggaran', 'Anggaran');
+  budget('anggaran', 'Anggaran'),
+  bill('tagihan', 'Tagihan rutin');
 
   const NoticeChannel(this.id, this.label);
   final String id;
@@ -98,6 +100,34 @@ Notice budgetNotice(List<BudgetAlert> alerts, String Function(String categoryId)
   body: budgetAlertMessage(alerts, name),
   publicTitle: 'Ada kabar anggaran',
 );
+
+/// Satu notifikasi untuk semua yang segera jatuh tempo; [due] tidak kosong.
+Notice billNotice(List<BillView> due) {
+  String when(BillView v) => v.days == 0 ? 'hari ini' : '${v.days} hari lagi';
+  String about(BillView v) {
+    final amount = billAmountText(v.cents);
+    final date = 'perkiraan ${billDate(v.due!)}.';
+    return amount == null ? 'Perkiraan ${billDate(v.due!)}.' : 'S${amount.substring(1)}, $date';
+  }
+
+  final single = due.length == 1;
+  final lines = [
+    if (!single)
+      for (final v in due.take(maxNoticeLines))
+        [v.bill.name, when(v), ?billAmountText(v.cents)].join(' · '),
+    if (due.length > maxNoticeLines) '+${due.length - maxNoticeLines} lainnya',
+  ];
+  return Notice(
+    channel: NoticeChannel.bill,
+    target: NoticeTarget.dashboard,
+    title: single
+        ? '${due.first.bill.name} jatuh tempo ${when(due.first)}'
+        : '${due.length} tagihan segera jatuh tempo',
+    body: single ? about(due.first) : lines.first,
+    lines: lines,
+    publicTitle: 'Ada tagihan yang jatuh tempo',
+  );
+}
 
 const gmailNoticeTitle = 'Izin Gmail perlu diperbarui';
 

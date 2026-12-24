@@ -203,12 +203,26 @@ void main() {
     expect(find.text(notTallyFileMessage), findsOneWidget);
   });
 
-  testWidgets('belum pernah sinkron: ditolak sebelum memilih berkas', (tester) async {
+  testWidgets('belum pernah sinkron: ditanya dulu, lalu bisa lanjut', (tester) async {
     syncRepo.synced = null;
     await show(tester);
     await start(tester);
-    expect(find.text(importWaitMessage), findsOneWidget);
+    expect(find.text(importNeverReadMessage), findsOneWidget);
     expect(picks, 0);
+    await tap(tester, 'Lanjut tanpa sinkron');
+    expect(picks, 1);
+    await tap(tester, 'Tambahkan');
+    expect(find.text('3 transaksi ditambahkan'), findsOneWidget);
+  });
+
+  testWidgets('belum pernah sinkron: batal tidak membuka pemilih', (tester) async {
+    syncRepo.synced = null;
+    await show(tester);
+    await start(tester);
+    await tap(tester, 'Batal');
+    expect(find.text(importNeverReadMessage), findsNothing);
+    expect(picks, 0);
+    expect(repo.calls, isEmpty);
   });
 
   testWidgets('sinkron berjalan: menunggu, lalu lanjut sendiri', (tester) async {

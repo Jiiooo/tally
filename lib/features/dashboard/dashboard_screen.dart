@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../background/background_controller.dart';
 import '../../core/bank_style.dart';
 import '../../core/category_style.dart';
 import '../../core/empty_state.dart';
@@ -13,12 +14,15 @@ import '../../core/splash/splash_target.dart';
 import '../../core/state_views.dart';
 import '../../core/tally_logo.dart';
 import '../../core/theme.dart';
+import '../../data/bills.dart';
 import '../../data/budget.dart';
 import '../../data/dashboard_stats.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import '../../parsers/bank_parser.dart';
 import '../../sync/sync_controller.dart';
+import '../bills/bill_section.dart';
+import '../bills/bills_screen.dart';
 import '../budget/budget_screen.dart';
 import '../budget/budget_section.dart';
 import '../categories/category_cleanup_screen.dart';
@@ -104,7 +108,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ledger: ledger,
           builder: (context) {
             final theme = Theme.of(context);
-            if (ledger.transactions.isEmpty && ledger.budgets.isEmpty) {
+            if (ledger.transactions.isEmpty &&
+                ledger.budgets.isEmpty &&
+                currentBills(ledger.billList).isEmpty) {
               return Column(children: [
                 QuickTextField(ledger: ledger),
                 const Expanded(
@@ -151,6 +157,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               for (final c in stats.categories.take(4))
                 if (!budgeted.contains(c.id)) c
             ];
+            // Tagihan juga hanya di sana; tanpa tagihan atau saran, tidak ada apa-apa.
+            final billing = budgeting &&
+                (currentBills(ledger.billList).isNotEmpty || ledger.billSuggestions.isNotEmpty);
             // Ajakan mengatur anggaran selagi belum ada satu pun.
             final inviting = budgeting && statuses.isEmpty && ledger.budgetsAvailable;
             final accent = bank == null
@@ -211,13 +220,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ),
                 ],
+                if (billing) ...[
+                  _Heading('Tagihan rutin', compact: fit.compact, tall: true),
+                  BillSection(
+                    ledger: ledger,
+                    onOpen: () => openBills(context, ledger,
+                        background: context.read<BackgroundController?>()),
+                  ),
+                ],
                 if (statuses.isNotEmpty) ...[
                   _Heading('Anggaran bulan ini', compact: fit.compact, tall: true),
                   BudgetPanel(ledger: ledger, statuses: statuses, days: daysLeft(now)),
                   _BudgetButton(ledger: ledger),
                 ],
                 if (top.isNotEmpty) ...[
-                  _Heading('Kategori teratas', compact: fit.compact, tall: statuses.isEmpty),
+                  _Heading('Kategori teratas', compact: fit.compact, tall: statuses.isEmpty && !billing),
                   for (final c in top)
                     _CategoryRow(ledger: ledger, id: c.id, amount: c.amount, total: stats.total),
                   if (inviting) _BudgetButton(ledger: ledger),

@@ -13,6 +13,9 @@ const maxCategoryName = 30;
 /// Nominal anggaran terbesar; sama dengan CHECK di migrasi anggaran.
 const maxBudget = 100000000000.0;
 
+/// Panjang nama tagihan; sama dengan CHECK di migrasi tagihan.
+const maxBillName = 60;
+
 /// Potong per code point, sama dengan `length()` Postgres.
 String? clip(String? s, int max) => s == null || s.runes.length <= max
     ? s

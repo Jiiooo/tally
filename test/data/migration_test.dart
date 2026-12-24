@@ -93,7 +93,7 @@ void main() {
         f.readAsStringSync(),
     ].join();
     final tables = RegExp(r'create table public\.\w+ \(.*?\n\);', dotAll: true).allMatches(all);
-    expect(tables, hasLength(7));
+    expect(tables, hasLength(8));
     for (final table in tables) {
       expect(table[0], contains('references auth.users(id) on delete cascade'));
     }
@@ -144,6 +144,29 @@ void main() {
     expect(sql, isNot(contains('category_source =')));
     // Tujuan "Lainnya": aturan tidak dipindah, jadi terhapus lewat cascade.
     expect(sql, contains("if target_key is distinct from 'other' then\n    update public.merchant_rules"));
+  });
+
+  test('migrasi tagihan: RLS per pemilik, tanpa hak anon, batas sama dengan app', () {
+    final sql = File('supabase/migrations/20261226000000_bills.sql').readAsStringSync();
+    expect(sql, contains('references auth.users(id) on delete cascade'));
+    expect(sql, contains('length(name) <= $maxBillName'));
+    expect(sql, contains('length(pattern) between 1 and $maxRulePattern'));
+    expect(sql, contains('amount <= ${maxBudget.toInt()}'));
+    expect(sql, contains('due_day between 1 and 31'));
+    expect(sql, contains("status in ('on', 'ignored')"));
+    expect(sql, contains('unique (user_id, pattern)'));
+    expect(sql, contains('pattern is not null or (amount is not null and due_day is not null)'));
+    expect(sql, contains("check (status = 'on' or pattern is not null)"));
+    expect(sql, contains('alter table public.bills enable row level security;'));
+    for (final verb in ['select', 'insert', 'update', 'delete']) {
+      expect(sql, contains('create policy "bills_${verb}_own" on public.bills'));
+    }
+    expect('user_id = (select auth.uid())'.allMatches(sql), hasLength(5));
+    expect(sql, contains('revoke all on public.bills from public, anon, authenticated;'));
+    expect(RegExp(r'^grant .*$', multiLine: true).allMatches(sql).map((m) => m[0]), [
+      'grant select, insert, update, delete on public.bills to authenticated;',
+    ]);
+    expect(sql, contains('enforce_user_row_limit(200)'));
   });
 
   test('clip memotong per code point', () {

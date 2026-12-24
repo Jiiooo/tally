@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../parsers/bank_parser.dart';
 import '../core/wib.dart';
+import 'bills.dart';
 import 'categorizer.dart';
 import 'category_cleanup.dart';
 import 'csv_import.dart';
@@ -53,6 +54,12 @@ abstract class LedgerRepository {
   Future<Map<String, double>> budgets();
   Future<void> setBudget(String categoryId, double amount);
   Future<void> removeBudget(String categoryId);
+  /// Semua baris tagihan, termasuk yang ditolak.
+  Future<List<Bill>> bills();
+  /// Tanpa id: baris baru, mengembalikan id-nya. Dengan id: ditimpa, atau dibuat
+  /// lagi dengan id itu (untuk "Urungkan").
+  Future<String> saveBill(Bill bill);
+  Future<void> deleteBill(String id);
 }
 
 class SupabaseLedgerRepository implements LedgerRepository {
@@ -340,4 +347,44 @@ class SupabaseLedgerRepository implements LedgerRepository {
   @override
   Future<void> removeBudget(String categoryId) =>
       _db.from('budgets').delete().eq('user_id', userId).eq('category_id', categoryId);
+
+  @override
+  Future<List<Bill>> bills() async {
+    final rows = await _db
+        .from('bills')
+        .select('id, name, pattern, amount, due_day, status, last_paid_on, created_at')
+        .eq('user_id', userId)
+        .order('created_at', ascending: true);
+    return [
+      for (final r in rows)
+        Bill.fromRow(r, createdOn: toWib(DateTime.parse(r['created_at'] as String)))
+    ];
+  }
+
+  @override
+  Future<String> saveBill(Bill bill) async {
+    String? date(DateTime? d) => d?.toIso8601String().substring(0, 10);
+    final row = await _db
+        .from('bills')
+        .upsert({
+          'id': ?bill.id,
+          'user_id': userId,
+          'name': bill.name,
+          'pattern': bill.pattern,
+          'amount': bill.amount,
+          'due_day': bill.dueDay,
+          'status': bill.ignored ? 'ignored' : 'on',
+          'last_paid_on': date(bill.lastPaidOn),
+          // Jam 12 WIB di hari itu, agar tanggalnya sama sesudah dibaca lagi.
+          'created_at': '${date(bill.createdOn)}T05:00:00Z',
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        })
+        .select('id')
+        .single();
+    return row['id'] as String;
+  }
+
+  @override
+  Future<void> deleteBill(String id) =>
+      _db.from('bills').delete().eq('user_id', userId).eq('id', id);
 }

@@ -7,6 +7,9 @@ import 'package:expense_tracker/background/background_run.dart';
 import 'package:expense_tracker/background/background_state.dart';
 import 'package:expense_tracker/background/isolate_lock.dart';
 import 'package:expense_tracker/background/notices.dart';
+import 'package:expense_tracker/auth/account_deletion.dart';
+import 'package:expense_tracker/data/bill_watch.dart';
+import 'package:expense_tracker/data/bills.dart';
 import 'package:expense_tracker/data/budget_watch.dart';
 import 'package:expense_tracker/data/models.dart';
 import 'package:expense_tracker/gmail/gmail_client.dart';
@@ -533,6 +536,98 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString(BudgetWatch.baselineKey('u1')), before);
       expect(prefs.getStringList(BudgetWatch.alertsKey('u1')), isNull);
+    });
+  });
+
+  group('tagihan', () {
+    // 18 Des 2026 pukul 10.00 WIB; tagihan isian jatuh tempo tanggal 20.
+    final morning = DateTime.utc(2026, 12, 18, 3);
+
+    Bill bill(String id, {int day = 20, DateTime? paid}) => Bill(
+      id: id,
+      name: 'Iuran $id',
+      amount: 150000,
+      dueDay: day,
+      lastPaidOn: paid,
+      createdOn: DateTime.utc(2026, 12, 1),
+    );
+
+    setUp(() {
+      gmail.emails.clear();
+      ledger.billRows.add(bill('Contoh'));
+    });
+
+    Iterable<Notice> reminders() => notifier.shown.where((n) => n.channel == NoticeChannel.bill);
+
+    Future<List<String>?> recorded() async =>
+        (await SharedPreferences.getInstance()).getStringList(BillWatch.remindedKey('u1'));
+
+    test('dua hari sebelumnya, sekali saja', () async {
+      await run(now: () => morning).run();
+      await run(now: () => morning.add(const Duration(days: 1))).run();
+      final notice = reminders().single;
+      expect(notice.title, 'Iuran Contoh jatuh tempo 2 hari lagi');
+      expect(notice.body, 'Sekitar Rp 150.000, perkiraan 20 Des.');
+      expect(notice.publicTitle, 'Ada tagihan yang jatuh tempo');
+      expect(notice.target, NoticeTarget.dashboard);
+      expect(await recorded(), ['Contoh|2026-12-20']);
+    });
+
+    test('beberapa sekaligus jadi satu notifikasi', () async {
+      ledger.billRows.add(bill('Kedua', day: 18));
+      await run(now: () => morning).run();
+      final notice = reminders().single;
+      expect(notice.title, '2 tagihan segera jatuh tempo');
+      expect(notice.lines, [
+        'Iuran Kedua · hari ini · sekitar Rp 150.000',
+        'Iuran Contoh · 2 hari lagi · sekitar Rp 150.000',
+      ]);
+      expect(notice.publicTitle, isNot(contains('Iuran')));
+    });
+
+    for (final (hour, sent) in [(7, 0), (8, 1), (20, 1), (21, 0)]) {
+      test('pukul $hour WIB: $sent notifikasi', () async {
+        await run(now: () => DateTime.utc(2026, 12, 18, hour - 7)).run();
+        expect(reminders(), hasLength(sent));
+      });
+    }
+
+    test('sudah dibayar atau masih jauh: diam', () async {
+      ledger.billRows
+        ..clear()
+        ..add(bill('Lunas', paid: DateTime.utc(2026, 12, 17)))
+        ..add(bill('Jauh', day: 21));
+      await run(now: () => morning).run();
+      expect(reminders(), isEmpty);
+    });
+
+    test('notifikasi ditolak HP: tidak dicatat, dicoba lagi', () async {
+      notifier.allowed = false;
+      await run(now: () => morning).run();
+      expect(await recorded(), isNull);
+      notifier.allowed = true;
+      await run(now: () => morning).run();
+      expect(reminders(), hasLength(1));
+    });
+
+    test('tabel tidak terbaca: run tetap berhasil', () async {
+      ledger.billError = StateError('x');
+      expect(await run(now: () => morning).run(), isTrue);
+      expect(reminders(), isEmpty);
+      expect((await last())!.status, RunStatus.ok);
+    });
+
+    test('keluar akun atau ganti akun: tanpa pengingat', () async {
+      await store.write(server.sessionJson(0));
+      await state.bind('u2');
+      await run(now: () => morning).run();
+      expect(reminders(), isEmpty);
+    });
+
+    test('akun dihapus: catatannya dibuang', () async {
+      await run(now: () => morning).run();
+      await forgetAccountPreferences('u1');
+      expect(await recorded(), isNull);
     });
   });
 }

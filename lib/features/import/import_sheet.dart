@@ -14,6 +14,8 @@ import '../../sync/sync_controller.dart';
 typedef OpenFile = Future<Uint8List?> Function();
 
 const importWaitMessage = 'Tunggu sinkron selesai dulu, supaya tidak ada transaksi ganda.';
+const importNeverReadMessage =
+    'Tally belum pernah membaca Gmail-mu. Sinkronkan dulu supaya tidak ada transaksi ganda.';
 const importAllPresentMessage = 'Semua transaksi di berkas ini sudah ada di Tally.';
 const _signedOutMessage = 'Akunmu sudah keluar. Tidak ada yang diubah lagi.';
 
@@ -33,7 +35,7 @@ Future<void> openImport(
   builder: (_) => _ImportSheet(ledger: ledger, sync: sync, open: open),
 );
 
-enum _Step { reading, waiting, preview, saving, done, undoing, message }
+enum _Step { reading, waiting, neverRead, preview, saving, done, undoing, message }
 
 class _ImportSheet extends StatefulWidget {
   const _ImportSheet({required this.ledger, required this.sync, required this.open});
@@ -116,16 +118,20 @@ class _ImportSheetState extends State<_ImportSheet> {
     _stopWaiting = null;
   }
 
-  Future<bool> _historyRead() async {
-    if (await widget.sync.historyWasRead()) return true;
-    _show(_Step.message, message: importWaitMessage);
+  /// Pengguna memilih lanjut walau Gmail belum pernah dibaca.
+  bool _skipHistory = false;
+
+  /// false = bertanya dulu; [resume] mengulang langkah yang tertahan.
+  Future<bool> _historyRead(VoidCallback resume) async {
+    if (_skipHistory || await widget.sync.historyWasRead()) return true;
+    _show(_Step.neverRead, retry: resume);
     return false;
   }
 
   Future<void> _pick() async {
     if (!_alive()) return;
     // Belum pernah sinkron: jangan minta memilih berkas dulu.
-    if (!widget.sync.importMustWait && !await _historyRead()) return;
+    if (!widget.sync.importMustWait && !await _historyRead(_pick)) return;
     if (!_alive()) return;
     final Uint8List? bytes;
     try {
@@ -156,7 +162,7 @@ class _ImportSheetState extends State<_ImportSheet> {
 
   Future<void> _preview() async {
     await _syncIdle();
-    if (!_alive() || !await _historyRead()) return;
+    if (!_alive() || !await _historyRead(_preview)) return;
     _show(_Step.reading);
     try {
       _plan = await widget.ledger.previewImport(_parsed!);
@@ -184,7 +190,7 @@ class _ImportSheetState extends State<_ImportSheet> {
     void Function()? release;
     while (release == null) {
       await _syncIdle();
-      if (!_alive() || !await _historyRead()) return;
+      if (!_alive() || !await _historyRead(_save)) return;
       _show(_Step.saving);
       release = await widget.sync.holdForImport();
       if (!_alive()) {
@@ -265,6 +271,16 @@ class _ImportSheetState extends State<_ImportSheet> {
     final body = switch (_step) {
       _Step.reading => [progress('Membaca berkas…'), secondary('Batal', close)],
       _Step.waiting => [progress(importWaitMessage), secondary('Batal', close)],
+      _Step.neverRead => [
+        headline(importNeverReadMessage),
+        primary('Lanjut tanpa sinkron', () {
+          final resume = _retry!;
+          _skipHistory = true;
+          _show(_Step.reading);
+          resume();
+        }),
+        secondary('Batal', close),
+      ],
       _Step.saving => [progress('Menyimpan transaksi…')],
       _Step.undoing => [progress('Menghapus yang baru ditambahkan…')],
       _Step.message => [

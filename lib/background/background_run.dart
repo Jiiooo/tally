@@ -9,6 +9,8 @@ import 'package:supabase_flutter/supabase_flutter.dart' show Session;
 import '../auth/session_store.dart';
 import '../core/category_style.dart';
 import '../core/wib.dart';
+import '../data/bill_watch.dart';
+import '../data/bills.dart';
 import '../data/budget_watch.dart';
 import '../data/ledger_repository.dart';
 import '../data/models.dart';
@@ -204,10 +206,17 @@ class BackgroundRun {
     ];
     final toReview = after.failures.where((f) => !knownFailures.contains(f.id)).length;
 
+    // Pengingat hanya sesudah sinkron yang berhasil: pembayaran yang belum masuk
+    // tidak boleh ditagih.
+    final bills = result.error == null && !result.needsAuth
+        ? await _bills(backend.ledger)
+        : null;
+
     await _deliver(userId, force, () async {
       final notice = transactionsNotice(fresh, toReview);
       if (notice != null) await notifier.show(notice);
       if (budgets != null) await _announceBudgets(userId, budgets, after);
+      if (bills != null) await _remindBills(userId, bills, after);
     });
 
     // Token ditolak (401) di tengah run dan sudah dibuang; run berikutnya meminta
@@ -240,6 +249,24 @@ class BackgroundRun {
       return null;
     }
   }
+
+  /// null = tidak terbaca (atau tabelnya belum ada): tanpa pengingat.
+  Future<List<Bill>?> _bills(LedgerRepository ledger) async {
+    try {
+      return await ledger.bills().timeout(const Duration(seconds: 30));
+    } catch (e) {
+      debugPrint('tagihan tidak terbaca: ${e.runtimeType}');
+      return null;
+    }
+  }
+
+  Future<void> _remindBills(String userId, List<Bill> bills, _Snapshot data) =>
+      BillWatch(userId).evaluate(
+        bills: bills,
+        transactions: data.transactions,
+        now: toWib(now()),
+        deliver: (due) => notifier.show(billNotice(due)),
+      );
 
   Future<void> _announceBudgets(String userId, Map<String, double> budgets, _Snapshot data) async {
     Category? category(String id) => data.categories.where((c) => c.id == id).firstOrNull;

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:expense_tracker/data/bills.dart';
 import 'package:expense_tracker/data/category_cleanup.dart';
 import 'package:expense_tracker/data/csv_import.dart';
 import 'package:expense_tracker/data/ledger_repository.dart';
@@ -326,5 +327,32 @@ class FakeLedger implements LedgerRepository {
   Future<void> deleteManualTransaction(String id) async {
     _write('delete $id');
     items = items.where((t) => t.id != id).toList();
+  }
+
+  /// Tagihan tersimpan. [billError] dilempar hanya saat membaca tagihan.
+  final billRows = <Bill>[];
+  Object? billError;
+  var _billIds = 0;
+
+  @override
+  Future<List<Bill>> bills() async {
+    if (billError != null) throw billError!;
+    return _read([...billRows]);
+  }
+
+  @override
+  Future<String> saveBill(Bill bill) async {
+    _write('bill ${bill.name} ${bill.ignored ? 'ignored' : 'on'}');
+    final id = bill.id ?? 'bill-${_billIds++}';
+    final at = billRows.indexWhere((b) => b.id == id);
+    final row = bill.copyWith(id: id);
+    at < 0 ? billRows.add(row) : billRows[at] = row;
+    return id;
+  }
+
+  @override
+  Future<void> deleteBill(String id) async {
+    _write('unbill $id');
+    billRows.removeWhere((b) => b.id == id);
   }
 }
