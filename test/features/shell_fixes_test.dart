@@ -1,10 +1,12 @@
 import 'package:expense_tracker/core/app_shell.dart';
+import 'package:expense_tracker/core/floating_dock.dart';
 import 'package:expense_tracker/core/theme.dart';
 import 'package:expense_tracker/core/thousands_formatter.dart';
 import 'package:expense_tracker/data/ledger_controller.dart';
 import 'package:expense_tracker/data/models.dart';
 import 'package:expense_tracker/features/budget/budget_screen.dart';
 import 'package:expense_tracker/features/budget/budget_section.dart';
+import 'package:expense_tracker/features/dashboard/card_stack.dart';
 import 'package:expense_tracker/features/dashboard/daily_bars.dart';
 import 'package:expense_tracker/features/manual/manual_form_sheet.dart';
 import 'package:expense_tracker/features/transactions/transactions_screen.dart';
@@ -20,6 +22,21 @@ import 'package:provider/provider.dart';
 
 import '../support/fake_ledger.dart';
 import '../sync/sync_service_test.dart' show FakeGmail, FakeRepo;
+
+/// Huruf 1.3 gaya Android 14+: teks kecil diperbesar penuh, ukuran besar hampir tidak.
+class _NonlinearScaler extends TextScaler {
+  const _NonlinearScaler();
+
+  @override
+  double scale(double fontSize) => fontSize <= 14
+      ? fontSize * 1.3
+      : fontSize >= 30
+          ? fontSize
+          : 18.2 + (fontSize - 14) * (30 - 18.2) / 16;
+
+  @override
+  double get textScaleFactor => 1.3;
+}
 
 /// Perbaikan hasil penelusuran di HP 360x820 dp.
 void main() {
@@ -44,14 +61,16 @@ void main() {
     Widget home, {
     Size size = const Size(360, 820),
     double textScale = 1,
+    TextScaler? textScaler,
     double statusBar = 24,
+    double navBar = 0,
     List<Txn>? items,
     Map<String, double>? limits,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
-    tester.view.padding = FakeViewPadding(top: statusBar);
-    tester.view.viewPadding = FakeViewPadding(top: statusBar);
+    tester.view.padding = FakeViewPadding(top: statusBar, bottom: navBar);
+    tester.view.viewPadding = FakeViewPadding(top: statusBar, bottom: navBar);
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -75,6 +94,10 @@ void main() {
         supportedLocales: const [Locale('id', 'ID')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         home: home,
+        builder: textScaler == null
+            ? null
+            : (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: textScaler), child: child!),
       ),
     ));
     await tester.pumpAndSettle();
@@ -216,6 +239,134 @@ void main() {
           128);
     });
   });
+
+  group('bilah navigasi HP', () {
+    const budgets = {'food': 200000.0, 'shop': 300000.0};
+
+    /// Nominal pertama: anggaran bila panelnya tampil, selain itu kategori.
+    Finder firstAmount() {
+      final row = find.byType(BudgetRow).evaluate().isNotEmpty
+          ? find.byType(BudgetRow).first
+          : find
+              .ancestor(
+                  of: find.byType(LinearProgressIndicator).first, matching: find.byType(Column))
+              .first;
+      return find
+          .descendant(of: row, matching: find.textContaining('Rp', findRichText: true))
+          .first;
+    }
+
+    for (final (width, height, navBar) in [
+      (360.0, 820.0, 0.0),
+      (360.0, 820.0, 24.0),
+      (360.0, 800.0, 24.0),
+      (360.0, 800.0, 48.0),
+      (393.0, 851.0, 24.0),
+      (393.0, 851.0, 48.0),
+      (412.0, 892.0, 24.0),
+      (412.0, 915.0, 24.0),
+      (412.0, 915.0, 48.0),
+    ]) {
+      for (final (name, limits, heading) in [
+        ('tanpa anggaran', <String, double>{}, 'Kategori teratas'),
+        ('dengan anggaran', budgets, 'Anggaran bulan ini'),
+      ]) {
+        testWidgets('${width}x$height nav $navBar, $name: tombol tambah tidak menutupi',
+            (tester) async {
+          await pump(tester, const AppShell(),
+              size: Size(width, height), statusBar: 32, navBar: navBar, limits: limits);
+          expect(tester.takeException(), isNull);
+          final fab = tester.getRect(find.byType(FloatingActionButton));
+          final rects = {
+            'grafik': tester.getRect(find.byType(DailyBars)),
+            'judul': tester.getRect(find.text(heading)),
+            'nominal': tester.getRect(firstAmount()),
+          };
+          for (final MapEntry(:key, :value) in rects.entries) {
+            expect(fab.overlaps(value), isFalse, reason: '$key $value, tombol tambah $fab');
+          }
+        });
+      }
+    }
+
+    // Seluruh rentang ukuran rapat yang cukup tinggi, bukan hanya HP tertentu.
+    for (var usable = 776.0; usable < 840; usable += 7) {
+      for (final (name, limits, heading) in [
+        ('tanpa anggaran', <String, double>{}, 'Kategori teratas'),
+        ('dengan anggaran', budgets, 'Anggaran bulan ini'),
+      ]) {
+        testWidgets('tinggi pakai $usable, $name: tombol tambah tidak menutupi', (tester) async {
+          await pump(tester, const AppShell(),
+              size: Size(360, usable + 32 + 24), statusBar: 32, navBar: 24, limits: limits);
+          expect(tester.takeException(), isNull);
+          final fab = tester.getRect(find.byType(FloatingActionButton));
+          for (final (key, finder) in [
+            ('grafik', find.byType(DailyBars)),
+            ('judul', find.text(heading)),
+            ('nominal', firstAmount()),
+          ]) {
+            final rect = tester.getRect(finder);
+            expect(fab.overlaps(rect), isFalse, reason: '$key $rect, tombol tambah $fab');
+          }
+        });
+      }
+    }
+
+    for (final navBar in [0.0, 24.0, 48.0]) {
+      testWidgets('nav $navBar: tombol tambah 16 dp di atas dok', (tester) async {
+        await pump(tester, const AppShell(), statusBar: 32, navBar: navBar);
+        for (final icon in [Icons.space_dashboard_outlined, Icons.receipt_long_outlined]) {
+          await tester.tap(find.byIcon(icon).first);
+          await tester.pumpAndSettle();
+          expect(tester.getRect(find.byType(FloatingActionButton)).bottom,
+              tester.getRect(find.byType(FloatingDock)).top - 16,
+              reason: '$icon');
+        }
+      });
+    }
+
+    testWidgets('360x820 tanpa bilah navigasi: letak tidak berubah', (tester) async {
+      await pump(tester, const AppShell(), statusBar: 32);
+      // Diukur pada 86be8ee.
+      for (final (finder, rect) in [
+        (find.byType(DailyBars), const Rect.fromLTRB(16, 498, 344, 656)),
+        (find.byType(CardStack), const Rect.fromLTRB(16, 208, 360, 392)),
+        (find.text('Pengeluaran harian'), const Rect.fromLTRB(16, 464, 344, 494)),
+        (find.byType(FloatingActionButton), const Rect.fromLTRB(288, 672, 344, 728)),
+      ]) {
+        expect(tester.getRect(finder), rect);
+      }
+      final heading = tester.getRect(find.text('Kategori teratas'));
+      expect((heading.top, heading.bottom), (681, 711));
+    });
+
+    for (final (size, navBar, scale) in [
+      (const Size(360, 780), 48.0, 1.0),
+      (const Size(360, 640), 48.0, 1.0),
+      (const Size(360, 800), 48.0, 1.3),
+      (const Size(360, 800), 48.0, 2.0),
+      (const Size(360, 640), 48.0, 2.0),
+      (const Size(820, 360), 0.0, 1.0),
+      (const Size(820, 360), 24.0, 1.0),
+    ]) {
+      testWidgets('$size nav $navBar huruf $scale: tidak meluap', (tester) async {
+        for (final limits in [<String, double>{}, budgets]) {
+          await tester.pumpWidget(const SizedBox());
+          await pump(tester, const AppShell(),
+              size: size, statusBar: 32, navBar: navBar, textScale: scale, limits: limits);
+          expect(tester.takeException(), isNull);
+        }
+      });
+    }
+  });
+
+  for (final size in [const Size(360, 820), const Size(412, 892)]) {
+    testWidgets('kartu muat dengan huruf besar nonlinear ($size)', (tester) async {
+      await pump(tester, const AppShell(),
+          size: size, statusBar: 32, navBar: 24, textScaler: const _NonlinearScaler());
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   group('tombol anggaran di Ringkasan', () {
     /// Juga yang sudah dibangun tetapi masih di bawah layar.

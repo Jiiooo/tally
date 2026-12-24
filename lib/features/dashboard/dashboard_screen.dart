@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -64,6 +66,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     List<Txn> of(Bank? b) => b == null
         ? ledger.transactions
         : ledger.transactions.where((t) => t.bank == b).toList();
+
+    // Dihitung di sini: di dalam body Scaffold, viewPadding atas sudah dihapus.
+    final fit = _fit(context);
+    // Diukur pada huruf kecil: penskalaan Android 14+ nyaris tidak membesarkan
+    // angka sebesar 124, padahal isi kartu ikut membesar.
+    final fontScale = MediaQuery.textScalerOf(context).scale(12) / 12;
+    // Huruf besar: kartu tidak punya ruang untuk dipangkas.
+    final cardCut = fontScale > 1 ? 0.0 : fit.cardCut;
 
     return HideFabOnScroll(
       fab: QuickAddFab(heroTag: 'add-dashboard', ledger: ledger),
@@ -151,6 +161,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const BackgroundOffer(),
                 _MonthSwitcher(
                   month: month,
+                  compact: fit.compact,
                   onPrevious: month.isAfter(oldest) ? () => shift(-1) : null,
                   onNext: month.isBefore(current) ? () => shift(1) : null,
                 ),
@@ -158,8 +169,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   padding: const EdgeInsets.only(left: 16),
                   child: CardStack(
                     // Layar pendek: ruang kosong kartu dipangkas, sisanya ikut ukuran huruf.
-                    height: _compact(context)
-                        ? 60 + MediaQuery.textScalerOf(context).scale(124)
+                    height: fit.compact
+                        ? 60 + 124 * fontScale - cardCut
                         : 140 + MediaQuery.textScalerOf(context).scale(72),
                     count: banks.length,
                     index: banks.indexOf(bank),
@@ -168,6 +179,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       bank: banks[i],
                       stats: detail ? card(banks[i]).stats : null,
                       count: detail ? card(banks[i]).count : 0,
+                      cut: cardCut,
                     ),
                   ),
                 ),
@@ -183,24 +195,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: _emptyMonth(ledger.transactions.isEmpty),
                   ),
                 ] else ...[
-                  const _Heading('Pengeluaran harian'),
+                  _Heading('Pengeluaran harian', compact: fit.compact, topCut: fit.headingCut),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: DailyBars(
                       values: stats.daily,
                       color: accent,
                       today: sameMonth(stats.month, now) ? now.day : null,
-                      height: _compact(context) ? 108 : 128,
+                      height: fit.bars,
                     ),
                   ),
                 ],
                 if (statuses.isNotEmpty) ...[
-                  const _Heading('Anggaran bulan ini', tall: true),
+                  _Heading('Anggaran bulan ini', compact: fit.compact, tall: true),
                   BudgetPanel(ledger: ledger, statuses: statuses, days: daysLeft(now)),
                   _BudgetButton(ledger: ledger),
                 ],
                 if (top.isNotEmpty) ...[
-                  _Heading('Kategori teratas', tall: statuses.isEmpty),
+                  _Heading('Kategori teratas', compact: fit.compact, tall: statuses.isEmpty),
                   for (final c in top)
                     _CategoryRow(ledger: ledger, id: c.id, amount: c.amount, total: stats.total),
                   if (inviting) _BudgetButton(ledger: ledger),
@@ -209,7 +221,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 if (bank == null && ledger.trends(6).enough) TrendCard(ledger: ledger),
                 if (ledger.cleanup.groups.isNotEmpty) _CleanupRow(ledger: ledger),
                 if (items.isNotEmpty) ...[
-                  const _Heading('Transaksi terbaru'),
+                  _Heading('Transaksi terbaru', compact: fit.compact),
                   for (final (i, t) in items.take(5).indexed)
                     Entrance(
                       key: ValueKey(t.id),
@@ -233,9 +245,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-/// Di bawah tinggi ini jarak dirapatkan agar grafik harian tampil di atas tombol
-/// tambah (HP 360x820 dp).
-bool _compact(BuildContext context) => MediaQuery.sizeOf(context).height < 860;
+/// Ukuran Ringkasan menurut tinggi yang bisa dipakai (tanpa bilah status dan
+/// navigasi), agar grafik harian tampil di atas tombol tambah.
+typedef _Fit = ({bool compact, double bars, double cardCut, double headingCut});
+
+_Fit _fit(BuildContext context) {
+  final inset = MediaQuery.viewPaddingOf(context);
+  final usable = MediaQuery.sizeOf(context).height - inset.top - inset.bottom;
+  final compact = usable < 840;
+  // Di ukuran rapat, grafik berakhir 624 dp di bawah bilah status dan tombol
+  // mulai 148 dp di atas bilah navigasi: dengan jeda 4 dp perlu 776 dp.
+  final deficit = (776 - usable).clamp(0.0, 60.0);
+  // Batang dipangkas lebih dulu, lalu kartu, lalu jarak di atas judul grafik.
+  final barCut = math.min(deficit, 44.0);
+  final cardCut = math.min(deficit - barCut, 8.0);
+  // Ruang lebih di atas 788 dp diisi batang, agar tombol tambah tetap di samping judul.
+  final spare = (usable - 788).clamp(0.0, 44.0);
+  return (
+    compact: compact,
+    bars: compact ? 108 - barCut + spare : 128,
+    cardCut: cardCut,
+    headingCut: math.min(deficit - barCut - cardCut, 8.0),
+  );
+}
 
 /// Pintu ke "Rapikan kategori". Tidak ikut saringan bulan dan kartu.
 class _CleanupRow extends StatelessWidget {
@@ -279,8 +311,10 @@ Widget _emptyMonth(bool noneAtAll) {
 }
 
 class _MonthSwitcher extends StatefulWidget {
-  const _MonthSwitcher({required this.month, this.onPrevious, this.onNext});
+  const _MonthSwitcher(
+      {required this.month, required this.compact, this.onPrevious, this.onNext});
   final DateTime month;
+  final bool compact;
   final VoidCallback? onPrevious, onNext;
 
   @override
@@ -298,7 +332,7 @@ class _MonthSwitcherState extends State<_MonthSwitcher> {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.fromLTRB(4, 0, 4, _compact(context) ? 0 : 8),
+        padding: EdgeInsets.fromLTRB(4, 0, 4, widget.compact ? 0 : 8),
         child: Row(children: [
           IconButton(
             tooltip: 'Bulan sebelumnya',
@@ -427,13 +461,17 @@ class _BankTabsState extends State<_BankTabs> {
 }
 
 class _BankCard extends StatelessWidget {
-  const _BankCard({required this.bank, required this.stats, required this.count});
+  const _BankCard(
+      {required this.bank, required this.stats, required this.count, required this.cut});
 
   final Bank? bank;
 
   /// null = kartu di belakang; hanya namanya.
   final MonthStats? stats;
   final int count;
+
+  /// Tinggi kartu yang dipangkas di layar pendek.
+  final double cut;
 
   @override
   Widget build(BuildContext context) {
@@ -442,7 +480,8 @@ class _BankCard extends StatelessWidget {
     final label = theme.textTheme.labelMedium!.copyWith(color: colors.ink);
     final s = stats;
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      // Seperempat di atas dan di bawah, agar isi dua baris tetap muat.
+      padding: EdgeInsets.fromLTRB(20, 16 - cut / 4, 20, 16 - cut / 4),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: colors.fill,
@@ -518,8 +557,10 @@ class _Change extends StatelessWidget {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading(this.text, {this.tall = false});
+  const _Heading(this.text, {required this.compact, this.tall = false, this.topCut = 0});
   final String text;
+  final bool compact;
+  final double topCut;
 
   /// Baris judul setinggi 48 dp. Dipakai judul pertama di bawah grafik harian, agar
   /// tombol tambah jatuh di samping judul, bukan di atas nominal baris pertama.
@@ -530,8 +571,8 @@ class _Heading extends StatelessWidget {
     final title = Semantics(
         header: true, child: Text(text, style: Theme.of(context).textTheme.titleLarge));
     return Padding(
-      padding: _compact(context)
-          ? const EdgeInsets.fromLTRB(16, 16, 16, 4)
+      padding: compact
+          ? EdgeInsets.fromLTRB(16, 16 - topCut, 16, 4)
           : const EdgeInsets.fromLTRB(16, 24, 16, 8),
       child: tall
           ? ConstrainedBox(

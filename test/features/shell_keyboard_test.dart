@@ -106,7 +106,7 @@ void main() {
       await open(tester, navBar: navBar);
       expect(dock(tester).bottom, _height - FloatingDock.bottomGap - navBar);
       expect(fab(tester).bottom,
-          _height - kFloatingActionButtonMargin - FloatingDock.reserved - 2 * navBar);
+          _height - kFloatingActionButtonMargin - FloatingDock.reserved - navBar);
     });
   }
 

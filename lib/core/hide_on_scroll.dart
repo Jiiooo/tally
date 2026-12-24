@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// FAB yang menyusut saat daftar digulir ke bawah dan muncul lagi saat digulir
@@ -31,6 +33,9 @@ class _HideFabOnScrollState extends State<HideFabOnScroll> {
   Widget build(BuildContext context) {
     // Dibaca di sini: Scaffold layar menghapus inset dari anak-anaknya.
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    // Ruang dok saja: inset bilah navigasi sudah ditambahkan sendiri oleh Scaffold.
+    final dock = math.max(
+        0.0, MediaQuery.paddingOf(context).bottom - MediaQuery.viewPaddingOf(context).bottom);
     return NotificationListener<ScrollMetricsNotification>(
         // Isi berubah jadi pendek (ganti filter): tidak ada lagi yang bisa digulir.
         onNotification: (n) {
@@ -58,7 +63,7 @@ class _HideFabOnScrollState extends State<HideFabOnScroll> {
               valueListenable: _visible,
               // Scaffold dalam mengabaikan padding bawah; angkat FAB di atas dok.
               child: Padding(
-                  padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                  padding: EdgeInsets.only(bottom: dock),
                   child: widget.fab),
               builder: (context, scrolledTo, child) {
                 final visible = scrolledTo && !keyboard;
