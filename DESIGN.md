@@ -87,5 +87,15 @@ Sentuhan: gesek menarik senar (sampai 28 dp, getar ringan per petikan), titik me
 ## 6b. Dok navigasi (`lib/core/floating_dock.dart`)
 Dok melayang, bukan bilah penuh: jarak 16dp dari sisi dan 12dp + safe area dari bawah, permukaan `surfaceContainerLow`, garis tipis `outlineVariant`, bayangan lembut. Empat tab (Ringkasan, Transaksi, Perlu dicek, Pengaturan), ikon garis 24dp. Tab aktif melebar menjadi pil `primaryContainer` berisi ikon + label penuh (teks `onPrimaryContainer`); tab lain hanya ikon `onSurfaceVariant`, lebar 56dp, tinggi sentuh 48dp. Lencana "Perlu dicek" memakai `secondary`. Shell memberi layar anak padding bawah seukuran dok (`FloatingDock.reserved` + safe area): FAB duduk di atas dok dan daftar punya ruang akhir. Daftar dengan `padding:` sendiri kehilangan inset otomatis, jadi padding bawahnya wajib ditambah `MediaQuery.paddingOf(context).bottom` (juga di lembar bawah dan layar yang didorong, untuk bilah navigasi HP). Gerak dok tidak dikurangi oleh pengaturan Android (§6). Semantics: tiap tab `role: tab`, `selected`, label lengkap (lencana: "Perlu dicek, 3 belum selesai"); bilah `role: tabBar`.
 
+## 6c. Muat pertama (`lib/core/state_views.dart`)
+Selagi data pertama belum datang, di semua layar ber-`LedgerBody`: garis 2dp tak tentu tepat di bawah AppBar (sama dengan garis sinkron; di Ringkasan keduanya tidak pernah tampil bersamaan) dan skeleton. Blok besar skeleton menjadi kartu status (radius 28, `surfaceContainer`, tanda Tally digambar berulang, tidak ikut berdenyut). Waktu dihitung sejak splash hilang; teks berganti dengan pudar silang 250ms.
+
+| Sejak terlihat | Kartu |
+|---|---|
+| 0–0,8 dtk | blok polos, supaya muat cepat tidak berkedip |
+| 0,8 dtk | "Memuat data…" |
+| 5 dtk | "Koneksinya lambat. Masih memuat…" |
+| 15 dtk | "Belum berhasil juga. Periksa internetmu." + tombol "Coba lagi" (mengulang muat dan tahapannya) |
+
 ## 7. Aksesibilitas
 Kontras teks ≥ 4.5:1 di kedua tema, ikuti ukuran huruf sistem, status tidak hanya warna (panah + teks), nominal punya label Semantics nilai akhir (bukan nilai yang sedang menghitung). Format Rupiah `Rp 1.234.567`, tanggal Indonesia.

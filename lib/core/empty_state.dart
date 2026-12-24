@@ -41,7 +41,7 @@ class EmptyState extends StatelessWidget {
                 decoration: BoxDecoration(
                     color: cs.surfaceContainer, borderRadius: BorderRadius.circular(28)),
                 child: working
-                    ? const Center(child: _WorkingTally())
+                    ? const Center(child: WorkingTally())
                     : Stack(alignment: Alignment.center, children: [
                         Icon(icon, size: 40, color: cs.onSurfaceVariant),
                         const Positioned(right: 6, bottom: 6, child: DrawnTallyLogo(size: 24)),
@@ -68,14 +68,14 @@ class EmptyState extends StatelessWidget {
 }
 
 /// Sama dengan indikator tarik-untuk-sinkron: garisnya digambar berulang.
-class _WorkingTally extends StatefulWidget {
-  const _WorkingTally();
+class WorkingTally extends StatefulWidget {
+  const WorkingTally({super.key});
 
   @override
-  State<_WorkingTally> createState() => _WorkingTallyState();
+  State<WorkingTally> createState() => _WorkingTallyState();
 }
 
-class _WorkingTallyState extends State<_WorkingTally> with SingleTickerProviderStateMixin {
+class _WorkingTallyState extends State<WorkingTally> with SingleTickerProviderStateMixin {
   late final _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),

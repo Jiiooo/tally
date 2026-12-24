@@ -93,7 +93,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               icon: const Icon(Icons.sync_rounded),
             ),
           ],
-          bottom: sync.busy
+          // Selama muat pertama LedgerBody sudah menampilkan garisnya sendiri.
+          bottom: sync.busy && (ledger.loaded || ledger.error != null)
               ? const PreferredSize(
                   preferredSize: Size.fromHeight(2), child: LinearProgressIndicator(minHeight: 2))
               : null,
