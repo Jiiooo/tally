@@ -9,6 +9,7 @@ import '../../core/empty_state.dart';
 import '../../core/formatters.dart';
 import '../../core/hide_on_scroll.dart';
 import '../../core/motion.dart';
+import '../../core/splash/splash_target.dart';
 import '../../core/state_views.dart';
 import '../../core/tally_logo.dart';
 import '../../core/theme.dart';
@@ -81,7 +82,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       builder: (context, fab) => Scaffold(
         appBar: AppBar(
           title: const Row(mainAxisSize: MainAxisSize.min, children: [
-            TallyLogo(size: 32),
+            SplashTarget(child: TallyLogo(size: 32)),
             SizedBox(width: 10),
             Text('Tally'),
           ]),
@@ -643,7 +644,7 @@ class _CategoryRow extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: share),
+                tween: Tween(begin: 0, end: CoverScope.of(context) ? 0 : share),
                 duration: const Duration(milliseconds: 700),
                 curve: Curves.easeOutCubic,
                 builder: (context, value, _) => LinearProgressIndicator(

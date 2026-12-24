@@ -71,6 +71,19 @@ Daftar transaksi tanpa garis dan tanpa kartu (dipisah header hari).
 
 Alternatif tanpa geser: chip bank di bawah kartu, dan pilihan kategori di detail.
 
+## 6a. Splash (`lib/core/splash/`)
+Satu-satunya pengecualian yang disengaja dari aturan 4 (§1): splash ini untuk dinikmati, bukan menjelaskan perubahan. Tanda Tally jadi alat musik. Hanya saat proses dimulai, selalu gelap (juga di tema terang), tanpa teks petunjuk, suara, atau tombol lewati.
+
+| Waktu (tanpa sentuhan) | Yang terjadi |
+|---|---|
+| native | empat garis redup `#2C2F36` (`drawable/splash_strings.xml`), tanda 200 dp di tengah |
+| 0–0,6 dtk | cahaya lime turun tiap garis berselang 110 ms, memantul sedikit, mengirim riak ke kisi titik |
+| 0,6–0,9 | garis miring menyapu dan memetik tiap senar (9 Hz, reda ~0,7 dtk, 7 dp) |
+| 0,8–1,2 | "Tally" naik huruf demi huruf |
+| 1,4–2,0 | kotak lime tumbuh, garis jadi tinta, terbang ke logo sungguhan (`SplashTarget`), penutup membuka melingkar. Selama terbang kotak bertepi gelap (~3 dp, habis sebelum mendarat) agar tidak melebur dengan kartu lime |
+
+Sentuhan: gesek menarik senar (sampai 28 dp, getar ringan per petikan), titik menjauh dan menyala lime/Mandiri/BNI, ketuk mengirim riak. Selagi jari menempel dan 0,7 dtk sesudahnya keluar ditunda. Jam splash maju per frame (paling banyak 40 ms), jadi frame lambat menjeda, tidak melompati; tanpa sentuhan keluar paling lambat sesudah 3,5 dtk nyata. Splash sistem Android 12+ dibuang tanpa pudar. Aplikasi memuat di bawahnya; animasi masuknya ditahan `CoverScope` sampai penutup hilang.
+
 ## 6b. Dok navigasi (`lib/core/floating_dock.dart`)
 Dok melayang, bukan bilah penuh: jarak 16dp dari sisi dan 12dp + safe area dari bawah, permukaan `surfaceContainerLow`, garis tipis `outlineVariant`, bayangan lembut. Empat tab (Ringkasan, Transaksi, Perlu dicek, Pengaturan), ikon garis 24dp. Tab aktif melebar menjadi pil `primaryContainer` berisi ikon + label penuh (teks `onPrimaryContainer`); tab lain hanya ikon `onSurfaceVariant`, lebar 56dp, tinggi sentuh 48dp. Lencana "Perlu dicek" memakai `secondary`. Shell memberi layar anak padding bawah seukuran dok (`FloatingDock.reserved` + safe area): FAB duduk di atas dok dan daftar punya ruang akhir. Gerak dok tidak dikurangi oleh pengaturan Android (§6). Semantics: tiap tab `role: tab`, `selected`, label lengkap (lencana: "Perlu dicek, 3 belum selesai"); bilah `role: tabBar`.
 

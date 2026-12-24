@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'motion.dart';
+import 'splash/splash_target.dart';
+
 const tallyLime = Color(0xFFC8F560);
 const tallyInk = Color(0xFF14170A);
 
@@ -67,12 +70,25 @@ class DrawnTallyLogo extends StatefulWidget {
   State<DrawnTallyLogo> createState() => _DrawnTallyLogoState();
 }
 
-class _DrawnTallyLogoState extends State<DrawnTallyLogo> with SingleTickerProviderStateMixin {
+class _DrawnTallyLogoState extends State<DrawnTallyLogo>
+    with SingleTickerProviderStateMixin, RevealAware {
   late final _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1100),
     animationBehavior: AnimationBehavior.preserve,
-  )..forward();
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // Splash mendarat di logo ini: sudah tergambar penuh, tidak digambar ulang.
+    final cover = context.getInheritedWidgetOfExactType<CoverScope>()?.notifier;
+    if ((cover?.value ?? false) && context.findAncestorWidgetOfExactType<SplashTarget>() != null) {
+      _c.value = 1;
+    } else {
+      playWhenRevealed(_c);
+    }
+  }
 
   @override
   void dispose() {

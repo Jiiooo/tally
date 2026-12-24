@@ -31,7 +31,7 @@ class EmptyState extends StatelessWidget {
           children: [
             // Gerak sekali lalu diam: ikon memantul masuk.
             TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: 1),
+              tween: Tween(begin: 0, end: CoverScope.of(context) ? 0 : 1),
               duration: const Duration(milliseconds: 900),
               curve: Curves.elasticOut,
               builder: (context, t, child) => Transform.scale(scale: 0.6 + 0.4 * t, child: child),

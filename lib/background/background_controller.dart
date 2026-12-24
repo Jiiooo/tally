@@ -18,6 +18,9 @@ class BackgroundController extends ChangeNotifier {
   /// Lama kartu peringatan disembunyikan oleh "Nanti saja".
   static const snoozeFor = Duration(days: 3);
 
+  /// Disembunyikan sesudah sinkron manual berhasil selagi run otomatis gagal.
+  static const handSnooze = Duration(days: 1);
+
   final DateTime Function() now;
   final String userId;
   final Notifier notifier;
@@ -106,6 +109,12 @@ class BackgroundController extends ChangeNotifier {
     await state.setAuthNotified(false);
     await state.offerReady();
     await _read();
+    // `bg_ok` baru berubah di run latar berikutnya, tetapi datanya sudah masuk:
+    // kartunya disembunyikan dulu, baris di Pengaturan tetap.
+    if (stuck == SyncStuck.failing && showWarning) {
+      await state.snooze(now().add(handSnooze));
+      await _read();
+    }
   });
 
   Future<void> openAppSettings() => _guard(() => notifier.openAppSettings());

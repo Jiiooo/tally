@@ -34,6 +34,14 @@ void main() {
     }
   });
 
+  test('MainActivity: splash sistem dibuang seketika, sebelum super.onCreate', () {
+    final activity = File('android/app/src/main/kotlin/com/jiiooo/expense_tracker/MainActivity.kt')
+        .readAsStringSync();
+    final remove = activity.indexOf('splashScreen.setOnExitAnimationListener { it.remove() }');
+    expect(remove, greaterThan(activity.indexOf('Build.VERSION.SDK_INT >= Build.VERSION_CODES.S')));
+    expect(activity.indexOf('super.onCreate(savedInstanceState)'), greaterThan(remove));
+  });
+
   test('MainActivity: kanal pengaturan suara, halaman suara dulu baru Pengaturan umum', () {
     final activity = File('android/app/src/main/kotlin/com/jiiooo/expense_tracker/MainActivity.kt')
         .readAsStringSync();

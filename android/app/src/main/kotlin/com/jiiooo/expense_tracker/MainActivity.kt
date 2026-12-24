@@ -2,12 +2,23 @@ package com.jiiooo.expense_tracker
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Splash sistem dibuang tanpa pudar: frame pertama Flutter menggambar senar yang
+        // sama di tempat yang sama, dan pudarnya menutupi awal animasi.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setOnExitAnimationListener { it.remove() }
+        }
+        super.onCreate(savedInstanceState)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // Panduan paket suara offline (lib/features/quick_entry/voice_guide.dart).

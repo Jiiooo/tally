@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../background/app_presence.dart';
 import '../../core/category_style.dart';
+import '../../core/motion.dart';
 import '../../data/budget.dart';
 import '../../data/budget_watch.dart';
 import '../../data/ledger_controller.dart';
@@ -66,6 +67,8 @@ class _BudgetAlertsState extends State<BudgetAlerts> {
     // Tersembunyi: snackbar tidak terlihat. Jangan dicatat sebagai sudah diberitahukan;
     // sync saat kembali, atau run latar, yang memberi tahu.
     if (!mounted || !AppPresence.isVisible(WidgetsBinding.instance.lifecycleState)) return false;
+    // Di balik splash juga tidak terlihat: nilai ulang begitu terbuka.
+    if (afterReveal(context, () => mounted ? _check() : null)) return false;
     final message = budgetAlertMessage(alerts, (id) => categoryName(_ledger.category(id)));
     // Sesudah frame: aksi pemicunya (mis. ganti kategori) lebih dulu menutup dan
     // menampilkan snackbar-nya sendiri, yang ini mengantre di belakangnya.

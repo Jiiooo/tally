@@ -286,6 +286,36 @@ void main() {
       expect(c.showWarning, isTrue);
     });
 
+    test('sinkron manual berhasil menunda kartu "gagal terus" sehari', () async {
+      final c = await timed();
+      await c.setEnabled(true);
+      clock = now.add(const Duration(hours: 25));
+      await state.record(LastRun(clock, RunStatus.needsGmail));
+      await c.refresh();
+      expect((c.stuck, c.showWarning), (SyncStuck.failing, true));
+      await c.syncedByHand();
+      // Baris di Pengaturan memakai `stuck`: tetap ada.
+      expect((c.stuck, c.showWarning, c.lastOk), (SyncStuck.failing, false, null));
+      final at = clock;
+      clock = at.add(const Duration(hours: 23));
+      await state.record(LastRun(clock, RunStatus.needsGmail));
+      await c.refresh();
+      expect(c.showWarning, isFalse);
+      clock = at.add(const Duration(hours: 24, minutes: 1));
+      await c.refresh();
+      expect(c.showWarning, isTrue);
+    });
+
+    test('sinkron manual tidak menunda kartu "berhenti"', () async {
+      final c = await timed();
+      await c.setEnabled(true);
+      clock = now.add(const Duration(hours: 25));
+      await c.refresh();
+      await c.syncedByHand();
+      expect((c.stuck, c.showWarning), (SyncStuck.killed, true));
+      expect((await state.read('u1')).warnUntil, isNull);
+    });
+
     test('keluar dan hapus akun membuang ketiga catatan', () async {
       for (final forget in [false, true]) {
         final c = await timed();

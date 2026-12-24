@@ -15,6 +15,7 @@ import 'background/background_controller.dart';
 import 'core/app_shell.dart';
 import 'core/env.dart';
 import 'core/motion.dart';
+import 'core/splash/splash_overlay.dart';
 import 'core/theme.dart';
 import 'core/theme_controller.dart';
 import 'data/ledger_controller.dart';
@@ -83,7 +84,10 @@ class ExpenseTrackerApp extends StatelessWidget {
       supportedLocales: const [Locale('id', 'ID')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: Env.isConfigured
-          ? ChangeNotifierProvider(create: (_) => AuthProvider(), child: const _Gate())
+          // Splash di atas gerbang: hanya saat proses dimulai, tidak diulang saat
+          // masuk, keluar, atau ganti akun.
+          ? ChangeNotifierProvider(
+              create: (_) => AuthProvider(), child: const SplashOverlay(child: _Gate()))
           : const _MissingConfig(),
     );
   }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/formatters.dart';
+import '../../core/motion.dart';
 
 /// Batang pengeluaran harian yang tumbuh bertahap. Ketuk/geser untuk nominalnya.
 class DailyBars extends StatefulWidget {
@@ -24,20 +25,26 @@ class DailyBars extends StatefulWidget {
   State<DailyBars> createState() => _DailyBarsState();
 }
 
-class _DailyBarsState extends State<DailyBars> with SingleTickerProviderStateMixin {
+class _DailyBarsState extends State<DailyBars> with SingleTickerProviderStateMixin, RevealAware {
   late final _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
     animationBehavior: AnimationBehavior.preserve,
-  )..forward();
+  );
   int? _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    playWhenRevealed(_c);
+  }
 
   @override
   void didUpdateWidget(DailyBars old) {
     super.didUpdateWidget(old);
     if (listEquals(old.values, widget.values)) return;
     _selected = null;
-    _c.forward(from: 0);
+    playWhenRevealed(_c);
   }
 
   @override

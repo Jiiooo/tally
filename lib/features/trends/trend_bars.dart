@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/motion.dart';
 import '../../data/trends.dart';
 
 /// Batang per bulan yang tumbuh bertahap seperti `DailyBars`. Bulan "data
@@ -33,17 +34,23 @@ class TrendBars extends StatefulWidget {
   State<TrendBars> createState() => _TrendBarsState();
 }
 
-class _TrendBarsState extends State<TrendBars> with SingleTickerProviderStateMixin {
+class _TrendBarsState extends State<TrendBars> with SingleTickerProviderStateMixin, RevealAware {
   late final _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 900),
     animationBehavior: AnimationBehavior.preserve,
-  )..forward();
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    playWhenRevealed(_c);
+  }
 
   @override
   void didUpdateWidget(TrendBars old) {
     super.didUpdateWidget(old);
-    if (!listEquals(old.values, widget.values)) _c.forward(from: 0);
+    if (!listEquals(old.values, widget.values)) playWhenRevealed(_c);
   }
 
   @override

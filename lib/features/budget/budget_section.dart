@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/motion.dart';
 import '../../core/category_style.dart';
 import '../../core/formatters.dart';
 import '../../core/theme.dart';
@@ -174,7 +175,7 @@ class _LimitBar extends StatelessWidget {
           children: [
             ColoredBox(color: cs.surfaceContainer),
             TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: ratio.clamp(0.0, 1.0)),
+              tween: Tween(begin: 0, end: CoverScope.of(context) ? 0 : ratio.clamp(0.0, 1.0)),
               duration: const Duration(milliseconds: 700),
               curve: Curves.easeOutCubic,
               builder: (context, value, _) => FractionallySizedBox(

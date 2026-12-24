@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Empat garis tegak TallyMarkPainter, redup. Kanvas 288 dp; 1 satuan painter = 2 dp,
+     di tengah. Frame pertama Flutter menggambar senar yang sama di tempat yang sama. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:pathData="M102,94L102,194"
+        android:strokeColor="#2C2F36"
+        android:strokeWidth="15"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M130,94L130,194"
+        android:strokeColor="#2C2F36"
+        android:strokeWidth="15"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M158,94L158,194"
+        android:strokeColor="#2C2F36"
+        android:strokeWidth="15"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M186,94L186,194"
+        android:strokeColor="#2C2F36"
+        android:strokeWidth="15"
+        android:strokeLineCap="round" />
+</vector>

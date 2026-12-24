@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../core/bank_style.dart';
 import '../core/formatters.dart';
 import '../core/motion.dart';
+import '../core/splash/splash_target.dart';
 import '../core/tally_logo.dart';
 import '../parsers/bank_parser.dart';
 import 'auth_provider.dart';
@@ -35,7 +36,7 @@ class LoginScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(children: [
-                      const DrawnTallyLogo(size: 52),
+                      const SplashTarget(child: DrawnTallyLogo(size: 52)),
                       const SizedBox(width: 12),
                       Text('Tally', style: tt.headlineMedium),
                     ]),
@@ -220,7 +221,7 @@ class _SampleCards extends StatelessWidget {
     final small = theme.textTheme.labelMedium?.copyWith(color: ink);
     return MergeSemantics(
       child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
+        tween: Tween(begin: 0, end: CoverScope.of(context) ? 0 : 1),
         duration: const Duration(milliseconds: 1100),
         curve: const Interval(0.25, 1, curve: Curves.easeOutBack),
         builder: (context, t, _) => SizedBox(

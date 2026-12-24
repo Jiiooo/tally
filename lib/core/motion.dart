@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 /// Keputusan pengguna (DESIGN.md §6): animasi tetap berjalan walau Android diatur
@@ -10,6 +11,64 @@ class TallyBinding extends WidgetsFlutterBinding {
 
   @override
   bool get disableAnimations => false;
+}
+
+/// true selagi splash menutupi aplikasi. Animasi masuk menunggu sampai terbuka.
+/// `TickerMode` tidak cukup: ticker bisu yang dimulai saat build melompat ke akhir.
+class CoverScope extends InheritedNotifier<ValueNotifier<bool>> {
+  const CoverScope({super.key, required ValueNotifier<bool> super.notifier, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<CoverScope>()?.notifier?.value ?? false;
+}
+
+/// Jalankan [action] sekali begitu penutup splash hilang. false (tanpa memanggil
+/// apa pun) bila memang tidak tertutup.
+bool afterReveal(BuildContext context, VoidCallback action) {
+  final cover = context.getInheritedWidgetOfExactType<CoverScope>()?.notifier;
+  if (cover == null || !cover.value) return false;
+  void listen() {
+    if (cover.value) return;
+    cover.removeListener(listen);
+    action();
+  }
+
+  cover.addListener(listen);
+  return true;
+}
+
+/// Memutar controller masuk sekarang, atau begitu penutupnya hilang.
+mixin RevealAware<T extends StatefulWidget> on State<T> {
+  ValueListenable<bool>? _cover;
+  VoidCallback? _waiting;
+
+  void playWhenRevealed(AnimationController controller) {
+    final cover = context.getInheritedWidgetOfExactType<CoverScope>()?.notifier;
+    if (cover == null || !cover.value) {
+      controller.forward(from: 0);
+      return;
+    }
+    if (_waiting != null) return;
+    void start() {
+      if (cover.value) return;
+      _stopWaiting();
+      controller.forward(from: 0);
+    }
+
+    _cover = cover;
+    cover.addListener(_waiting = start);
+  }
+
+  void _stopWaiting() {
+    if (_waiting != null) _cover?.removeListener(_waiting!);
+    _waiting = null;
+  }
+
+  @override
+  void dispose() {
+    _stopWaiting();
+    super.dispose();
+  }
 }
 
 /// Tombol/kartu mengecil sedikit saat ditekan.
@@ -52,13 +111,19 @@ class CountUp extends StatefulWidget {
   State<CountUp> createState() => _CountUpState();
 }
 
-class _CountUpState extends State<CountUp> with SingleTickerProviderStateMixin {
+class _CountUpState extends State<CountUp> with SingleTickerProviderStateMixin, RevealAware {
   late final _c = AnimationController(
     vsync: this,
     duration: CountUp.duration,
     animationBehavior: AnimationBehavior.preserve,
-  )..forward();
+  );
   double _from = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    playWhenRevealed(_c);
+  }
 
   double get _shown {
     if (_c.isCompleted) return widget.value;
@@ -72,7 +137,7 @@ class _CountUpState extends State<CountUp> with SingleTickerProviderStateMixin {
     if (old.value == widget.value) return;
     final t = Curves.easeOutExpo.transform(_c.value);
     _from = _c.isCompleted ? old.value : _from + (old.value - _from) * t;
-    _c.forward(from: 0);
+    playWhenRevealed(_c);
   }
 
   @override
@@ -96,16 +161,22 @@ class Entrance extends StatefulWidget {
   State<Entrance> createState() => _EntranceState();
 }
 
-class _EntranceState extends State<Entrance> with SingleTickerProviderStateMixin {
+class _EntranceState extends State<Entrance> with SingleTickerProviderStateMixin, RevealAware {
   late final _c = AnimationController(
     vsync: this,
     duration: Duration(milliseconds: 420 + widget.delay),
     animationBehavior: AnimationBehavior.preserve,
-  )..forward();
+  );
   late final _a = CurvedAnimation(
     parent: _c,
     curve: Interval(widget.delay / (420 + widget.delay), 1, curve: Curves.easeOutCubic),
   );
+
+  @override
+  void initState() {
+    super.initState();
+    playWhenRevealed(_c);
+  }
 
   @override
   void dispose() {
