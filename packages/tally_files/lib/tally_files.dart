@@ -18,4 +18,9 @@ class TallyFiles {
         'bytes': bytes,
       }) ??
       false;
+
+  /// Membuka pemilih berkas Android dan mengembalikan isinya; null bila
+  /// dibatalkan. Melempar [PlatformException] berkode `busy`, `no_picker`,
+  /// `too_large` (di atas 5 MB), atau `read_failed`.
+  static Future<Uint8List?> open() => channel.invokeMethod<Uint8List>('open');
 }

@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../core/category_style.dart' show categorySwatches;
 import '../core/limits.dart';
 
 import '../core/wib.dart';
 import '../sync/errors.dart';
 import 'categorizer.dart';
 import 'category_cleanup.dart';
+import 'csv_import.dart';
 import 'ledger_repository.dart';
 import 'models.dart';
 import 'top_up.dart';
@@ -342,6 +344,75 @@ class LedgerController extends ChangeNotifier {
 
   Future<String?> removeBudget(String categoryId) =>
       _write(() => repository.removeBudget(categoryId));
+
+  /// true sesudah keluar akun: tidak ada tulisan impor lagi.
+  bool get isDisposed => _disposed;
+
+  /// Rencana impor terhadap data yang baru dibaca dari server, bukan dari layar.
+  /// Hapus yang masih ditunda diselesaikan dulu agar tidak dihitung "sudah ada".
+  Future<ImportPlan> previewImport(ParsedCsv parsed) => _queued(() async {
+        await flushDeletes();
+        final (t, c) = await (repository.transactions(), repository.categories()).wait;
+        return planImport(parsed, t, c);
+      });
+
+  /// Menulis dan memuat ulang sekali. Duplikat dinilai ulang di sini, jadi
+  /// mengulang sesudah gagal sebagian aman.
+  Future<({List<String> ids, int total, String? error})> importRows(ParsedCsv parsed) =>
+      _queued(() async {
+        final ids = <String>[];
+        var total = 0;
+        String? message;
+        try {
+          await flushDeletes();
+          final (t, c) = await (repository.transactions(), repository.categories()).wait;
+          final plan = planImport(parsed, t, c);
+          total = plan.rows.length;
+          final all = [...c];
+          for (final name in plan.newCategories) {
+            _checkAlive();
+            const icon = 'more_horiz';
+            final color = categorySwatches.first.hex;
+            final id = await repository.createCategory(name: name, icon: icon, color: color);
+            all.add(Category(id: id, name: name, icon: icon, color: color));
+          }
+          final rows = assignImportCategories(plan.rows, all);
+          for (var i = 0; i < rows.length; i += importBatch) {
+            _checkAlive();
+            ids.addAll(await repository.insertImported(rows.skip(i).take(importBatch).toList()));
+          }
+        } catch (e) {
+          message = ids.isEmpty
+              ? 'Belum tersimpan. ${describeError(firstError(e))}'
+              : '${ids.length} dari $total transaksi masuk. Coba lagi untuk sisanya.';
+          if (ids.isNotEmpty) describeError(firstError(e));
+        }
+        if (!_disposed) await load();
+        return (ids: ids, total: total, error: message);
+      });
+
+  /// "Batalkan impor". [left] = id yang belum terhapus.
+  Future<({List<String> left, String? error})> undoImport(List<String> ids) => _queued(() async {
+        var done = 0;
+        String? message;
+        try {
+          while (done < ids.length) {
+            _checkAlive();
+            final batch = ids.skip(done).take(deleteBatch).toList();
+            await repository.deleteImported(batch);
+            done += batch.length;
+          }
+        } catch (e) {
+          describeError(e);
+          message = 'Belum semua terhapus. Periksa internet, lalu coba lagi.';
+        }
+        if (!_disposed) await load();
+        return (left: ids.sublist(done), error: message);
+      });
+
+  void _checkAlive() {
+    if (_disposed) throw StateError('akun sudah keluar');
+  }
 
   /// Sembunyikan sekarang, hapus di server setelah [undoWindow]. Ditunda (bukan
   /// hapus lalu insert ulang) agar data tidak pernah hilang bila urungkan gagal

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:expense_tracker/data/csv_import.dart';
 import 'package:expense_tracker/features/quick_entry/quick_services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -119,6 +120,21 @@ void main() {
     for (final forbidden in ['cacheDir', 'createTempFile', 'FileOutputStream', 'Log.']) {
       expect(kotlin, isNot(contains(forbidden)));
     }
+  });
+
+  test('buka CSV: hanya alamat content, dibatasi 5 MB, tanpa akses yang disimpan', () {
+    final kotlin = File(
+      'packages/tally_files/android/src/main/kotlin/com/jiiooo/tally_files/TallyFilesPlugin.kt',
+    ).readAsStringSync();
+    expect(kotlin, contains('Intent.ACTION_OPEN_DOCUMENT'));
+    expect(kotlin, contains('Intent.EXTRA_MIME_TYPES'));
+    expect(kotlin, contains('uri.scheme != "content"'));
+    expect(kotlin, contains('MAX_OPEN_BYTES = 5 * 1024 * 1024'));
+    expect(maxImportBytes, 5 * 1024 * 1024);
+    for (final code in ['too_large', 'read_failed', 'busy', 'no_picker']) {
+      expect(kotlin, contains('"$code"'));
+    }
+    expect(kotlin, isNot(contains('takePersistableUriPermission')));
   });
 
   test('release tidak ditandatangani debug key', () {

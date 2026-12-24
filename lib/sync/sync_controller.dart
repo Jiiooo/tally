@@ -84,6 +84,24 @@ class SyncController extends ChangeNotifier {
     });
   }
 
+  /// Impor CSV menunggu selama ini: sinkron yang berjalan bisa menambah
+  /// transaksi yang sama dengan isi berkas.
+  bool get importMustWait => busy || checkingHistory || readingFirstTime;
+
+  /// false bila akun belum pernah sinkron (atau riwayatnya tidak terbaca).
+  Future<bool> historyWasRead() async {
+    if (lastSyncedAt == null) await _loadLastSynced();
+    return lastSyncedAt != null;
+  }
+
+  /// Memegang kunci sinkron selagi impor menulis, agar run latar tidak menyela.
+  /// Fungsi pelepas, atau null bila sinkron sedang berjalan.
+  Future<void Function()?> holdForImport({Duration wait = const Duration(seconds: 30)}) async {
+    if (importMustWait) return null;
+    if (lock == null) return () {};
+    return lock!.acquire(wait: wait);
+  }
+
   Future<void> load() async {
     checkingHistory = true;
     await _loadLastSynced();

@@ -1,5 +1,5 @@
 name: tally_files
-description: Simpan berkas lewat pemilih berkas Android, tanpa izin penyimpanan.
+description: Simpan dan baca berkas lewat pemilih berkas Android, tanpa izin penyimpanan.
 version: 1.0.0
 publish_to: none
 

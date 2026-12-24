@@ -4,8 +4,13 @@ import '../parsers/bank_parser.dart';
 import '../core/wib.dart';
 import 'categorizer.dart';
 import 'category_cleanup.dart';
+import 'csv_import.dart';
 import 'models.dart';
 import 'transaction_repository.dart';
+
+const importBatch = 200;
+/// Id ikut di alamat permintaan, jadi batasnya lebih kecil.
+const deleteBatch = 100;
 
 /// Baca/tulis yang dipakai layar. Widget tidak memanggil Supabase langsung.
 abstract class LedgerRepository {
@@ -40,6 +45,10 @@ abstract class LedgerRepository {
   Future<void> addManual(ManualEntry entry);
   /// Hanya catatan manual; melempar bila tidak ada baris yang terhapus.
   Future<void> deleteManualTransaction(String id);
+  /// Satu permintaan (paling banyak [importBatch] baris); id baris barunya.
+  Future<List<String>> insertImported(List<ImportedTxn> rows);
+  /// Hanya catatan manual milik sendiri; paling banyak [deleteBatch] id.
+  Future<void> deleteImported(List<String> ids);
   /// Nominal anggaran bulanan per id kategori.
   Future<Map<String, double>> budgets();
   Future<void> setBudget(String categoryId, double amount);
@@ -272,6 +281,44 @@ class SupabaseLedgerRepository implements LedgerRepository {
         .select('id');
     if (rows.isEmpty) throw StateError('tidak ada transaksi manual yang terhapus');
   }
+
+  @override
+  Future<List<String>> insertImported(List<ImportedTxn> rows) async {
+    final inserted = await _db
+        .from('transactions')
+        .insert([
+          for (final (:row, :categoryId, :categorySource) in rows)
+            {
+              'user_id': userId,
+              'bank': row.bank.name,
+              'type': row.type.name,
+              'amount': row.amount,
+              'fee': row.fee,
+              'direction': row.direction.db,
+              'merchant': row.merchant,
+              'occurred_at': fromWib(row.occurredAt).toIso8601String(),
+              'reference_no': row.referenceNo,
+              'foreign_amount': row.foreignAmount,
+              'note': row.note,
+              'category_id': categoryId,
+              'category_source': categorySource,
+              'is_internal': row.isInternal,
+              'internal_source': 'manual',
+              'source': 'manual',
+              'gmail_message_id': null,
+            }
+        ])
+        .select('id');
+    return [for (final r in inserted) r['id'] as String];
+  }
+
+  @override
+  Future<void> deleteImported(List<String> ids) => _db
+      .from('transactions')
+      .delete()
+      .eq('user_id', userId)
+      .eq('source', 'manual')
+      .inFilter('id', ids);
 
   @override
   Future<Map<String, double>> budgets() async {

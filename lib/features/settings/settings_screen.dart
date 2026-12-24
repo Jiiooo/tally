@@ -13,13 +13,14 @@ import '../budget/budget_screen.dart';
 import '../categories/categories_screen.dart';
 import '../categories/category_cleanup_screen.dart';
 import '../export/export_sheet.dart';
+import '../import/import_sheet.dart';
 import 'background_section.dart';
 import 'delete_account_screen.dart';
 import 'sync_section.dart';
 import 'theme_section.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, this.onSignOut, this.onDeleteAccount, this.saveFile});
+  const SettingsScreen({super.key, this.onSignOut, this.onDeleteAccount, this.saveFile, this.openFile});
 
   /// Default: keluar lewat [AuthProvider].
   final Future<void> Function()? onSignOut;
@@ -29,6 +30,17 @@ class SettingsScreen extends StatelessWidget {
 
   /// Default: pemilih berkas Android.
   final SaveFile? saveFile;
+
+  /// Default: pemilih berkas Android.
+  final OpenFile? openFile;
+
+  void _import(BuildContext context) {
+    final ledger = context.read<LedgerController>();
+    final sync = context.read<SyncController>();
+    openFile == null
+        ? openImport(context, ledger: ledger, sync: sync)
+        : openImport(context, ledger: ledger, sync: sync, open: openFile!);
+  }
 
   void _export(BuildContext context, LedgerRepository repository) => saveFile == null
       ? openExport(context, repository)
@@ -160,12 +172,19 @@ class SettingsScreen extends StatelessWidget {
             child: _Panel(children: [
               Semantics(header: true, child: Text('Data', style: theme.textTheme.titleLarge)),
               const SizedBox(height: 8),
-              const Text('Simpan salinan transaksimu sebagai berkas CSV.'),
+              const Text(
+                  'Simpan salinan transaksimu sebagai berkas CSV, atau masukkan lagi dari salinan itu.'),
               const SizedBox(height: 12),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 onPressed: () => _export(context, context.read<LedgerController>().repository),
                 child: const Text('Ekspor ke CSV'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => _import(context),
+                child: const Text('Impor dari CSV'),
               ),
             ]),
           ),

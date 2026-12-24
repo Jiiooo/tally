@@ -64,21 +64,27 @@ List<Txn> exportRows(List<Txn> all, ExportPeriod period, DateTime now) =>
 /// Teks dari luar (merchant, catatan, referensi, nama kategori) tidak boleh
 /// dibaca spreadsheet sebagai rumus. Excel berbahasa Indonesia memisah kolom
 /// dengan `;` dan tidak mengenali kutip di tengah baris, jadi bagian sesudah
-/// `;`, tab, atau baris baru di dalam teks dijaga juga.
+/// `;`, tab, atau baris baru di dalam teks dijaga juga. Petik yang sudah ada di
+/// depan pemicu ikut ditambah satu, agar [unguardFormula] tepat membaliknya.
 String guardFormula(String text) {
   final inner = text.replaceAllMapped(_innerFormula, (m) => "${m[1]}'");
-  final first = text.trimLeft();
-  final risky =
-      text.startsWith('\t') ||
-      text.startsWith('\r') ||
-      text.startsWith('\n') ||
-      _leadingFormula.hasMatch(first);
-  return risky ? "'$inner" : inner;
+  return _risky(text) ? "'$inner" : inner;
 }
 
+/// Kebalikan [guardFormula], untuk impor.
+String unguardFormula(String cell) {
+  final rest = cell.startsWith("'") && _risky(cell.substring(1)) ? cell.substring(1) : cell;
+  return rest.replaceAllMapped(_guardedInner, (m) => m[1]!);
+}
+
+bool _risky(String text) => _leadingBreak.hasMatch(text) || _leadingFormula.hasMatch(text);
+
 const _triggers = r'[=+\-@＝＋－＠]';
-final _leadingFormula = RegExp('^$_triggers');
-final _innerFormula = RegExp('([;\t\r\n][\\s"]*)(?=$_triggers)');
+const _separator = r'([;\t\r\n][\s"]*)';
+final _leadingBreak = RegExp("^'*[\t\r\n]");
+final _leadingFormula = RegExp("^[\\s'\u0085]*$_triggers");
+final _innerFormula = RegExp("$_separator(?='*$_triggers)");
+final _guardedInner = RegExp("$_separator'(?='*$_triggers)");
 
 String _quote(String cell) =>
     cell.contains(RegExp('[",;\t\r\n]')) || cell != cell.trim()

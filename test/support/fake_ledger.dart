@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:expense_tracker/data/category_cleanup.dart';
+import 'package:expense_tracker/data/csv_import.dart';
 import 'package:expense_tracker/data/ledger_repository.dart';
 import 'package:expense_tracker/data/models.dart';
 import 'package:expense_tracker/data/transaction_repository.dart';
@@ -269,6 +270,56 @@ class FakeLedger implements LedgerRepository {
   Future<void> removeBudget(String categoryId) async {
     _write('unbudget $categoryId');
     limits.remove(categoryId);
+  }
+
+  /// Batch impor ke- (mulai 1) yang gagal; 0 = tidak ada.
+  int failImportBatch = 0;
+  final importBatches = <List<ImportedTxn>>[];
+  final deletedBatches = <List<String>>[];
+
+  /// Menahan tulis impor.
+  Completer<void>? importGate;
+
+  @override
+  Future<List<String>> insertImported(List<ImportedTxn> rows) async {
+    await importGate?.future;
+    if (importBatches.length + 1 == failImportBatch) throw StateError('jaringan palsu');
+    _write('import ${rows.length}');
+    importBatches.add(rows);
+    final ids = <String>[];
+    for (final (:row, :categoryId, :categorySource) in rows) {
+      final id = 'impor-${items.length}';
+      ids.add(id);
+      items = [
+        ...items,
+        Txn(
+          id: id,
+          bank: row.bank,
+          type: row.type,
+          amount: row.amount,
+          fee: row.fee,
+          direction: row.direction,
+          isInternal: row.isInternal,
+          occurredAt: row.occurredAt,
+          merchant: row.merchant,
+          referenceNo: row.referenceNo,
+          foreignAmount: row.foreignAmount,
+          note: row.note,
+          categoryId: categoryId,
+          categorySource: categorySource,
+          manual: true,
+        ),
+      ];
+    }
+    return ids;
+  }
+
+  @override
+  Future<void> deleteImported(List<String> ids) async {
+    _write('deleteImported ${ids.length}');
+    deletedBatches.add(ids);
+    final gone = ids.toSet();
+    items = items.where((t) => !(t.manual && gone.contains(t.id))).toList();
   }
 
   @override

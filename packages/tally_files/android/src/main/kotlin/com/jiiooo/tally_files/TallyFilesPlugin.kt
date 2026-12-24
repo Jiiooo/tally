@@ -14,13 +14,28 @@ import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
+import java.io.ByteArrayOutputStream
 import kotlin.concurrent.thread
 
 private const val REQUEST_SAVE = 7401
+private const val REQUEST_OPEN = 7402
+
+/** Sama dengan `maxImportBytes` di aplikasi. */
+private const val MAX_OPEN_BYTES = 5 * 1024 * 1024
+
+/** Penyedia berkas sering salah menebak jenis CSV; isinya diperiksa aplikasi. */
+private val CSV_TYPES = arrayOf(
+    "text/csv",
+    "text/comma-separated-values",
+    "text/plain",
+    "application/vnd.ms-excel",
+    "application/octet-stream",
+)
 
 /**
- * Menyimpan berkas lewat ACTION_CREATE_DOCUMENT: pengguna memilih tempatnya,
- * tanpa izin penyimpanan dan tanpa salinan di cache.
+ * Menyimpan berkas lewat ACTION_CREATE_DOCUMENT dan membacanya lewat
+ * ACTION_OPEN_DOCUMENT: pengguna memilih berkasnya, tanpa izin penyimpanan,
+ * tanpa salinan di cache, dan tanpa akses yang disimpan.
  */
 class TallyFilesPlugin :
     FlutterPlugin,
@@ -32,6 +47,7 @@ class TallyFilesPlugin :
     private lateinit var channel: MethodChannel
     private var binding: ActivityPluginBinding? = null
     private var pending: Pair<ByteArray, MethodChannel.Result>? = null
+    private var opening: MethodChannel.Result? = null
 
     override fun onAttachedToEngine(flutter: FlutterPlugin.FlutterPluginBinding) {
         context = flutter.applicationContext
@@ -44,9 +60,10 @@ class TallyFilesPlugin :
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
-        if (call.method != "save") return result.notImplemented()
-        if (pending != null) return result.error("busy", null, null)
+        if (call.method != "save" && call.method != "open") return result.notImplemented()
+        if (pending != null || opening != null) return result.error("busy", null, null)
         val activity = binding?.activity ?: return result.error("no_picker", null, null)
+        if (call.method == "open") return pick(activity, result)
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType(call.argument<String>("mimeType")!!)
@@ -60,7 +77,71 @@ class TallyFilesPlugin :
         }
     }
 
+    private fun pick(activity: Activity, result: MethodChannel.Result) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, CSV_TYPES)
+        opening = result
+        try {
+            activity.startActivityForResult(intent, REQUEST_OPEN)
+        } catch (_: ActivityNotFoundException) {
+            opening = null
+            result.error("no_picker", null, null)
+        }
+    }
+
+    /** Proses yang dibuat ulang tidak punya penunggu: berkasnya tidak dibaca. */
+    private fun onPicked(resultCode: Int, data: Intent?) {
+        val result = opening ?: return
+        opening = null
+        val uri = if (resultCode == Activity.RESULT_OK) data?.data else null
+        if (uri == null) {
+            result.success(null)
+        } else if (uri.scheme != "content") {
+            result.error("read_failed", null, null)
+        } else {
+            read(uri, result)
+        }
+    }
+
+    private fun read(uri: Uri, result: MethodChannel.Result) {
+        val main = Handler(Looper.getMainLooper())
+        thread {
+            var bytes: ByteArray? = null
+            var error = "read_failed"
+            try {
+                context.contentResolver.openInputStream(uri)!!.use { input ->
+                    val out = ByteArrayOutputStream()
+                    val chunk = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(chunk)
+                        if (n < 0) {
+                            bytes = out.toByteArray()
+                            break
+                        }
+                        if (out.size() + n > MAX_OPEN_BYTES) {
+                            error = "too_large"
+                            break
+                        }
+                        out.write(chunk, 0, n)
+                    }
+                }
+            } catch (_: Exception) {
+                bytes = null
+            }
+            main.post {
+                val read = bytes
+                if (read != null) result.success(read) else result.error(error, null, null)
+            }
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == REQUEST_OPEN) {
+            onPicked(resultCode, data)
+            return true
+        }
         if (requestCode != REQUEST_SAVE) return false
         val current = pending
         pending = null
@@ -138,5 +219,7 @@ class TallyFilesPlugin :
         onDetachedFromActivityForConfigChanges()
         pending?.second?.success(false)
         pending = null
+        opening?.success(null)
+        opening = null
     }
 }

@@ -97,5 +97,8 @@ Selagi data pertama belum datang, di semua layar ber-`LedgerBody`: garis 2dp tak
 | 5 dtk | "Koneksinya lambat. Masih memuat…" |
 | 15 dtk | "Belum berhasil juga. Periksa internetmu." + tombol "Coba lagi" (mengulang muat dan tahapannya) |
 
+## 6d. Impor CSV (`lib/features/import/`)
+Di Pengaturan > Data, di bawah Ekspor. Satu lembar bawah: pemilih berkas langsung terbuka, lalu "Membaca berkas…", pratinjau (satu kalimat besar "21 transaksi akan ditambahkan", di bawahnya hanya baris yang berlaku), simpan, dan selesai dengan "Batalkan impor". Lembar tidak bisa digeser; selagi menyimpan atau membatalkan juga tidak bisa ditutup. Selagi sinkron berjalan lembar menunggu lalu lanjut sendiri. Hanya berkas ekspor Tally yang diterima; kalimat galat tetap, tanpa teks exception.
+
 ## 7. Aksesibilitas
 Kontras teks ≥ 4.5:1 di kedua tema, ikuti ukuran huruf sistem, status tidak hanya warna (panah + teks), nominal punya label Semantics nilai akhir (bukan nilai yang sedang menghitung). Format Rupiah `Rp 1.234.567`, tanggal Indonesia.
