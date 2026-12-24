@@ -137,7 +137,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               for (final c in stats.categories.take(4))
                 if (!budgeted.contains(c.id)) c
             ];
-            void openAnggaran() => openBudgets(context, ledger);
+            // Ajakan mengatur anggaran selagi belum ada satu pun.
+            final inviting = budgeting && statuses.isEmpty && ledger.budgetsAvailable;
             final accent = bank == null
                 ? theme.colorScheme.primary
                 : theme.brightness == Brightness.light && bank == Bank.bni
@@ -194,18 +195,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ],
                 if (statuses.isNotEmpty) ...[
-                  // Label pendek agar tombol muat di samping judul pada 360dp.
-                  _Heading('Anggaran bulan ini', onBudgets: openAnggaran, button: 'Atur'),
+                  const _Heading('Anggaran bulan ini', tall: true),
                   BudgetPanel(ledger: ledger, statuses: statuses, days: daysLeft(now)),
+                  _BudgetButton(ledger: ledger),
                 ],
                 if (top.isNotEmpty) ...[
-                  _Heading('Kategori teratas',
-                      // Sudah ada di judul anggaran bila panelnya tampil.
-                      onBudgets: budgeting && statuses.isEmpty && ledger.budgetsAvailable
-                          ? openAnggaran
-                          : null),
+                  _Heading('Kategori teratas', tall: statuses.isEmpty),
                   for (final c in top)
                     _CategoryRow(ledger: ledger, id: c.id, amount: c.amount, total: stats.total),
+                  if (inviting) _BudgetButton(ledger: ledger),
                 ],
                 // Hanya di kartu "Semua": tren menghitung semua sumber.
                 if (bank == null && ledger.trends(6).enough) TrendCard(ledger: ledger),
@@ -520,11 +518,12 @@ class _Change extends StatelessWidget {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading(this.text, {this.onBudgets, this.button = 'Atur anggaran'});
-  final String text, button;
+  const _Heading(this.text, {this.tall = false});
+  final String text;
 
-  /// Tombol ke layar Anggaran di samping judul.
-  final VoidCallback? onBudgets;
+  /// Baris judul setinggi 48 dp. Dipakai judul pertama di bawah grafik harian, agar
+  /// tombol tambah jatuh di samping judul, bukan di atas nominal baris pertama.
+  final bool tall;
 
   @override
   Widget build(BuildContext context) {
@@ -534,28 +533,30 @@ class _Heading extends StatelessWidget {
       padding: _compact(context)
           ? const EdgeInsets.fromLTRB(16, 16, 16, 4)
           : const EdgeInsets.fromLTRB(16, 24, 16, 8),
-      child: onBudgets == null
-          ? title
-          // Wrap: di layar sempit dengan huruf besar, tombol turun ke baris baru.
-          : SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                children: [
-                  title,
-                  TextButton.icon(
-                    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                    onPressed: onBudgets,
-                    icon: const Icon(Icons.tune_rounded, size: 18),
-                    label: Text(button, semanticsLabel: 'Atur anggaran'),
-                  ),
-                ],
-              ),
-            ),
+      child: tall
+          ? ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Align(alignment: Alignment.centerLeft, heightFactor: 1, child: title),
+            )
+          : title,
     );
   }
+}
+
+/// Di ujung bagiannya, bukan di samping judul: di sana tertutup tombol tambah.
+class _BudgetButton extends StatelessWidget {
+  const _BudgetButton({required this.ledger});
+  final LedgerController ledger;
+
+  @override
+  Widget build(BuildContext context) => Align(
+        child: TextButton.icon(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: () => openBudgets(context, ledger),
+          icon: const Icon(Icons.tune_rounded, size: 18),
+          label: const Text('Atur anggaran'),
+        ),
+      );
 }
 
 class _CategoryRow extends StatelessWidget {

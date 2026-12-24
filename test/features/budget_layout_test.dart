@@ -66,16 +66,17 @@ void main() {
 
       for (final theme in [AppTheme.dark(), AppTheme.light()]) {
         await show(const DashboardScreen(), theme);
-        final manage = find.text('Atur');
-        await tester.scrollUntilVisible(manage, 200, scrollable: find.byType(Scrollable).first);
-        expect(
-          tester.getSize(find.ancestor(of: manage, matching: find.bySubtype<TextButton>())).height,
-          greaterThanOrEqualTo(48),
-        );
         await tester.scrollUntilVisible(
           find.byKey(const ValueKey('shop')),
           200,
           scrollable: find.byType(Scrollable).first,
+        );
+        // Tombolnya di ujung panel, sesudah baris terakhir.
+        final manage = find.text('Atur anggaran');
+        await tester.scrollUntilVisible(manage, 200, scrollable: find.byType(Scrollable).first);
+        expect(
+          tester.getSize(find.ancestor(of: manage, matching: find.bySubtype<TextButton>())).height,
+          greaterThanOrEqualTo(48),
         );
         expect(tester.takeException(), isNull);
       }

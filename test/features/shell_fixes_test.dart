@@ -3,6 +3,8 @@ import 'package:expense_tracker/core/theme.dart';
 import 'package:expense_tracker/core/thousands_formatter.dart';
 import 'package:expense_tracker/data/ledger_controller.dart';
 import 'package:expense_tracker/data/models.dart';
+import 'package:expense_tracker/features/budget/budget_screen.dart';
+import 'package:expense_tracker/features/budget/budget_section.dart';
 import 'package:expense_tracker/features/dashboard/daily_bars.dart';
 import 'package:expense_tracker/features/manual/manual_form_sheet.dart';
 import 'package:expense_tracker/features/transactions/transactions_screen.dart';
@@ -44,6 +46,7 @@ void main() {
     double textScale = 1,
     double statusBar = 24,
     List<Txn>? items,
+    Map<String, double>? limits,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -53,7 +56,7 @@ void main() {
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final repo = FakeRepo();
-    ledger = LedgerController(FakeLedger(items: items ?? history()), now: () => fakeNow);
+    ledger = LedgerController(FakeLedger(items: items ?? history(), limits: limits), now: () => fakeNow);
     await tester.pumpWidget(MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: ledger),
@@ -212,6 +215,103 @@ void main() {
               .height,
           128);
     });
+  });
+
+  group('tombol anggaran di Ringkasan', () {
+    /// Juga yang sudah dibangun tetapi masih di bawah layar.
+    Finder button() => find.ancestor(
+        of: find.byIcon(Icons.tune_rounded, skipOffstage: false),
+        matching: find.bySubtype<TextButton>(skipOffstage: false));
+
+    // Judul pertama di bawah grafik harian, di keempat tampilan.
+    for (final (name, limits, heading, show) in [
+      ('tanpa anggaran', <String, double>{}, 'Kategori teratas', null),
+      ('dengan anggaran', {'food': 200000.0, 'shop': 300000.0}, 'Anggaran bulan ini', null),
+      (
+        'kartu satu bank',
+        {'food': 200000.0},
+        'Kategori teratas',
+        find.byKey(const ValueKey('tab-mandiri'))
+      ),
+      ('bulan lalu', {'food': 200000.0}, 'Kategori teratas', find.byTooltip('Bulan sebelumnya')),
+    ]) {
+      testWidgets('$name: tombol tambah tidak menutupi apa pun', (tester) async {
+        await pump(tester, const AppShell(), statusBar: 32, limits: limits);
+        if (show != null) {
+          await tester.tap(show);
+          await tester.pumpAndSettle();
+        }
+        final fab = tester.getRect(find.byType(FloatingActionButton));
+        // Baris pertama: anggaran bila panelnya tampil, selain itu kategori.
+        final row = find.byType(BudgetRow).evaluate().isNotEmpty
+            ? find.byType(BudgetRow).first
+            : find
+                .ancestor(
+                    of: find.byType(LinearProgressIndicator).first, matching: find.byType(Column))
+                .first;
+        final amount =
+            find.descendant(of: row, matching: find.textContaining('Rp', findRichText: true));
+        final rects = {
+          'grafik': tester.getRect(find.byType(DailyBars)),
+          'judul': tester.getRect(find.text(heading)),
+          if (button().evaluate().isNotEmpty) 'tombol': tester.getRect(button()),
+          'nominal': tester.getRect(amount.first),
+        };
+        for (final MapEntry(:key, :value) in rects.entries) {
+          expect(fab.overlaps(value), isFalse, reason: '$key $value, tombol tambah $fab');
+        }
+      });
+    }
+
+    for (final (name, limits) in [
+      ('tanpa anggaran', <String, double>{}),
+      ('dengan anggaran', {'food': 200000.0, 'shop': 300000.0}),
+    ]) {
+      testWidgets('$name: di ujung bagiannya, 48dp, membuka layar Anggaran', (tester) async {
+        await pump(tester, const AppShell(), statusBar: 32, limits: limits);
+        expect(button(), findsOneWidget);
+        // Di bawah baris terakhir bagiannya, diukur sebelum digulir.
+        final section = limits.isEmpty
+            ? find.byType(LinearProgressIndicator, skipOffstage: false).last
+            : find.byType(BudgetPanel, skipOffstage: false);
+        expect(tester.getRect(button()).top,
+            greaterThanOrEqualTo(tester.getRect(section).bottom));
+        await tester.ensureVisible(button());
+        await tester.pumpAndSettle();
+        expect(find.text('Atur anggaran'), findsOneWidget);
+        final size = tester.getSize(button());
+        expect(size.width, greaterThanOrEqualTo(48));
+        expect(size.height, greaterThanOrEqualTo(48));
+        expect(tester.getCenter(button()).dx, 180);
+        await tester.tap(button());
+        await tester.pumpAndSettle();
+        expect(find.byType(BudgetScreen), findsOneWidget);
+      });
+
+      testWidgets('$name: tidak ada untuk satu bank dan bulan lalu', (tester) async {
+        await pump(tester, const AppShell(),
+            size: const Size(360, 2400), limits: limits);
+        expect(button(), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('tab-mandiri')));
+        await tester.pumpAndSettle();
+        expect(button(), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('tab-semua')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Bulan sebelumnya'));
+        await tester.pumpAndSettle();
+        expect(button(), findsNothing);
+      });
+
+      testWidgets('$name: huruf 2.0 tidak meluap', (tester) async {
+        await pump(tester, const AppShell(), textScale: 2, limits: limits);
+        await tester.scrollUntilVisible(button(), 200,
+            scrollable: find
+                .descendant(of: find.byType(ListView), matching: find.byType(Scrollable))
+                .first);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   for (final scale in [1.0, 1.3]) {

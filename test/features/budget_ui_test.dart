@@ -148,7 +148,11 @@ void main() {
       );
       // Semua kategori punya anggaran: tidak ada batang porsi yang tersisa.
       expect(find.text('Kategori teratas'), findsNothing);
-      expect(find.text('Atur'), findsOneWidget);
+      expect(find.text('Atur anggaran'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Atur anggaran')).dy,
+        greaterThan(tester.getBottomLeft(find.byType(BudgetPanel)).dy),
+      );
     });
 
     testWidgets('normal: sisa, hari, jatah; tanpa total bila hanya satu', (tester) async {
@@ -197,7 +201,7 @@ void main() {
       expect(find.text('Belum ada transaksi'), findsOneWidget);
     });
 
-    testWidgets('tombol di judul membuka layar Anggaran', (tester) async {
+    testWidgets('tombol di bawah daftar membuka layar Anggaran', (tester) async {
       await pump(tester, const DashboardScreen());
       await tester.tap(find.text('Atur anggaran'));
       await tester.pumpAndSettle();
