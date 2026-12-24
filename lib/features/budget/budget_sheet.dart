@@ -110,7 +110,7 @@ class _BudgetSheetState extends State<BudgetSheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: ListView(
         shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
           Text('Anggaran ${widget.category.name}', style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),

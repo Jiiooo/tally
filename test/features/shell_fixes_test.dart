@@ -1,14 +1,26 @@
 import 'package:expense_tracker/core/app_shell.dart';
+import 'package:expense_tracker/core/category_style.dart';
 import 'package:expense_tracker/core/floating_dock.dart';
 import 'package:expense_tracker/core/theme.dart';
+import 'package:expense_tracker/core/theme_controller.dart';
 import 'package:expense_tracker/core/thousands_formatter.dart';
 import 'package:expense_tracker/data/ledger_controller.dart';
 import 'package:expense_tracker/data/models.dart';
 import 'package:expense_tracker/features/budget/budget_screen.dart';
 import 'package:expense_tracker/features/budget/budget_section.dart';
+import 'package:expense_tracker/features/budget/budget_sheet.dart';
+import 'package:expense_tracker/features/categories/category_edit_screen.dart';
+import 'package:expense_tracker/features/categories/category_form.dart';
 import 'package:expense_tracker/features/dashboard/card_stack.dart';
 import 'package:expense_tracker/features/dashboard/daily_bars.dart';
+import 'package:expense_tracker/features/dashboard/dashboard_screen.dart';
 import 'package:expense_tracker/features/manual/manual_form_sheet.dart';
+import 'package:expense_tracker/features/review/review_screen.dart';
+import 'package:expense_tracker/features/settings/delete_account_screen.dart';
+import 'package:expense_tracker/features/settings/settings_screen.dart';
+import 'package:expense_tracker/features/settings/theme_section.dart';
+import 'package:expense_tracker/features/transactions/swipe_category.dart';
+import 'package:expense_tracker/features/transactions/transaction_detail_sheet.dart';
 import 'package:expense_tracker/features/transactions/transactions_screen.dart';
 import 'package:expense_tracker/quick_entry/quick_text_parser.dart';
 import 'package:expense_tracker/sync/sync_controller.dart';
@@ -19,6 +31,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../support/fake_ledger.dart';
 import '../sync/sync_service_test.dart' show FakeGmail, FakeRepo;
@@ -52,6 +65,7 @@ void main() {
   });
 
   late LedgerController ledger;
+  late FakeLedger fake;
 
   /// Desember berjalan dibanding November penuh: teks perbandingan dua baris.
   List<Txn> history() => [...sampleTransactions(), txn('9', 90000, DateTime(2026, 11, 1))];
@@ -66,6 +80,8 @@ void main() {
     double navBar = 0,
     List<Txn>? items,
     Map<String, double>? limits,
+    List<ParseFailure> failures = const [],
+    ThemeController? themeController,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -75,10 +91,12 @@ void main() {
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final repo = FakeRepo();
-    ledger = LedgerController(FakeLedger(items: items ?? history(), limits: limits), now: () => fakeNow);
+    fake = FakeLedger(items: items ?? history(), limits: limits, failures: failures);
+    ledger = LedgerController(fake, now: () => fakeNow);
     await tester.pumpWidget(MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: ledger),
+        if (themeController != null) ChangeNotifierProvider.value(value: themeController),
         ChangeNotifierProvider(
           create: (_) => SyncController(
             repository: repo,
@@ -564,4 +582,159 @@ void main() {
     expect(shown(), '417.668,58');
     expect(parseAmount(shown()), 417668.58);
   });
+
+  group('ujung daftar di atas dok', () {
+    /// Seperti pengguna: geser sampai mentok.
+    Future<void> toEnd(WidgetTester tester, Finder within) async {
+      for (var i = 0; i < 8; i++) {
+        await tester.drag(within, const Offset(0, -500));
+        await tester.pumpAndSettle();
+      }
+    }
+
+    for (final navBar in [0.0, 48.0]) {
+      for (final height in [820.0, 640.0]) {
+        for (final scale in [1.0, 1.3]) {
+          final name = '360x$height nav $navBar huruf $scale';
+          // Tempat diam dok; dok sendiri meluncur pergi saat digulir ke bawah.
+          final dockTop = height - FloatingDock.reserved - navBar;
+
+          testWidgets('$name: Ikuti sistem terlihat dan bisa dipilih', (tester) async {
+            SharedPreferences.setMockInitialValues({});
+            final theme = await ThemeController.load();
+            await pump(tester, const AppShell(),
+                size: Size(360, height), textScale: scale, navBar: navBar, themeController: theme);
+            await tester.tap(find.byIcon(Icons.settings_outlined));
+            await tester.pumpAndSettle();
+            await toEnd(tester, find.byType(SettingsScreen));
+            final tile = find.widgetWithText(RadioListTile<ThemeMode>, 'Ikuti sistem');
+            final panel = find
+                .ancestor(of: find.byType(ThemeSection), matching: find.byType(Container))
+                .first;
+            expect(tester.getRect(tile).bottom, lessThanOrEqualTo(dockTop));
+            expect(tester.getRect(panel).bottom, lessThanOrEqualTo(dockTop));
+            await tester.tap(tile);
+            await tester.pumpAndSettle();
+            expect(theme.mode, ThemeMode.system);
+          });
+
+          testWidgets('$name: kartu terakhir Perlu dicek terlihat', (tester) async {
+            await pump(tester, const AppShell(),
+                size: Size(360, height),
+                textScale: scale,
+                navBar: navBar,
+                failures: [
+                  for (var i = 0; i < 8; i++)
+                    ParseFailure(
+                        id: 'f$i',
+                        gmailMessageId: 'g$i',
+                        sender: 'contoh@example.com',
+                        subject: 'Contoh $i'),
+                ]);
+            await tester.tap(find.byIcon(Icons.fact_check_outlined));
+            await tester.pumpAndSettle();
+            await toEnd(tester, find.byType(ReviewScreen));
+            expect(tester.getRect(find.byKey(const ValueKey('f7'))).bottom,
+                lessThanOrEqualTo(dockTop));
+          });
+        }
+      }
+    }
+  });
+
+  group('lembar dan layar lain di atas bilah navigasi', () {
+    const size = Size(360, 640);
+
+    /// Jarak kontrol terakhir ke tepi bawah layar setelah digulir sampai mentok:
+    /// padding lama ditambah tinggi bilah navigasi.
+    Future<void> expectGap(
+        WidgetTester tester, Finder scrollable, Finder last, double gap) async {
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(scrollable, const Offset(0, -500));
+        await tester.pumpAndSettle();
+      }
+      expect(tester.view.physicalSize.height - tester.getRect(last).bottom, gap);
+    }
+
+    for (final navBar in [0.0, 48.0]) {
+      Future<BuildContext> shell(WidgetTester tester) async {
+        await pump(tester, const AppShell(), size: size, navBar: navBar);
+        return tester.element(find.byType(DashboardScreen));
+      }
+
+      Finder button(String label) => find.widgetWithText(FilledButton, label);
+
+      testWidgets('nav $navBar: Input Manual', (tester) async {
+        showManualForm(await shell(tester), ledger);
+        await tester.pumpAndSettle();
+        await expectGap(
+            tester, find.byType(ManualFormSheet), button('Simpan'), 24 + navBar);
+      });
+
+      testWidgets('nav $navBar: anggaran', (tester) async {
+        showBudgetSheet(await shell(tester), ledger, food, current: 1000, previous: 2000);
+        await tester.pumpAndSettle();
+        await expectGap(tester, find.byType(BudgetSheet), button('Simpan'), 24 + navBar);
+      });
+
+      testWidgets('nav $navBar: rincian transaksi', (tester) async {
+        showTransactionDetail(await shell(tester), ledger,
+            txn('m', 1000, DateTime(2026, 12, 15), manual: true));
+        await tester.pumpAndSettle();
+        await expectGap(
+            tester,
+            find.byType(TransactionDetailSheet),
+            find.ancestor(
+                of: find.text('Hapus transaksi'), matching: find.bySubtype<TextButton>()),
+            32 + navBar);
+      });
+
+      testWidgets('nav $navBar: pilih kategori cepat', (tester) async {
+        pickCategory(await shell(tester), ledger, sampleTransactions().first);
+        await tester.pumpAndSettle();
+        await expectGap(
+            tester, find.byType(CategoryPicker), find.byType(CategoryPicker), 24 + navBar);
+      });
+
+      testWidgets('nav $navBar: kategori baru', (tester) async {
+        showNewCategory(await shell(tester), ledger);
+        await tester.pumpAndSettle();
+        await expectGap(tester, find.byType(CategoryForm), button('Simpan'), 24 + navBar);
+      });
+
+      testWidgets('nav $navBar: pindahkan aturan', (tester) async {
+        await pump(
+          tester,
+          Builder(
+              builder: (context) =>
+                  CategoryEditScreen(ledger: context.read<LedgerController>(), id: 'shop')),
+          size: size,
+          navBar: navBar,
+        );
+        fake.rules.add((pattern: 'toko rekaan', categoryId: 'shop'));
+        await ledger.load();
+        await tester.pumpAndSettle();
+        final move = find.byTooltip('Pindahkan aturan toko rekaan');
+        await tester.ensureVisible(move);
+        await tester.pumpAndSettle();
+        await tester.tap(move);
+        await tester.pumpAndSettle();
+        await expectGap(
+            tester, find.byType(CategoryPicker).last, find.byType(CategoryPicker).last, 24 + navBar);
+      });
+
+      testWidgets('nav $navBar: Hapus akun', (tester) async {
+        await pump(
+          tester,
+          DeleteAccountScreen(
+              email: 'saya@example.com', onDelete: () async => null, onExport: (_) {}),
+          // Cukup pendek agar isinya harus digulir.
+          size: const Size(360, 480),
+          navBar: navBar,
+        );
+        await expectGap(tester, find.byType(ListView), button('Hapus akun selamanya'), 32 + navBar);
+      });
+    }
+  });
 }
+

@@ -92,7 +92,7 @@ Future<void> pickCategory(BuildContext context, LedgerController ledger, Txn txn
     isScrollControlled: true,
     useSafeArea: true,
     builder: (context) => SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('Kategori untuk ${txn.title}', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),

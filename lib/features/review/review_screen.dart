@@ -59,7 +59,7 @@ class ReviewScreen extends StatelessWidget {
             ]);
           }
           return ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
             itemCount: failures.length + 1,
             itemBuilder: (context, i) {
               if (i == 0) {

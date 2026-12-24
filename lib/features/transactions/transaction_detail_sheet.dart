@@ -125,7 +125,7 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
     final onCard = theme.textTheme.bodyMedium?.copyWith(color: card.ink);
     return ListView(
         controller: widget.scroll,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 32 + MediaQuery.paddingOf(context).bottom),
         children: [
           Center(
             child: Container(

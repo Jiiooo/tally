@@ -69,7 +69,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (context) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('Pindahkan "${rule.pattern}" ke', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 16),
