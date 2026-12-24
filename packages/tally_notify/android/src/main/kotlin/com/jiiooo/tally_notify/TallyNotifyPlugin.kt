@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -26,6 +27,66 @@ private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
 
 /** Halaman yang boleh dibuka lewat notifikasi; selain ini diabaikan. */
 private val TARGETS = setOf("dashboard", "transactions", "review", "settings")
+
+/**
+ * Halaman auto-start tiap pabrikan, dicoba berurutan hanya pada HP pabrikan itu.
+ * Bukan API resmi: nama kelas bisa berubah antar versi, jadi semuanya usaha terbaik.
+ * Transsion sudah dicoba di TECNO (Android 12).
+ */
+private val AUTO_START: List<Pair<List<String>, () -> Intent>> = run {
+    val transsion = listOf("tecno", "infinix", "itel")
+    val xiaomi = listOf("xiaomi", "redmi", "poco")
+    val oppo = listOf("oppo", "realme")
+    val vivo = listOf("vivo", "iqoo")
+    val huawei = listOf("huawei", "honor")
+    fun page(makers: List<String>, pkg: String, cls: String): Pair<List<String>, () -> Intent> =
+        makers to { Intent().setComponent(ComponentName(pkg, cls)) }
+    listOf(
+        transsion to {
+            Intent("com.cyin.himgr.applicationmanager.view.activities.AUTO_START_ACTIVITY")
+                .setPackage("com.transsion.phonemaster")
+        },
+        page(transsion, "com.transsion.phonemaster", "com.cyin.himgr.autostart.AutoStartActivity"),
+        page(
+            xiaomi,
+            "com.miui.securitycenter",
+            "com.miui.permcenter.autostart.AutoStartManagementActivity",
+        ),
+        page(
+            oppo,
+            "com.coloros.safecenter",
+            "com.coloros.safecenter.permission.startup.StartupAppListActivity",
+        ),
+        page(
+            oppo,
+            "com.coloros.safecenter",
+            "com.coloros.safecenter.startupapp.StartupAppListActivity",
+        ),
+        page(oppo, "com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"),
+        page(
+            vivo,
+            "com.vivo.permissionmanager",
+            "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+        ),
+        page(vivo, "com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"),
+        page(vivo, "com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"),
+        page(
+            huawei,
+            "com.huawei.systemmanager",
+            "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+        ),
+        page(
+            huawei,
+            "com.huawei.systemmanager",
+            "com.huawei.systemmanager.optimize.process.ProtectActivity",
+        ),
+        page(
+            huawei,
+            "com.hihonor.systemmanager",
+            "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity",
+        ),
+    )
+}
 
 /**
  * Notifikasi lokal tanpa pustaka pihak ketiga, karena layar kunci butuh versi
@@ -69,6 +130,7 @@ class TallyNotifyPlugin :
                 result.success(null)
             }
             "openAppSettings" -> result.success(openAppSettings())
+            "openAutoStart" -> result.success(openAutoStart())
             "launchTarget" -> {
                 result.success(launchTarget)
                 launchTarget = null
@@ -188,13 +250,21 @@ class TallyNotifyPlugin :
         return true
     }
 
-    private fun openAppSettings(): Boolean = try {
-        context.startActivity(
-            Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", context.packageName, null),
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+    private fun openAppSettings(): Boolean = open(
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", context.packageName, null),
+        ),
+    )
+
+    private fun openAutoStart(): Boolean {
+        val maker = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase()
+        return AUTO_START.any { (makers, page) -> makers.any { it in maker } && open(page()) } ||
+            openAppSettings()
+    }
+
+    private fun open(intent: Intent): Boolean = try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     } catch (_: ActivityNotFoundException) {
         false

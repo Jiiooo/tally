@@ -113,6 +113,13 @@ void main() {
       expect(args['id'], isA<int>());
     });
 
+    test('openAutoStart memanggil kanal tanpa argumen dan meneruskan jawabannya', () async {
+      expect(await const PlatformNotifier().openAutoStart(), isTrue);
+      expect((calls.single.method, calls.single.arguments), ('openAutoStart', null));
+      answer = false;
+      expect(await const PlatformNotifier().openAutoStart(), isFalse);
+    });
+
     test('jawaban kosong dianggap tidak tampil; tujuan asing diabaikan', () async {
       answer = null;
       expect(await const PlatformNotifier().enabled(), isFalse);

@@ -18,6 +18,9 @@ abstract class Notifier {
   /// Halaman "Info aplikasi" (notifikasi dan baterai ada di sana).
   Future<bool> openAppSettings();
 
+  /// Halaman auto-start pabrikan, atau info aplikasi.
+  Future<bool> openAutoStart();
+
   /// Target dari notifikasi yang membuka aplikasi, sekali saja.
   Future<NoticeTarget?> launchTarget();
 
@@ -52,6 +55,9 @@ class PlatformNotifier implements Notifier {
 
   @override
   Future<bool> openAppSettings() => TallyNotify.openAppSettings();
+
+  @override
+  Future<bool> openAutoStart() => TallyNotify.openAutoStart();
 
   @override
   Future<NoticeTarget?> launchTarget() async => _target(await TallyNotify.launchTarget());

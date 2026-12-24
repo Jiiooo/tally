@@ -178,6 +178,129 @@ void main() {
     }
   });
 
+  group('sinkron macet', () {
+    final now = DateTime.utc(2026, 12, 20, 12);
+    DateTime ago(int hours, [int minutes = 0]) =>
+        now.subtract(Duration(hours: hours, minutes: minutes));
+
+    test('aturan di batas-batasnya', () {
+      SyncStuck? rule({bool enabled = true, DateTime? since, DateTime? ok, DateTime? last}) =>
+          syncStuck(enabled: enabled, since: since, ok: ok, lastRun: last, now: now);
+      expect(rule(since: ago(100), ok: ago(23, 59), last: ago(23, 59)), isNull);
+      expect(rule(since: ago(100), ok: ago(24), last: ago(24)), isNull);
+      expect(rule(since: ago(100), ok: ago(24, 1), last: ago(24, 1)), SyncStuck.killed);
+      expect(rule(since: ago(100), ok: ago(24, 1), last: ago(1)), SyncStuck.failing);
+      // Belum pernah berhasil: dihitung dari saat dinyalakan.
+      expect(rule(since: ago(23)), isNull);
+      expect(rule(since: ago(25)), SyncStuck.killed);
+      expect(rule(since: ago(25), last: ago(2)), SyncStuck.failing);
+      // Jam HP dimundurkan: waktu di masa depan bukan macet.
+      expect(rule(since: ago(-48)), isNull);
+      expect(rule(since: ago(100), ok: ago(-48), last: ago(-48)), isNull);
+      expect(rule(enabled: false, since: ago(100), last: ago(100)), isNull);
+      expect(rule(), isNull);
+    });
+
+    var clock = now;
+    setUp(() => clock = now);
+    Future<BackgroundController> timed() async {
+      final c = BackgroundController(
+        userId: 'u1',
+        notifier: notifier,
+        scheduler: scheduler,
+        now: () => clock,
+      );
+      await c.load();
+      return c;
+    }
+
+    test('menyalakan dari mati memulai hitungan dan membuang catatan lama', () async {
+      final c = await timed();
+      await c.setEnabled(true);
+      await state.record(LastRun(now, RunStatus.ok));
+      await c.snoozeWarning();
+      await c.setEnabled(false);
+      clock = now.add(const Duration(days: 9));
+      await c.setEnabled(true);
+      final saved = await state.read('u1');
+      expect((saved.since, saved.ok, saved.warnUntil), (clock, null, null));
+      // Menyalakan yang sudah menyala tidak menggeser titik awal.
+      clock = clock.add(const Duration(hours: 5));
+      await c.setEnabled(true);
+      expect((await state.read('u1')).since, now.add(const Duration(days: 9)));
+    });
+
+    test('hanya run berhasil yang mencatat bg_ok', () async {
+      final c = await timed();
+      await c.setEnabled(true);
+      await state.record(LastRun(ago(3), RunStatus.ok));
+      await state.record(LastRun(ago(1), RunStatus.needsGmail));
+      await c.refresh();
+      expect((c.lastOk, c.lastRun!.status), (ago(3), RunStatus.needsGmail));
+    });
+
+    test('pemasangan lama: titik awal diisi sekali, bg_ok dari run ok terakhir', () async {
+      for (final (status, ok) in [(RunStatus.ok, true), (RunStatus.problem, false)]) {
+        SharedPreferences.setMockInitialValues({
+          'bg_owner': 'u1',
+          'bg_enabled': true,
+          'bg_last': '{"at":"2026-12-10T00:00:00.000Z","status":"${status.name}",'
+              '"count":0,"message":null}',
+        });
+        clock = now;
+        final c = await timed();
+        final saved = await state.read('u1');
+        expect(saved.since, now);
+        expect(saved.ok, ok ? DateTime.utc(2026, 12, 10) : null);
+        // ok lama 10 hari lalu: langsung terdeteksi. Tanpa ok: diberi sehari.
+        expect(c.stuck, ok ? SyncStuck.killed : null);
+        clock = now.add(const Duration(hours: 25));
+        await c.refresh();
+        expect((await state.read('u1')).since, now);
+        expect(c.stuck, SyncStuck.killed);
+      }
+    });
+
+    test('"Nanti saja" menyembunyikan kartu 3 hari, status macet tetap', () async {
+      final c = await timed();
+      await c.setEnabled(true);
+      clock = now.add(const Duration(hours: 25));
+      await c.refresh();
+      expect((c.stuck, c.showWarning), (SyncStuck.killed, true));
+      await c.snoozeWarning();
+      expect((c.stuck, c.showWarning), (SyncStuck.killed, false));
+      final snoozed = clock;
+      clock = snoozed.add(const Duration(days: 2, hours: 23));
+      await c.refresh();
+      expect(c.showWarning, isFalse);
+      clock = snoozed.add(const Duration(days: 3, minutes: 1));
+      await c.refresh();
+      expect(c.showWarning, isTrue);
+      // Jam dimundurkan sesudah menunda: tidak boleh tersembunyi berbulan-bulan.
+      await c.snoozeWarning();
+      clock = clock.subtract(const Duration(days: 2));
+      await state.setEnabled(false);
+      await state.setEnabled(true, now: clock.subtract(const Duration(days: 2)));
+      await state.snooze(clock.add(const Duration(days: 30)));
+      await c.refresh();
+      expect(c.showWarning, isTrue);
+    });
+
+    test('keluar dan hapus akun membuang ketiga catatan', () async {
+      for (final forget in [false, true]) {
+        final c = await timed();
+        await c.setEnabled(true);
+        await state.record(LastRun(now, RunStatus.ok));
+        await c.snoozeWarning();
+        final prefs = await SharedPreferences.getInstance();
+        const keys = ['bg_since', 'bg_ok', 'bg_warn_until'];
+        expect(keys.where(prefs.containsKey), keys);
+        forget ? await state.forget('u1') : await state.clear();
+        expect(keys.where(prefs.containsKey), isEmpty);
+      }
+    });
+  });
+
   group('satu sinkron sekaligus', () {
     const lock = IsolateLock('uji.satu-sinkron', retry: Duration(milliseconds: 10));
 

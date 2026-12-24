@@ -12,8 +12,13 @@ class BackgroundController extends ChangeNotifier {
     this.notifier = const PlatformNotifier(),
     this.scheduler = const WorkmanagerScheduler(),
     this.state = const BackgroundState(),
+    this.now = DateTime.now,
   });
 
+  /// Lama kartu peringatan disembunyikan oleh "Nanti saja".
+  static const snoozeFor = Duration(days: 3);
+
+  final DateTime Function() now;
   final String userId;
   final Notifier notifier;
   final WorkScheduler scheduler;
@@ -25,6 +30,16 @@ class BackgroundController extends ChangeNotifier {
   /// Tawarkan lewat kartu di Ringkasan.
   bool offer = false;
   LastRun? lastRun;
+
+  /// Run terakhir yang berhasil; null bila belum pernah sejak dinyalakan.
+  DateTime? lastOk;
+
+  /// null = sinkron otomatis baik-baik saja.
+  SyncStuck? stuck;
+  bool _snoozed = false;
+
+  /// Kartu di Ringkasan; "Nanti saja" hanya menyembunyikan kartunya.
+  bool get showWarning => stuck != null && !_snoozed;
   bool _wantsNotices = false;
   bool _allowed = true;
   bool _disposed = false;
@@ -56,7 +71,7 @@ class BackgroundController extends ChangeNotifier {
     } else {
       await scheduler.cancel();
     }
-    await state.setEnabled(value);
+    await state.setEnabled(value, now: now());
     await _read();
   });
 
@@ -78,6 +93,14 @@ class BackgroundController extends ChangeNotifier {
     await _read();
   });
 
+  Future<void> snoozeWarning() => _guard(() async {
+    await state.snooze(now().add(snoozeFor));
+    await _read();
+  });
+
+  /// Halaman auto-start pabrikan, atau info aplikasi bila tidak ada.
+  Future<void> openAutoStart() => _guard(() => notifier.openAutoStart());
+
   /// Sinkron manual berhasil: izin Gmail beres, dan boleh menawarkan.
   Future<void> syncedByHand() => _guard(() async {
     await state.setAuthNotified(false);
@@ -91,7 +114,23 @@ class BackgroundController extends ChangeNotifier {
   Future<void> runNow() => _guard(scheduler.runNow);
 
   Future<void> _read() async {
-    final saved = await state.read(userId);
+    var saved = await state.read(userId);
+    if (saved.enabled && saved.since == null) {
+      await state.startCounting(now());
+      saved = await state.read(userId);
+    }
+    final time = now();
+    lastOk = saved.ok;
+    stuck = syncStuck(
+      enabled: saved.enabled,
+      since: saved.since,
+      ok: saved.ok,
+      lastRun: saved.last?.at,
+      now: time,
+    );
+    // Jam HP yang dimundurkan tidak boleh menunda lebih lama dari [snoozeFor].
+    final until = saved.warnUntil;
+    _snoozed = until != null && until.isAfter(time) && until.difference(time) <= snoozeFor;
     enabled = saved.enabled;
     _wantsNotices = saved.notify;
     offer = saved.offer;

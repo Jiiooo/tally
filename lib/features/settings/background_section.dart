@@ -5,6 +5,7 @@ import '../../background/background_controller.dart';
 import '../../background/background_state.dart';
 import '../../core/formatters.dart';
 import '../../core/wib.dart';
+import '../dashboard/sync_warning.dart';
 
 /// Sinkron latar: sakelar, hasil run terakhir, notifikasi, dan catatan baterai.
 class BackgroundSection extends StatelessWidget {
@@ -71,13 +72,21 @@ class BackgroundSection extends StatelessWidget {
         const SizedBox(height: 12),
         Text(_lastRun(context), style: muted),
         if (run != null) Text(run.summary, style: run.status == RunStatus.ok ? muted : attention),
+        if (c.stuck != null) Text(lastSuccessText(context, c.lastOk), style: attention),
         if (c.enabled) ...[
           const SizedBox(height: 16),
           Text(
-            'Sebagian HP (misalnya TECNO, Xiaomi, Oppo, vivo) mematikan aplikasi di latar '
-            'belakang. Kalau sinkron jarang jalan, izinkan Tally di pengaturan baterai. Nama '
-            'menunya beda di tiap HP.',
+            'Sebagian HP (misalnya TECNO, Infinix, Xiaomi, Oppo, vivo) mematikan aplikasi di '
+            'latar belakang. Kalau sinkron jarang jalan, izinkan Tally berjalan otomatis '
+            '(auto-start) dan di pengaturan baterai. Nama menunya beda di tiap HP; bila halaman '
+            'auto-start tidak ditemukan, info aplikasi yang terbuka.',
             style: muted,
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            style: fullWidth,
+            onPressed: c.openAutoStart,
+            child: const Text('Buka pengaturan auto-start'),
           ),
           const SizedBox(height: 8),
           OutlinedButton(

@@ -34,6 +34,10 @@ class TallyNotify {
 
   static Future<bool> openAppSettings() => _flag('openAppSettings');
 
+  /// Halaman auto-start pabrikan; bila tidak ada, info aplikasi. false bila
+  /// tidak ada yang terbuka.
+  static Future<bool> openAutoStart() => _flag('openAutoStart');
+
   /// Target notifikasi yang membuka aplikasi; null sesudah dibaca sekali.
   static Future<String?> launchTarget() => channel.invokeMethod<String>('launchTarget');
 

@@ -77,6 +77,28 @@ void main() {
     expect(kotlin, isNot(contains('Log.')));
   });
 
+  test('halaman auto-start: tanpa izin atau queries baru, jatuh ke info aplikasi', () {
+    const root = 'packages/tally_notify/android/src/main';
+    final kotlin = File('$root/kotlin/com/jiiooo/tally_notify/TallyNotifyPlugin.kt')
+        .readAsStringSync();
+    expect(kotlin, contains('"openAutoStart" -> result.success(openAutoStart())'));
+    expect(kotlin, contains('com.transsion.phonemaster'));
+    expect(kotlin, contains('com.cyin.himgr.autostart.AutoStartActivity'));
+    expect(kotlin, contains('openAppSettings()'));
+    expect(kotlin, contains('catch (_: SecurityException)'));
+    // Izin yang dideklarasikan sumber kita sendiri tidak bertambah; 10 izin aplikasi
+    // jadi berasal dari ini ditambah gabungan plugin.
+    List<String> permissions(String path) => [
+      for (final m in RegExp(r'uses-permission android:name="([^"]+)"(?![^>]*tools:node="remove")')
+          .allMatches(File(path).readAsStringSync()))
+        m[1]!.split('.').last,
+    ];
+    expect(permissions('android/app/src/main/AndroidManifest.xml'),
+        ['INTERNET', 'CAMERA', 'RECORD_AUDIO']);
+    expect(permissions('$root/AndroidManifest.xml'), ['POST_NOTIFICATIONS']);
+    expect(File('$root/AndroidManifest.xml').readAsStringSync(), isNot(contains('<queries')));
+  });
+
   test('simpan CSV: tanpa izin, di luar thread utama, tanpa salinan di cache', () {
     const root = 'packages/tally_files/android/src/main';
     expect(File('$root/AndroidManifest.xml').readAsStringSync(), isNot(contains('permission')));

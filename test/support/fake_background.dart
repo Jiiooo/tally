@@ -41,6 +41,14 @@ class FakeNotifier implements Notifier {
     return true;
   }
 
+  var autoStart = 0;
+
+  @override
+  Future<bool> openAutoStart() async {
+    autoStart++;
+    return true;
+  }
+
   @override
   Future<NoticeTarget?> launchTarget() async {
     final target = launch;
