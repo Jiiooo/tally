@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../background/background_controller.dart';
+import '../../data/ledger_controller.dart';
 import '../../sync/sync_controller.dart';
 import 'guide_screen.dart';
 
@@ -33,6 +34,7 @@ void openGuide(BuildContext context) {
   // Rute baru ada di luar provider milik akun.
   final sync = context.read<SyncController>();
   final background = context.read<BackgroundController?>();
+  final ledger = context.read<LedgerController?>();
   Navigator.of(context).push(
     MaterialPageRoute<void>(
       settings: const RouteSettings(name: guideRouteName),
@@ -40,6 +42,7 @@ void openGuide(BuildContext context) {
         providers: [
           ChangeNotifierProvider<SyncController>.value(value: sync),
           ChangeNotifierProvider<BackgroundController?>.value(value: background),
+          ChangeNotifierProvider<LedgerController?>.value(value: ledger),
         ],
         child: const GuideScreen(),
       ),

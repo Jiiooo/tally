@@ -5,6 +5,7 @@ import 'package:expense_tracker/background/background_controller.dart';
 import 'package:expense_tracker/core/app_shell.dart';
 import 'package:expense_tracker/core/theme.dart';
 import 'package:expense_tracker/data/ledger_controller.dart';
+import 'package:expense_tracker/features/guide/guide.dart';
 import 'package:expense_tracker/features/guide/guide_screen.dart';
 import 'package:expense_tracker/sync/errors.dart';
 import 'package:expense_tracker/sync/sync_controller.dart';
@@ -29,6 +30,27 @@ class _Repo extends FakeRepo {
     if (historyError != null) throw historyError!;
     return synced;
   }
+}
+
+/// Membuka panduan seperti dari Pengaturan, di atas akun yang sudah jalan.
+class _Opener extends StatefulWidget {
+  const _Opener();
+
+  @override
+  State<_Opener> createState() => _OpenerState();
+}
+
+class _OpenerState extends State<_Opener> {
+  @override
+  void initState() {
+    super.initState();
+    context.read<LedgerController>().load();
+    context.read<SyncController>().load();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      body: TextButton(onPressed: () => openGuide(context), child: const Text('buka')));
 }
 
 const _done = 'guide_done_u1';
@@ -323,6 +345,76 @@ void main() {
       await settle(tester);
       expect(find.text('Belum ada email bank yang cocok'), findsOneWidget);
     });
+  });
+
+  group('nol transaksi', () {
+    Future<void> fromSettings(WidgetTester tester) async {
+      await pump(tester);
+      await toPage(tester, 3);
+      await tap(tester, 'Hubungkan Gmail');
+    }
+
+    void connectedOnly() {
+      expect(find.text('Gmail sudah tersambung'), findsOneWidget);
+      expect(find.text('Tidak ada email bank baru.'), findsOneWidget);
+      expect(find.text('Lanjut'), findsOneWidget);
+      expect(find.text('Coba lagi'), findsNothing);
+      expect(find.text('Belum ada email bank yang cocok'), findsNothing);
+    }
+
+    testWidgets('akun yang sudah pernah sinkron', (tester) async {
+      repo.synced = fakeNow;
+      authorized = true;
+      await pump(tester, home: const _Opener());
+      await tap(tester, 'buka');
+      await toPage(tester, 3);
+      await tap(tester, 'Hubungkan Gmail');
+      connectedOnly();
+    });
+
+    testWidgets('belum pernah sinkron tetapi sudah punya transaksi', (tester) async {
+      ledger = FakeLedger();
+      await pump(tester, home: const _Opener());
+      await tap(tester, 'buka');
+      await toPage(tester, 3);
+      await tap(tester, 'Hubungkan Gmail');
+      connectedOnly();
+    });
+
+    testWidgets('sinkron pertama yang kosong: tetap begitu saat dicoba lagi', (tester) async {
+      await fromSettings(tester);
+      expect(find.text('Belum ada email bank yang cocok'), findsOneWidget);
+      await tap(tester, 'Coba lagi');
+      expect(find.text('Belum ada email bank yang cocok'), findsOneWidget);
+      expect(find.text('Gmail sudah tersambung'), findsNothing);
+    });
+  });
+
+  group('judul tidak melompat', () {
+    for (final height in [640.0, 820.0]) {
+      for (final scale in [1.0, 1.3]) {
+        testWidgets('360x$height huruf $scale', (tester) async {
+          await pump(tester, size: Size(360, height), textScale: scale);
+          final tops = <double>{};
+          void record(String title) => tops.add(tester.getTopLeft(find.text(title)).dy);
+          record(_first);
+          await tap(tester, 'Lanjut');
+          record('Google akan memberi peringatan');
+          await tap(tester, 'Lanjut');
+          record('Izinkan baca Gmail');
+          final gate = Completer<void>();
+          gmail.gate = gate.future;
+          await tap(tester, 'Hubungkan Gmail');
+          record('Izinkan baca Gmail');
+          gate.complete();
+          await settle(tester);
+          record('Izinkan baca Gmail');
+          await tap(tester, 'Lanjut');
+          record('Biar tercatat sendiri');
+          expect(tops, hasLength(1));
+        });
+      }
+    }
   });
 
   group('sinkron otomatis', () {

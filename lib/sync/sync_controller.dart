@@ -76,6 +76,9 @@ class SyncController extends ChangeNotifier {
   /// true bila server sudah menjawab bahwa akun ini belum pernah sinkron.
   bool get neverSynced => _neverSynced ?? false;
 
+  /// true bila server sudah menjawab bahwa akun ini pernah sinkron.
+  bool get syncedBefore => _neverSynced == false;
+
   /// Selagi [load] atau [sync] belum tahu akun ini pernah sinkron atau belum.
   bool checkingHistory = false;
 

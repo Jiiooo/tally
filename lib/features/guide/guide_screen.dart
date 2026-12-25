@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../background/background_controller.dart';
 import '../../core/empty_state.dart';
+import '../../data/ledger_controller.dart';
 import '../../sync/errors.dart';
 import '../../sync/sync_controller.dart';
 import '../../sync/sync_service.dart';
@@ -29,6 +30,11 @@ class _GuideScreenState extends State<GuideScreen> {
   bool _actionDone = false;
   SyncResult? _outcome;
 
+  /// Sudah pernah sinkron atau sudah punya transaksi, dibaca sebelum permintaan
+  /// pertama dari panduan ini. "Coba lagi" tidak membacanya ulang: sinkron
+  /// pertama yang kosong tetap butuh petunjuknya.
+  bool? _hadData;
+
   @override
   void initState() {
     super.initState();
@@ -44,6 +50,8 @@ class _GuideScreenState extends State<GuideScreen> {
   /// Permintaan selagi sinkron otomatis berjalan hanya diantrekan, jadi
   /// hasilnya dibaca saat controller selesai, bukan saat permintaannya kembali.
   Future<void> _ask(Future<void> Function() action) async {
+    _hadData ??= _sync.syncedBefore ||
+        (context.read<LedgerController?>()?.transactions.isNotEmpty ?? false);
     setState(() {
       _waiting = true;
       _actionDone = false;
@@ -132,7 +140,11 @@ class _GuideScreenState extends State<GuideScreen> {
           'Izinkan baca Gmail',
           [
             if (_waiting || _outcome != null)
-              _Status(waiting: _waiting, outcome: _outcome, email: sync.userEmail)
+              _Status(
+                  waiting: _waiting,
+                  outcome: _outcome,
+                  email: sync.userEmail,
+                  hadData: _hadData ?? false)
             else ...[
               Text('Tally hanya membaca. Tidak bisa mengirim atau menghapus email.', style: body),
               const SizedBox(height: 24),
@@ -174,7 +186,7 @@ class _GuideScreenState extends State<GuideScreen> {
       2 when _waiting => [primary('Membaca email bank…', null)],
       2 when connected => [
           primary('Lanjut', next),
-          if (outcome.inserted == 0) _Secondary('Coba lagi', connect),
+          if (outcome.inserted == 0 && !(_hadData ?? false)) _Secondary('Coba lagi', connect),
         ],
       2 when outcome?.accountMismatch != null => [
           primary('Ganti akun Gmail', () => _ask(_sync.changeGmailAccount)),
@@ -205,6 +217,9 @@ class _GuideScreenState extends State<GuideScreen> {
             Expanded(
               child: AnimatedSwitcher(
                 duration: const Duration(milliseconds: 260),
+                // Bawaannya di tengah: judul akan melompat antar halaman.
+                layoutBuilder: (current, previous) =>
+                    Stack(fit: StackFit.expand, children: [...previous, ?current]),
                 child: SingleChildScrollView(
                   key: ValueKey(_page),
                   padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
@@ -311,7 +326,12 @@ class _Dots extends StatelessWidget {
 
 /// Selagi membaca, lalu hasilnya dengan kata biasa.
 class _Status extends StatelessWidget {
-  const _Status({required this.waiting, required this.outcome, required this.email});
+  const _Status(
+      {required this.waiting,
+      required this.outcome,
+      required this.email,
+      required this.hadData});
+  final bool hadData;
   final bool waiting;
   final SyncResult? outcome;
   final String email;
@@ -332,6 +352,10 @@ class _Status extends StatelessWidget {
         ),
       SyncResult(needsAuth: true) => (result.error ?? gmailCancelledMessage, null),
       SyncResult(error: final error?) => (error, null),
+      SyncResult(inserted: 0, :final failed) when hadData => (
+          'Gmail sudah tersambung',
+          failed > 0 ? '$failed email masuk ke "Perlu dicek".' : 'Tidak ada email bank baru.',
+        ),
       SyncResult(inserted: 0) => (
           'Belum ada email bank yang cocok',
           'Cek notifikasi email di aplikasi bankmu, dan pastikan email bank masuk ke $email.'
