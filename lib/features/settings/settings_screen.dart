@@ -6,6 +6,7 @@ import '../../background/background_controller.dart';
 import '../../core/motion.dart';
 import '../../core/tally_logo.dart';
 import '../../core/theme_controller.dart';
+import '../../core/update/update_controller.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/ledger_repository.dart';
 import '../../sync/sync_controller.dart';
@@ -15,6 +16,7 @@ import '../categories/categories_screen.dart';
 import '../categories/category_cleanup_screen.dart';
 import '../export/export_sheet.dart';
 import '../import/import_sheet.dart';
+import 'about_section.dart';
 import 'background_section.dart';
 import 'delete_account_screen.dart';
 import 'sync_section.dart';
@@ -213,6 +215,10 @@ class SettingsScreen extends StatelessWidget {
             Entrance(
                 delay: 240,
                 child: _Panel(children: [ThemeSection(controller: themeController)])),
+          ],
+          if (context.watch<UpdateController?>() != null) ...[
+            const SizedBox(height: 16),
+            const Entrance(delay: 260, child: _Panel(children: [AboutSection()])),
           ],
         ],
       ),

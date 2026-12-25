@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:expense_tracker/core/update/update_info.dart';
 import 'package:expense_tracker/data/csv_import.dart';
 import 'package:expense_tracker/features/quick_entry/quick_services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,6 +107,26 @@ void main() {
         ['INTERNET', 'CAMERA', 'RECORD_AUDIO']);
     expect(permissions('$root/AndroidManifest.xml'), ['POST_NOTIFICATIONS']);
     expect(File('$root/AndroidManifest.xml').readAsStringSync(), isNot(contains('<queries')));
+  });
+
+  test('versi baru: hanya halaman situs, ditegakkan lagi di Kotlin, tanpa izin', () {
+    final kotlin = File(
+      'packages/tally_notify/android/src/main/kotlin/com/jiiooo/tally_notify/TallyNotifyPlugin.kt',
+    ).readAsStringSync();
+    expect(kotlin, contains('private const val SITE = "$updateSite"'));
+    expect(kotlin, contains('"openWeb" -> result.success(openWeb(call.argument<String>("url")))'));
+    expect(kotlin, contains('"appVersion" -> result.success(appVersion())'));
+    expect(kotlin, contains('!url.startsWith(SITE) || url.contains("..")'));
+    expect(kotlin, contains("it == '%' || it == '\\\\'"));
+    expect(kotlin, contains('uri.scheme != "https" || uri.encodedAuthority != "jiiooo.github.io"'));
+    expect(kotlin, contains('uri.encodedPath?.startsWith("/tally-site/") != true'));
+    expect(kotlin, contains('Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)'));
+    expect(kotlin, contains('info.longVersionCode'));
+    // Tidak pernah mengunduh atau memasang.
+    expect(kotlin, isNot(contains('DownloadManager')));
+    expect(kotlin, isNot(contains('PackageInstaller')));
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    expect(manifest, isNot(contains('REQUEST_INSTALL_PACKAGES')));
   });
 
   test('simpan CSV: tanpa izin, di luar thread utama, tanpa salinan di cache', () {

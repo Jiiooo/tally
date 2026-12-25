@@ -31,10 +31,9 @@ import '../quick_entry/quick_add_menu.dart';
 import '../quick_entry/quick_text_field.dart';
 import '../transactions/transaction_tile.dart';
 import '../trends/trend_card.dart';
-import 'background_offer.dart';
 import 'card_stack.dart';
 import 'daily_bars.dart';
-import 'sync_warning.dart';
+import 'update_card.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, this.onSeeAll});
@@ -117,8 +116,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const Expanded(
                   child: CustomScrollView(slivers: [
                     // Ikut digulir, agar tidak meluap di layar pendek atau huruf besar.
-                    SliverToBoxAdapter(child: BackgroundOffer()),
-                    SliverToBoxAdapter(child: SyncWarning()),
+                    SliverToBoxAdapter(child: HomeNotice()),
                     SliverFillRemaining(
                       hasScrollBody: false,
                       child: SyncAwareEmpty(
@@ -173,8 +171,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               padding: EdgeInsets.only(bottom: 96 + MediaQuery.paddingOf(context).bottom),
               children: [
                 QuickTextField(ledger: ledger),
-                const BackgroundOffer(),
-                const SyncWarning(),
+                const HomeNotice(),
                 _MonthSwitcher(
                   month: month,
                   compact: fit.compact,

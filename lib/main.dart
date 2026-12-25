@@ -18,6 +18,7 @@ import 'core/motion.dart';
 import 'core/splash/splash_overlay.dart';
 import 'core/theme.dart';
 import 'core/theme_controller.dart';
+import 'core/update/update_controller.dart';
 import 'data/ledger_controller.dart';
 import 'data/ledger_repository.dart';
 import 'features/budget/budget_alerts.dart';
@@ -111,6 +112,7 @@ class _Gate extends StatelessWidget {
                 LedgerController(SupabaseLedgerRepository(Supabase.instance.client, user.id))),
         ChangeNotifierProvider(
             lazy: false, create: (_) => BackgroundController(userId: user.id)..load()),
+        ChangeNotifierProvider(lazy: false, create: (_) => UpdateController()..load()),
       ],
       child: BudgetAlerts(userId: user.id, child: const AppShell()),
     );

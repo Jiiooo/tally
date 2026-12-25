@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -17,6 +18,7 @@ import '../features/transactions/transactions_screen.dart';
 import '../sync/sync_controller.dart';
 import 'floating_dock.dart';
 import 'motion.dart';
+import 'update/update_controller.dart';
 
 /// Shell navigasi bawah: Ringkasan, Transaksi, Perlu dicek, Pengaturan.
 class AppShell extends StatefulWidget {
@@ -127,12 +129,19 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
     final background = _background = context.read<BackgroundController?>();
     background?.notifier.onTap(_open);
     final auth = context.read<AuthProvider?>();
+    final update = context.read<UpdateController?>();
+    // Kabar versi baru tidak pernah mendahului atau menahan data.
+    void checkVersion() {
+      if (mounted && ledger.loaded && update != null) unawaited(update.check());
+    }
+
     _checkAccount(auth);
     _lifecycle = AppLifecycleListener(
       onResume: () {
         _checkAccount(auth);
         background?.refresh();
         sync.sync();
+        checkVersion();
       },
       onHide: ledger.flushDeletes,
     );
@@ -143,6 +152,7 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
       // pemberitahuan anggaran dan ambangnya tidak pernah diberitahukan.
       await firstLoad;
       if (!mounted) return;
+      checkVersion();
       await history;
       await sync.sync();
       await _offerGuide(ledger);

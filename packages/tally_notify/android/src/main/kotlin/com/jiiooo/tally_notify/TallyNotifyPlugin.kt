@@ -24,6 +24,7 @@ private const val EXTRA_TARGET = "tally_open"
 private const val ACTION_OPEN = "com.jiiooo.tally_notify.OPEN"
 private const val REQUEST_PERMISSION = 7301
 private const val POST_NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
+private const val SITE = "https://jiiooo.github.io/tally-site/"
 
 /** Halaman yang boleh dibuka lewat notifikasi; selain ini diabaikan. */
 private val TARGETS = setOf("dashboard", "transactions", "review", "settings")
@@ -131,6 +132,8 @@ class TallyNotifyPlugin :
             }
             "openAppSettings" -> result.success(openAppSettings())
             "openAutoStart" -> result.success(openAutoStart())
+            "appVersion" -> result.success(appVersion())
+            "openWeb" -> result.success(openWeb(call.argument<String>("url")))
             "launchTarget" -> {
                 result.success(launchTarget)
                 launchTarget = null
@@ -261,6 +264,30 @@ class TallyNotifyPlugin :
         val maker = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase()
         return AUTO_START.any { (makers, page) -> makers.any { it in maker } && open(page()) } ||
             openAppSettings()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun appVersion(): Map<String, Any?> {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            info.versionCode.toLong()
+        }
+        return mapOf("build" to code.toInt(), "name" to info.versionName)
+    }
+
+    /**
+     * Hanya halaman situs Tally, diperiksa lagi di sini walau Dart sudah memeriksa:
+     * alamatnya berasal dari berkas di internet.
+     */
+    private fun openWeb(url: String?): Boolean {
+        if (url == null || !url.startsWith(SITE) || url.contains("..")) return false
+        if (url.any { it <= ' ' || it > '~' || it == '%' || it == '\\' }) return false
+        val uri = Uri.parse(url)
+        if (uri.scheme != "https" || uri.encodedAuthority != "jiiooo.github.io") return false
+        if (uri.encodedPath?.startsWith("/tally-site/") != true) return false
+        return open(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
     }
 
     private fun open(intent: Intent): Boolean = try {

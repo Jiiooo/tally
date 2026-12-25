@@ -38,6 +38,13 @@ class TallyNotify {
   /// tidak ada yang terbuka.
   static Future<bool> openAutoStart() => _flag('openAutoStart');
 
+  /// `build` (versionCode) dan `name` (versionName) aplikasi yang terpasang.
+  static Future<Map<String, Object?>?> appVersion() =>
+      channel.invokeMapMethod<String, Object?>('appVersion');
+
+  /// Membuka halaman situs Tally di peramban; alamat lain ditolak di Kotlin.
+  static Future<bool> openWeb(String url) => _flag('openWeb', {'url': url});
+
   /// Target notifikasi yang membuka aplikasi; null sesudah dibaca sekali.
   static Future<String?> launchTarget() => channel.invokeMethod<String>('launchTarget');
 

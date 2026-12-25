@@ -50,6 +50,15 @@ Build release gagal bila `android/key.properties` belum ada; debug key tidak per
 
 APK release tidak bisa dipasang menimpa versi debug (kunci berbeda): hapus app debug dulu.
 
+### Mengumumkan versi baru
+Aplikasi tidak memperbarui dirinya. Ia membaca `https://jiiooo.github.io/tally-site/version.json` paling banyak sekali per 24 jam dan menampilkan kartu bila `build` di sana lebih besar dari yang terpasang. Sesudah APK baru bisa diunduh, perbarui berkas itu di repo `tally-site`:
+
+```json
+{"build": 21, "versi": "1.10.0", "catatan": ["Panduan untuk pengguna baru"], "halaman": "https://jiiooo.github.io/tally-site/unduh.html"}
+```
+
+`build` = angka sesudah `+` di `pubspec.yaml`. Paling banyak 3 catatan, masing-masing 120 karakter; seluruh berkas paling besar 16 KB; `halaman` harus di bawah `https://jiiooo.github.io/tally-site/`. Naikkan `build` hanya sesudah APK-nya benar-benar tersedia.
+
 ### 3. Konfigurasi lokal (`--dart-define`)
 Salin `env.example.json` ke `env.json` (sudah di-.gitignore) dan isi, lalu:
 ```bash
