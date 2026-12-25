@@ -1,8 +1,9 @@
 /// Akun yang dibuat sebelum ini berasal dari versi tanpa alur Daftar.
 final legacyAccountCutoff = DateTime.utc(2026, 12, 17);
 
-const notRegisteredMessage = 'Akun belum terdaftar, silakan Daftar';
-const alreadyRegisteredMessage = 'Akun sudah terdaftar, silakan Masuk';
+/// Tampil di layar Daftar, yang dibuka sendiri untuk akun yang belum dikenal.
+const notRegisteredMessage = 'Akun ini belum terdaftar. Daftar dulu di sini, sekali saja.';
+const alreadyRegisteredMessage = 'Akunmu sudah terdaftar. Tinggal ketuk Masuk dengan Google.';
 const registrationKey = 'registration_complete';
 
 /// Terdaftar = sudah ditandai, atau akun lama yang sudah punya data.

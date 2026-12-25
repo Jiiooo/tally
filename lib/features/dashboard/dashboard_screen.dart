@@ -26,6 +26,7 @@ import '../bills/bills_screen.dart';
 import '../budget/budget_screen.dart';
 import '../budget/budget_section.dart';
 import '../categories/category_cleanup_screen.dart';
+import '../guide/guide.dart';
 import '../quick_entry/quick_add_menu.dart';
 import '../quick_entry/quick_text_field.dart';
 import '../transactions/transaction_tile.dart';
@@ -126,6 +127,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           title: 'Belum ada transaksi',
                           message:
                               'Sinkronkan Gmail atau catat sendiri. Ringkasan bulan ini muncul di sini.',
+                          action: GuideButton(),
                         ),
                       ),
                     ),

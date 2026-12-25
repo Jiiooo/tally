@@ -5,10 +5,14 @@ import '../core/motion.dart';
 import '../core/tally_logo.dart';
 import 'auth_provider.dart';
 import 'login_screen.dart';
+import 'registration.dart';
 
 /// Daftar: jelaskan dulu apa yang terjadi pada email, baru minta akun Google.
 class RegisterScreen extends StatelessWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.unknownAccount = false});
+
+  /// Datang dari "Masuk" dengan akun yang belum terdaftar.
+  final bool unknownAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -57,27 +61,21 @@ class RegisterScreen extends StatelessWidget {
                       style: theme.textTheme.headlineMedium?.copyWith(fontSize: 30)),
                 ),
                 const SizedBox(height: 8),
+                if (unknownAccount)
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      margin: const EdgeInsets.only(top: 4),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                          color: cs.surfaceContainer, borderRadius: BorderRadius.circular(16)),
+                      child: Text(notRegisteredMessage, style: theme.textTheme.titleMedium),
+                    ),
+                  ),
                 point(Icons.mark_email_read_outlined, 'Membaca email bank',
                     'Tally membaca email notifikasi bank di Gmail-mu. Hanya baca: tidak bisa mengirim atau menghapus email.'),
                 point(Icons.phone_android_outlined, 'Diproses di HP-mu',
                     'Isi email tidak dikirim ke server. Yang disimpan hanya catatan hasilnya, seperti nominal, penerima, dan waktu.'),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                      color: cs.surfaceContainer, borderRadius: BorderRadius.circular(18)),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Icon(Icons.info_outline, color: cs.onSurfaceVariant, semanticLabel: 'Info'),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Aplikasi masih diuji. Sebelum Gmail bisa dibaca, pemilik aplikasi harus '
-                        'menambahkan alamat Gmail-mu sebagai pengguna uji.',
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                    ),
-                  ]),
-                ),
               ]),
             ),
           ),

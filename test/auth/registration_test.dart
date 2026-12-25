@@ -58,15 +58,20 @@ void main() {
     String of(GoogleSignInExceptionCode code, String description) => describeGmailAuthError(
         GoogleSignInException(code: code, description: description));
 
-    test('access_denied / 403 = pesan pengguna uji, tanpa teks mentah', () {
+    test('access_denied / 403 = ditolak Google, tanpa teks mentah', () {
       for (final d in ['Error: access_denied', 'status 403 forbidden']) {
         expect(of(GoogleSignInExceptionCode.unknownError, d), gmailNotAllowedMessage);
       }
     });
-    test('dibatalkan menyertakan petunjuk; lainnya pesan umum', () {
-      expect(of(GoogleSignInExceptionCode.canceled, 'x'), contains('pengguna uji'));
+    test('dibatalkan minta coba lagi; lainnya pesan umum', () {
+      expect(of(GoogleSignInExceptionCode.canceled, 'x'), gmailCancelledMessage);
       expect(of(GoogleSignInExceptionCode.unknownError, 'abc4031'), isNot(contains('abc')));
       expect(of(GoogleSignInExceptionCode.unknownError, 'abc4031'), isNot(gmailNotAllowedMessage));
+    });
+    test('tidak ada lagi sebutan pengguna uji', () {
+      for (final text in [gmailNotAllowedMessage, gmailCancelledMessage]) {
+        expect(text, isNot(contains('uji')));
+      }
     });
   });
 
@@ -85,13 +90,21 @@ void main() {
       ));
     }
 
-    testWidgets('Masuk ditolak menampilkan pesan apa adanya', (tester) async {
+    testWidgets('Masuk dengan akun belum dikenal membuka Daftar, bukan galat', (tester) async {
       await pump(tester);
       auth.reply = notRegisteredMessage;
       await tester.ensureVisible(find.text('Masuk dengan Google'));
       await tester.tap(find.text('Masuk dengan Google'));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.byType(RegisterScreen), findsOneWidget);
       expect(find.text(notRegisteredMessage), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+
+      auth.reply = null;
+      await tester.tap(find.text('Daftar dengan Google'));
+      await tester.pumpAndSettle();
+      expect(auth.calls, ['masuk', 'daftar']);
+      expect(find.byType(RegisterScreen), findsNothing);
     });
 
     testWidgets('Daftar menjelaskan, lalu akun lama kembali ke Masuk', (tester) async {
@@ -101,7 +114,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(RegisterScreen), findsOneWidget);
       expect(find.textContaining('Hanya baca'), findsOneWidget);
-      expect(find.textContaining('pengguna uji'), findsOneWidget);
+      expect(find.textContaining('uji'), findsNothing);
+      expect(find.text(notRegisteredMessage), findsNothing);
       expect(auth.calls, isEmpty);
 
       auth.reply = alreadyRegisteredMessage;
@@ -120,18 +134,6 @@ void main() {
     testWidgets('bank yang didukung berupa satu kalimat, bukan chip', (tester) async {
       await pump(tester);
       expect(find.text("Mendukung Livin' Mandiri, wondr BNI, dan blu BCA Digital."), findsOneWidget);
-    });
-
-    testWidgets('catatan uji memakai permukaan netral dengan ikon info', (tester) async {
-      await pump(tester);
-      await tester.ensureVisible(find.text('Daftar dengan Google'));
-      await tester.tap(find.text('Daftar dengan Google'));
-      await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.info_outline), findsOneWidget);
-      final box = tester.widget<Container>(find
-          .ancestor(of: find.textContaining('masih diuji'), matching: find.byType(Container))
-          .first);
-      expect((box.decoration! as BoxDecoration).color, AppTheme.light().colorScheme.surfaceContainer);
     });
 
     testWidgets('tombol Google memakai tanda G, bukan ikon akun', (tester) async {

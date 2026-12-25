@@ -76,13 +76,13 @@ class VoiceGuide extends StatelessWidget {
         _Row(
           title: names.voiceInput,
           subtitle: names.recognizer,
-          trailing: const _Target(order: 0, child: Icon(Icons.settings_rounded)),
+          trailing: const TapTarget(order: 0, child: Icon(Icons.settings_rounded)),
         ),
       ),
       (
         'Ketuk “${names.addLanguage}”.',
         _Row(
-          leading: const _Target(order: 1, child: Icon(Icons.add_rounded)),
+          leading: const TapTarget(order: 1, child: Icon(Icons.add_rounded)),
           title: names.addLanguage,
         ),
       ),
@@ -91,14 +91,14 @@ class VoiceGuide extends StatelessWidget {
         const _Row(
           title: _language,
           subtitle: '37 MB',
-          trailing: _Target(order: 2, child: Icon(Icons.touch_app_rounded)),
+          trailing: TapTarget(order: 2, child: Icon(Icons.touch_app_rounded)),
         ),
       ),
       (
         'Ketuk “${names.download}”, tunggu selesai, lalu kembali ke Tally.',
         Align(
           alignment: Alignment.centerRight,
-          child: _Target(order: 3, child: Text(names.download.toUpperCase())),
+          child: TapTarget(order: 3, child: Text(names.download.toUpperCase())),
         ),
       ),
     ];
@@ -308,16 +308,16 @@ class _Row extends StatelessWidget {
 
 /// Yang harus diketuk: ditandai lime, dan "berdetak" sekali berurutan agar mata
 /// mengikuti langkah 1 sampai 4.
-class _Target extends StatefulWidget {
-  const _Target({required this.order, required this.child});
+class TapTarget extends StatefulWidget {
+  const TapTarget({super.key, required this.order, required this.child});
   final int order;
   final Widget child;
 
   @override
-  State<_Target> createState() => _TargetState();
+  State<TapTarget> createState() => _TapTargetState();
 }
 
-class _TargetState extends State<_Target> with SingleTickerProviderStateMixin {
+class _TapTargetState extends State<TapTarget> with SingleTickerProviderStateMixin {
   static const _beat = 420;
   static const _gap = 240;
 

@@ -104,6 +104,8 @@ void main() {
     expect(find.textContaining('lain@example.com'), findsOneWidget);
     expect(repo.transactions, isEmpty);
 
+    await tester.ensureVisible(find.text('Ganti akun Gmail'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ganti akun Gmail'));
     await tester.pumpAndSettle();
     expect(switched, 1);

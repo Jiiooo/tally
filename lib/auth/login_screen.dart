@@ -80,6 +80,7 @@ class LoginScreen extends StatelessWidget {
                         onPressed: () => authenticate(
                           context,
                           context.read<AuthProvider>().signInWithGoogle,
+                          onUnknownAccount: () => _openRegister(context, unknownAccount: true),
                         ),
                       ),
                     ),
@@ -111,30 +112,36 @@ class LoginScreen extends StatelessWidget {
     );
   }
 
-  void _openRegister(BuildContext context) {
+  void _openRegister(BuildContext context, {bool unknownAccount = false}) {
     final auth = context.read<AuthProvider>();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ChangeNotifierProvider.value(
           value: auth,
-          child: const RegisterScreen(),
+          child: RegisterScreen(unknownAccount: unknownAccount),
         ),
       ),
     );
   }
 }
 
-/// Jalankan Masuk/Daftar. Berhasil: tutup layar di atas gerbang. Ditolak:
-/// kembali ke layar awal dengan pesannya.
+/// Jalankan Masuk/Daftar. Berhasil: tutup layar di atas gerbang. Masuk dengan
+/// akun yang belum dikenal: [onUnknownAccount]. Sudah terdaftar: kembali ke
+/// layar awal dengan pesannya.
 Future<void> authenticate(
   BuildContext context,
-  Future<String?> Function() action,
-) async {
+  Future<String?> Function() action, {
+  VoidCallback? onUnknownAccount,
+}) async {
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context);
   messenger.hideCurrentSnackBar();
   final message = await action();
   if (message == 'SILENT_CANCEL') return;
+  if (message == notRegisteredMessage && onUnknownAccount != null) {
+    if (context.mounted) onUnknownAccount();
+    return;
+  }
   if (message == null || message == alreadyRegisteredMessage) {
     navigator.popUntil((r) => r.isFirst);
   }

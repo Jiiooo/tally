@@ -283,13 +283,14 @@ void main() {
 
       for (final (mode, theme) in [('gelap', AppTheme.dark()), ('terang', AppTheme.light())]) {
         await show(tester, theme: theme, scale: scale, size: const Size(360, 1100));
+        // Diperiksa sebelum digulir: di atas layar, panelnya dibuang daftar.
+        tall48(find.widgetWithText(TextButton, 'Hapus akun'));
         await tester.scrollUntilVisible(
           find.text('Ekspor ke CSV'),
           120,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
-        tall48(find.widgetWithText(TextButton, 'Hapus akun'));
         tall48(find.widgetWithText(OutlinedButton, 'Ekspor ke CSV'));
         await shot('pengaturan-$mode');
 

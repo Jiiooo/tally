@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../guide/guide.dart';
 import '../../core/category_style.dart';
 import '../../core/empty_state.dart';
 import '../../core/formatters.dart';
@@ -161,7 +162,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                             icon: Icons.receipt_long_outlined,
                             title: 'Belum ada transaksi',
                             message:
-                                'Sinkronkan Gmail di Pengaturan, atau catat sendiri lewat tombol tambah.'))
+                                'Sinkronkan Gmail di Pengaturan, atau catat sendiri lewat tombol tambah.',
+                            action: GuideButton()))
                     : EmptyState(
                         icon: Icons.search_off,
                         title: 'Tidak ada yang cocok',

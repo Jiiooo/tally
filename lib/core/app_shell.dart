@@ -10,11 +10,13 @@ import '../background/background_controller.dart';
 import '../background/notices.dart';
 import '../data/ledger_controller.dart';
 import '../features/dashboard/dashboard_screen.dart';
+import '../features/guide/guide.dart';
 import '../features/review/review_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/transactions/transactions_screen.dart';
 import '../sync/sync_controller.dart';
 import 'floating_dock.dart';
+import 'motion.dart';
 
 /// Shell navigasi bawah: Ringkasan, Transaksi, Perlu dicek, Pengaturan.
 class AppShell extends StatefulWidget {
@@ -143,7 +145,44 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
       if (!mounted) return;
       await history;
       await sync.sync();
+      await _offerGuide(ledger);
     });
+  }
+
+  /// Panduan awal, dibuka sendiri: hanya untuk akun yang belum pernah sinkron,
+  /// kosong, dan sinkron otomatis pertamanya mendapati izin Gmail belum ada.
+  Future<void> _offerGuide(LedgerController ledger) async {
+    bool due() {
+      if (!mounted || _sync.busy || !_sync.neverSynced) return false;
+      final result = _sync.result;
+      // Run manual yang ditolak membawa pesan; run otomatis tidak.
+      return result != null &&
+          result.needsAuth &&
+          result.error == null &&
+          ledger.loaded &&
+          ledger.transactions.isEmpty;
+    }
+
+    if (!due() || await guideDone(_sync.accountId) || !mounted) return;
+    void open() {
+      // Tidak pernah menimpa layar, menu, atau ketikan lain.
+      if (!due() || _index != 0 || _menu != null || _typing) return;
+      if (ModalRoute.of(context)?.isCurrent ?? false) openGuide(context);
+    }
+
+    if (!afterReveal(context, open)) open();
+  }
+
+  bool get _typing =>
+      FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() !=
+      null;
+
+  NavigatorState? _navigator;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _navigator = Navigator.maybeOf(context);
   }
 
   void _onSync() {
@@ -155,6 +194,13 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
 
   @override
   void dispose() {
+    // Keluar akun: panduan di atas cangkang ikut ditutup.
+    final navigator = _navigator;
+    if (navigator != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (navigator.mounted) navigator.popUntil((r) => r.settings.name != guideRouteName);
+      });
+    }
     _background?.notifier.onTap(null);
     _sync.removeListener(_onSync);
     _lifecycle.dispose();

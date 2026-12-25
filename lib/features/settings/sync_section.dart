@@ -5,6 +5,7 @@ import '../../core/formatters.dart';
 import '../../core/motion.dart';
 import '../../core/wib.dart';
 import '../../sync/sync_controller.dart';
+import '../guide/guide.dart';
 
 /// Sinkronisasi Gmail: tombol manual, waktu terakhir, dan hasil run.
 class SyncSection extends StatelessWidget {
@@ -31,6 +32,12 @@ class SyncSection extends StatelessWidget {
             onPressed: c.canSync ? () => c.sync(interactive: true) : null,
             child: Text(c.canSync ? 'Sinkronkan' : 'Menyinkronkan…'),
           ),
+        ),
+        const SizedBox(height: 4),
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          onPressed: () => openGuide(context),
+          child: const Text('Panduan memulai'),
         ),
         if (c.autoRunning) ...[
           const SizedBox(height: 8),

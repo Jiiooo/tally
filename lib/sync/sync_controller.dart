@@ -13,6 +13,7 @@ class SyncController extends ChangeNotifier {
     required this.repository,
     required this.userEmail,
     this.ownerName,
+    this.accountId = '',
     SyncService? service,
     Future<void> Function()? switchAccount,
     this.lock,
@@ -25,6 +26,7 @@ class SyncController extends ChangeNotifier {
     return SyncController(
       repository: TransactionRepository(db, user.id),
       userEmail: user.email ?? '',
+      accountId: user.id,
       ownerName: (meta?['full_name'] ?? meta?['name']) as String?,
       lock: IsolateLock.sync,
     );
@@ -41,6 +43,9 @@ class SyncController extends ChangeNotifier {
   final TransactionRepository repository;
   final String userEmail;
   final String? ownerName;
+
+  /// Kunci catatan per akun di HP (bukan email).
+  final String accountId;
   final SyncService _service;
   final Future<void> Function() _switchAccount;
 
@@ -67,6 +72,9 @@ class SyncController extends ChangeNotifier {
   /// Belum pernah sinkron dan run otomatisnya belum mulai.
   bool _awaitingRun = false;
   int _reloads = 0;
+
+  /// true bila server sudah menjawab bahwa akun ini belum pernah sinkron.
+  bool get neverSynced => _neverSynced ?? false;
 
   /// Selagi [load] atau [sync] belum tahu akun ini pernah sinkron atau belum.
   bool checkingHistory = false;
