@@ -61,7 +61,17 @@ A release APK cannot be installed over a debug build because the keys differ: re
 The app does not update itself. At most once a day it reads `version.json` from the site configured in `lib/core/update/update_info.dart` and shows a card when the `build` number there is higher than the installed one:
 
 ```json
-{"build": 21, "versi": "1.10.0", "catatan": ["Up to three short notes"], "halaman": "https://jiiooo.github.io/tally-site/unduh.html"}
+{"build": 22, "versi": "1.11.0", "catatan": ["Up to three short notes, in Indonesian"], "catatan_en": ["The same notes in English (optional)"], "halaman": "https://jiiooo.github.io/tally-site/unduh.html"}
 ```
 
 In a fork, change that address in Dart and in `TallyNotifyPlugin.kt`, which only opens pages on the same site.
+
+## 6. README pictures
+
+The screenshots and the demo GIF are rendered from the real UI code with made-up data, so no phone or account is involved:
+
+```bash
+TALLY_README_MEDIA=/tmp/readme flutter test test/features/readme_media_test.dart
+cp /tmp/readme/*.png docs/screenshots/
+ffmpeg -y -framerate 12.5 -i /tmp/readme/frames/%04d.png -vf "scale=300:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" docs/demo.gif
+```

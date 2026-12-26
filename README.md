@@ -49,7 +49,7 @@ Logging expenses by hand rarely lasts. Indonesian banks already email you about 
 | 📱 **On-device parsing** | Email content never leaves the phone; only the parsed result is stored |
 | ✍️ **Quick entry** | One line of text, a receipt photo, or your voice |
 | 🔔 **Reminders** | Recurring bills and budget limits |
-| 🌐 **Interface** | Indonesian; dark, light or system theme |
+| 🌐 **Interface** | English or Indonesian, switchable any time; dark, light or system theme |
 
 <p align="right"><a href="#top">↑ back to top</a></p>
 
@@ -85,16 +85,16 @@ All names and amounts in the pictures are made up.
 
 - 🏦 **Bank emails become transactions:** QRIS, transfers, BI-FAST, top-ups, card payments and refunds, with amount, fee, merchant and time.
 - ⏰ **Background sync** about every hour through WorkManager, with a notification for new transactions. If the phone keeps stopping it, the app warns you and opens the right settings page.
-- 🧾 **Nothing is lost quietly:** emails that cannot be parsed land in a "Perlu dicek" (needs review) queue.
+- 🧾 **Nothing is lost quietly:** emails that cannot be parsed land in a "To review" queue.
 - ♻️ **Safe to repeat:** syncing again never duplicates a transaction or overwrites your edits.
 </details>
 
 <details>
 <summary><b>✍️ Quick entry</b></summary>
 
-- ⌨️ **Text:** type `Kopi 20rb gopay` and the amount, name and source are filled in.
+- ⌨️ **Text:** type `Coffee 20k gopay` (or `Kopi 20rb gopay`) and the amount, name and source are filled in.
 - 📷 **Receipt photo:** read on the device with ML Kit, then you confirm the result.
-- 🎙️ **Voice:** uses the phone's own on-device speech recogniser.
+- 🎙️ **Voice:** uses the phone's own on-device speech recognizer, in English or Indonesian to match the app.
 - 👛 **E-wallets:** GoPay, OVO, DANA and ShopeePay as sources. A top-up and the spending it paid for in the same month are not counted twice.
 </details>
 
@@ -269,8 +269,8 @@ docs/                 # Setup guide and README assets
 - [x] Background sync, budgets, trends and recurring bills
 - [x] CSV export and import, in-app account deletion
 - [x] First-time guide and new-version notice
+- [x] English and Indonesian interface
 - [ ] Bank Jago parser (waiting for a real sample email)
-- [ ] English interface (the UI is Indonesian only)
 - [ ] 32-bit Android build (the APK is 64-bit only)
 - [ ] Google verification: until then, at most 100 users can connect Gmail
 
