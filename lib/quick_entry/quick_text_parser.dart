@@ -66,6 +66,12 @@ const _englishConnectors = {'with', 'using', 'from', 'at', 'on', 'by', 'in', 'to
 
 const _connectors = {'pakai', 'pake', 'via', 'dengan', 'lewat', 'dari', 'ke', 'di', 'pada', 'dgn'};
 
+/// Kata yang boleh mengikuti nominal tanpa mengubah artinya (lihat amount_parser.dart).
+bool isSourceOrConnector(String word, {required bool english}) =>
+    _sourceWords.containsKey(word) ||
+    _connectors.contains(word) ||
+    (english && _englishConnectors.contains(word));
+
 class QuickDraft {
   const QuickDraft({
     this.amount,

@@ -2,6 +2,8 @@
 /// Pure Dart, tanpa dependensi Flutter.
 library;
 
+import 'quick_text_parser.dart' show isSourceOrConnector;
+
 /// Satu nominal yang ditemukan di [AmountSpan.start]..[AmountSpan.end] pada teks asal.
 class AmountSpan {
   const AmountSpan(this.start, this.end, this.value, {required this.explicit});
@@ -361,29 +363,78 @@ AmountSpan? _nextPart(String text, AmountSpan head, {required bool english}) {
   return null;
 }
 
+final _half = RegExp(r'\s+setengah(?![a-z])', caseSensitive: false);
+final _halfEnglish = RegExp(r'\s+(setengah|and\s+a\s+half)(?![a-z])', caseSensitive: false);
+final _halfSuffix = RegExp(r'\s+(setengah|and\s+a\s+half)$', caseSensitive: false);
+final _afterHalf = RegExp(r'[\s,.!?]*([a-z][a-z\-]*)?', caseSensitive: false);
+
+/// [amount] tanpa "setengah" di ekornya ("dua juta setengah"), supaya diperlakukan
+/// sama dengan bentuk angka: [_withHalf] yang memutuskan ikut atau tidak.
+AmountSpan _withoutHalf(String text, AmountSpan amount) {
+  final own = text.substring(amount.start, amount.end);
+  final tail = _halfSuffix.firstMatch(own);
+  if (tail == null) return amount;
+  final cut = AmountSpan(amount.start, amount.start + tail.start, 0, explicit: true);
+  final scale = _scaleOf(text, cut);
+  if (scale == null) return amount;
+  // Pembaca Indonesia menambah 0,5; pembaca Inggris setengah dari skala.
+  final added = tail[1]!.toLowerCase() == 'setengah' ? 0.5 : scale / 2;
+  return AmountSpan(cut.start, cut.end, amount.value - added, explicit: true);
+}
+
+/// "2 juta setengah" = 2,5 juta: setengah dari skala terakhir. Hanya bila menutup
+/// teks atau diikuti "rupiah", sumber dana, atau kata sambung; "20 ribu setengah
+/// gelas" tetap 20 ribu.
+AmountSpan _withHalf(
+    String text, AmountSpan last, AmountSpan whole, {required bool english}) {
+  final scale = _scaleOf(text, last);
+  final half = (english ? _halfEnglish : _half).matchAsPrefix(text, last.end);
+  if (scale == null || half == null) return whole;
+  final after = _afterHalf.matchAsPrefix(text, half.end)!;
+  final word = after[1]?.toLowerCase();
+  var end = half.end;
+  if (word == 'rupiah') {
+    end = after.end;
+  } else if (word == null
+      ? after.end != text.length
+      : !isSourceOrConnector(word, english: english)) {
+    return whole;
+  }
+  return AmountSpan(whole.start, end, whole.value + scale / 2, explicit: true);
+}
+
 /// [head] beserta semua lanjutannya sebagai satu nominal.
 AmountSpan _joined(String text, AmountSpan head, {required bool english}) {
-  var whole = head;
-  var last = head;
-  for (var next = _nextPart(text, head, english: english);
+  var last = _withoutHalf(text, head);
+  var whole = last;
+  for (var next = _nextPart(text, last, english: english);
       next != null;
       next = _nextPart(text, last, english: english)) {
-    last = next;
-    whole = AmountSpan(head.start, next.end, whole.value + next.value, explicit: true);
+    last = _withoutHalf(text, next);
+    whole = AmountSpan(head.start, last.end, whole.value + last.value, explicit: true);
   }
-  return whole;
+  return _withHalf(text, last, whole, english: english);
 }
 
 final _attachedM = RegExp(r'\dm$', caseSensitive: false);
 
+final _hundredNext = RegExp(r'\s*hundred(?![a-z])', caseSensitive: false);
+
+/// Angka polos berbentuk tahun bukan nominal lain: "rent 2m 2026".
+final _year = RegExp(r'^(19|20)\d\d$');
+
 /// "3m" dibaca meter bila teksnya punya nominal lain ("cable 3m 45000"),
 /// kecuali bagian tepat sesudahnya melanjutkannya ("2m 500k").
 bool _isMetres(String text, AmountSpan m, List<AmountSpan> all) {
-  if (!_attachedM.hasMatch(text.substring(m.start, m.end))) return false;
+  final own = text.substring(m.start, m.end);
+  // "Rp2m" jelas uang, bukan meter.
+  if (!_attachedM.hasMatch(own) || own.toLowerCase().startsWith('rp')) return false;
   final next = _nextPart(text, m, english: true);
   if (next != null && next.value >= 1e5) return false;
   return all.any(
-    (o) => (o.end <= m.start || o.start >= m.end) && (o.explicit || o.value >= 1000),
+    (o) =>
+        (o.end <= m.start || o.start >= m.end) &&
+        (o.explicit || (o.value >= 1000 && !_year.hasMatch(text.substring(o.start, o.end)))),
   );
 }
 
@@ -399,7 +450,8 @@ AmountSpan? pickAmount(String text, {bool english = false}) {
     final found = all;
     all = [
       for (final s in found)
-        if (!_isMetres(text, s, found)) s,
+        // "Rp 5 hundred thousand": angkanya milik bilangan sesudahnya.
+        if (!_isMetres(text, s, found) && _hundredNext.matchAsPrefix(text, s.end) == null) s,
     ];
   }
   for (final s in all) {
