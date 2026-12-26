@@ -11,6 +11,7 @@ import '../settings/background_section.dart';
 import 'bill_section.dart' show billStatusStyle;
 import 'bill_sheet.dart';
 import '../../core/language.dart';
+import '../../sync/errors.dart';
 
 /// [ledger] dan [background] diteruskan: rute baru tidak melihat provider milik
 /// layar utama.
@@ -53,7 +54,7 @@ class BillsScreen extends StatelessWidget {
     );
     if (!ledger.loaded) {
       final error = ledger.error;
-      return error == null ? const SkeletonList() : retry(tr('Data belum termuat', "Data didn't load"), error);
+      return error == null ? const SkeletonList() : retry(tr('Data belum termuat', "Data didn't load"), relocalize(error));
     }
     if (!ledger.billsAvailable) {
       return retry(

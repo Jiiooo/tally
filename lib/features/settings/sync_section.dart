@@ -71,7 +71,7 @@ class SyncSection extends StatelessWidget {
               'New ${result.inserted} · Ignored ${result.ignored} · Failed ${result.failed}')),
             if (result.error case final error?) ...[
               const SizedBox(height: 8),
-              Text(error, style: TextStyle(color: theme.colorScheme.error)),
+              Text(relocalize(error), style: TextStyle(color: theme.colorScheme.error)),
             ],
           ],
         ],

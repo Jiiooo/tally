@@ -16,10 +16,8 @@ import '../data/budget_watch.dart';
 import '../sync/errors.dart';
 import '../core/language.dart';
 
-String get accountDeletedMessage =>
-    tr('Akun dan data Anda sudah dihapus.', 'Your account and data have been deleted.');
-String get accountGoneMessage => tr('Akun ini sudah dihapus. Data di HP ini dibersihkan.',
-    'This account was already deleted. Data on this phone has been cleared.');
+export '../sync/errors.dart' show accountDeletedMessage, accountGoneMessage;
+
 String get deleteBusyMessage => tr('Sinkron masih berjalan. Coba lagi sebentar.',
     'A sync is still running. Try again in a moment.');
 String get deleteUnknownMessage => tr(

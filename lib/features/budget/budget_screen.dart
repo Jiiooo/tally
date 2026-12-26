@@ -13,6 +13,7 @@ import '../../data/models.dart';
 import 'budget_section.dart';
 import 'budget_sheet.dart';
 import '../../core/language.dart';
+import '../../sync/errors.dart';
 
 /// [ledger] diteruskan: rute baru tidak melihat provider milik layar utama.
 Future<void> openBudgets(BuildContext context, LedgerController ledger) =>
@@ -44,7 +45,7 @@ class BudgetScreen extends StatelessWidget {
     );
     if (!ledger.loaded) {
       final error = ledger.error;
-      return error == null ? const SkeletonList() : retry(tr('Data belum termuat', "Data didn't load"), error);
+      return error == null ? const SkeletonList() : retry(tr('Data belum termuat', "Data didn't load"), relocalize(error));
     }
     if (!ledger.budgetsAvailable) {
       return retry(

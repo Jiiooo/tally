@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/language.dart';
 import '../data/budget_watch.dart';
+import '../sync/errors.dart';
 
 /// Hasil run latar terakhir. Hanya waktu, status, jumlah, dan pesan tetap.
 enum RunStatus { ok, problem, needsGmail, mismatch, needsOpen }
@@ -23,14 +24,21 @@ class LastRun {
   /// Bahasa saat [message] ditulis; catatan lama tidak punya (Indonesia).
   final AppLanguage? language;
 
+  /// [message] dalam bahasa sekarang; null bila dari bahasa lain dan tidak dikenali.
+  String? get _translated {
+    final saved = message;
+    if (saved == null || (language ?? AppLanguage.id) == appLanguage) return saved;
+    final text = relocalize(saved);
+    return text == saved ? null : text;
+  }
+
   /// Satu kalimat untuk Pengaturan.
   String get summary => switch (status) {
     RunStatus.ok => count == 0
         ? tr('Tidak ada transaksi baru', 'No new transactions')
         : tr('$count transaksi baru', plural(count, 'new transaction')),
-    RunStatus.problem => (language ?? AppLanguage.id) == appLanguage && message != null
-        ? message!
-        : tr('Gagal. Dicoba lagi nanti.', "Didn't work. Tally will try again later."),
+    RunStatus.problem =>
+      _translated ?? tr('Gagal. Dicoba lagi nanti.', "Didn't work. Tally will try again later."),
     RunStatus.needsGmail => tr('Izin Gmail perlu diperbarui', 'Gmail access needs updating'),
     RunStatus.mismatch => tr('Akun Gmail tidak cocok dengan akun Tally', "The Gmail account doesn't match your Tally account"),
     RunStatus.needsOpen => tr('Sesi habis. Buka Tally untuk memperbaruinya', 'Session ended. Open Tally to renew it'),

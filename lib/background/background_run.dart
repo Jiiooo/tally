@@ -229,7 +229,7 @@ class BackgroundRun {
     if (result.needsAuth) {
       await _record(
         userId,
-        LastRun(now(), RunStatus.problem, message: tr('Izin Google belum berhasil. Dicoba lagi.', "Google access didn't work. Tally will try again.")),
+        LastRun(now(), RunStatus.problem, message: backgroundAuthMessage),
       );
       return false;
     }

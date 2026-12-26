@@ -8,7 +8,6 @@ import 'package:googleapis_auth/googleapis_auth.dart' show AccessDeniedException
 import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthRetryableFetchException, PostgrestException;
-import '../auth/account_deletion.dart';
 import '../core/language.dart';
 
 bool isAuthError(Object e) =>
@@ -66,6 +65,14 @@ String get partlySavedMessage => tr('Sebagian email belum tersimpan dan akan dic
 String get gmailNotChangedMessage =>
     tr('Akun Gmail belum diganti.', "The Gmail account wasn't changed.");
 
+String get accountDeletedMessage =>
+    tr('Akun dan data Anda sudah dihapus.', 'Your account and data have been deleted.');
+String get accountGoneMessage => tr('Akun ini sudah dihapus. Data di HP ini dibersihkan.',
+    'This account was already deleted. Data on this phone has been cleared.');
+
+String get backgroundAuthMessage => tr('Izin Google belum berhasil. Dicoba lagi.',
+    "Google access didn't work. Tally will try again.");
+
 String get _offlineMessage => tr('Tidak bisa terhubung. Periksa internet, lalu coba lagi.',
     "Can't connect. Check your internet, then try again.");
 String get _authMessage => tr('Izin Google belum berhasil. Coba lagi dan izinkan akses.',
@@ -97,6 +104,7 @@ String relocalize(String message) {
     () => _unknownMessage,
     () => accountDeletedMessage,
     () => accountGoneMessage,
+    () => backgroundAuthMessage,
   ]) {
     appLanguage = other;
     final old = text();
