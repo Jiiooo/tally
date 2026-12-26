@@ -146,12 +146,12 @@ class LedgerController extends ChangeNotifier {
       billsAvailable = billsAvailable || bl != null;
       _all = t;
       // "Lainnya" selalu terakhir, juga sesudah ada kategori buatan sendiri.
-      categories = [
+      categories = markBuiltInTwins([
         for (final x in c)
           if (!x.isFallback) x,
         for (final x in c)
           if (x.isFallback) x,
-      ];
+      ]);
       failures = f;
       loaded = true;
       error = null;
@@ -288,8 +288,8 @@ class LedgerController extends ChangeNotifier {
       id = created;
       // Langsung tampil, juga bila muat ulang gagal.
       final at = categories.indexWhere((c) => c.isFallback);
-      categories = [...categories]..insert(at < 0 ? categories.length : at,
-          Category(id: created, name: name.trim(), icon: icon, color: color));
+      categories = markBuiltInTwins([...categories]..insert(at < 0 ? categories.length : at,
+          Category(id: created, name: name.trim(), icon: icon, color: color)));
     }, _categoryError);
     return (error: error, id: id);
   }
@@ -314,10 +314,10 @@ class LedgerController extends ChangeNotifier {
         await repository.deleteCategory(id, moveTo);
         // Diterapkan juga di sini: bila muat ulang gagal, yang sudah hilang tidak
         // tetap bisa dipilih.
-        categories = [
+        categories = markBuiltInTwins([
           for (final c in categories)
             if (c.id != id) c
-        ];
+        ]);
         budgets = {...budgets}..remove(id);
         _all = [
           for (final t in _all)
@@ -466,7 +466,7 @@ class LedgerController extends ChangeNotifier {
   Future<ImportPlan> previewImport(ParsedCsv parsed) => _queued(() async {
         await flushDeletes();
         final (t, c) = await (repository.transactions(), repository.categories()).wait;
-        return planImport(parsed, t, c);
+        return planImport(parsed, t, markBuiltInTwins(c));
       });
 
   /// Menulis dan memuat ulang sekali. Duplikat dinilai ulang di sini, jadi
@@ -479,9 +479,9 @@ class LedgerController extends ChangeNotifier {
         try {
           await flushDeletes();
           final (t, c) = await (repository.transactions(), repository.categories()).wait;
-          final plan = planImport(parsed, t, c);
+          final plan = planImport(parsed, t, markBuiltInTwins(c));
           total = plan.rows.length;
-          final all = [...c];
+          final all = markBuiltInTwins(c);
           for (final name in plan.newCategories) {
             _checkAlive();
             const icon = 'more_horiz';

@@ -113,9 +113,12 @@ Uint8List buildCsv(List<Txn> rows, List<Category> categories) {
   // Label yang kembar dengan kategori lain ditulis sebagai nama tersimpan, agar
   // impor mengembalikannya ke kategori yang benar.
   final stored = {for (final c in categories) c.name.trim().toLowerCase()};
+  // plainLabel: pembeda "(built-in)" tidak pernah masuk berkas.
   final names = {
     for (final c in categories)
-      c.id: c.label != c.name && stored.contains(c.label.toLowerCase()) ? c.name : c.label,
+      c.id: c.plainLabel != c.name && stored.contains(c.plainLabel.toLowerCase())
+          ? c.name
+          : c.plainLabel,
   };
   final date = DateFormat('yyyy-MM-dd'), clock = DateFormat('HH:mm');
   final out = StringBuffer('\uFEFF${csvHeader.join(',')}\r\n');

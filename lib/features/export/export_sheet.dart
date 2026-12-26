@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:tally_files/tally_files.dart';
 
 import '../../core/wib.dart';
+import '../../data/models.dart';
 import '../../data/csv_export.dart';
 import '../../data/ledger_repository.dart';
 import '../../data/top_up.dart';
@@ -68,7 +69,7 @@ class _ExportSheetState extends State<_ExportSheet> {
     String? message;
     try {
       final all = await widget.repository.transactions();
-      final categories = await widget.repository.categories();
+      final categories = markBuiltInTwins(await widget.repository.categories());
       if (!_open) return;
       final now = widget.now();
       // Top-up dihitung pada seluruh riwayat, baru disaring per periode.

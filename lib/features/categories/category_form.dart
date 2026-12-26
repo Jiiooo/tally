@@ -49,7 +49,7 @@ class CategoryForm extends StatefulWidget {
 
 class _CategoryFormState extends State<CategoryForm> {
   /// Isian awal ubah: label yang terlihat, bukan selalu nama tersimpan.
-  late String _prefill = widget.category?.label ?? '';
+  late String _prefill = widget.category?.plainLabel ?? '';
   late final _name = TextEditingController(text: _prefill);
   late String _icon = widget.category?.icon ?? 'more_horiz';
   late String _color = widget.category?.color ?? categorySwatches.first.hex;

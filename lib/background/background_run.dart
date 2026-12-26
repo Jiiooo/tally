@@ -289,7 +289,11 @@ class BackgroundRun {
       ledger.categories(),
       ledger.parseFailures(),
     ).wait;
-    return (transactions: applyTopUps(transactions), categories: categories, failures: failures);
+    return (
+      transactions: applyTopUps(transactions),
+      categories: markBuiltInTwins(categories),
+      failures: failures,
+    );
   }
 
   Future<bool> _stillMine(String userId) async =>

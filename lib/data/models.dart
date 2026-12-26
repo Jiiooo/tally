@@ -134,7 +134,12 @@ const systemCategoryNames = <String, ({String id, String en})>{
 
 class Category {
   const Category(
-      {required this.id, required this.name, this.icon, this.color, this.systemKey});
+      {required this.id,
+      required this.name,
+      this.icon,
+      this.color,
+      this.systemKey,
+      this.builtInTwin = false});
 
   factory Category.fromRow(Map<String, dynamic> r) => Category(
         id: r['id'] as String,
@@ -154,6 +159,10 @@ class Category {
   /// Terisi untuk kategori bawaan (lihat categorizer.dart).
   final String? systemKey;
 
+  /// Ada kategori lain yang namanya sama dengan label Inggris kategori bawaan
+  /// ini; diisi [markBuiltInTwins], tidak disimpan di database.
+  final bool builtInTwin;
+
   bool get isFallback => systemKey == fallbackKey;
 
   /// Nama Inggris bila ini kategori bawaan yang belum diganti namanya. Database
@@ -164,10 +173,36 @@ class Category {
   }
 
   /// Nama untuk ditampilkan.
-  String get label => isEnglish ? defaultEnglishName ?? name : name;
+  String get label =>
+      isEnglish && builtInTwin && defaultEnglishName != null ? '$plainLabel (built-in)' : plainLabel;
+
+  /// [label] tanpa pembeda kembar, untuk isian form.
+  String get plainLabel => isEnglish ? defaultEnglishName ?? name : name;
 
   /// Semua nama yang menunjuk kategori ini, di bahasa mana pun.
   List<String> get allNames => [name, ?defaultEnglishName];
+}
+
+/// Menandai kategori bawaan yang label Inggrisnya kembar dengan nama kategori
+/// lain di [categories]. Dipanggil di setiap tempat daftar kategori dimuat.
+List<Category> markBuiltInTwins(List<Category> categories) {
+  String fold(String s) => s.trim().toLowerCase();
+  bool twin(Category c) {
+    final english = c.defaultEnglishName;
+    return english != null &&
+        categories.any((o) => o.id != c.id && fold(o.name) == fold(english));
+  }
+
+  return [
+    for (final c in categories)
+      Category(
+          id: c.id,
+          name: c.name,
+          icon: c.icon,
+          color: c.color,
+          systemKey: c.systemKey,
+          builtInTwin: twin(c)),
+  ];
 }
 
 /// Kategori bawaan dengan kunci [key], null bila sudah dihapus.
