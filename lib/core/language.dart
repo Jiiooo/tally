@@ -1,5 +1,3 @@
-import 'package:shared_preferences/shared_preferences.dart';
-
 /// Bahasa aplikasi. Indonesia bawaan: pengguna lama tidak melihat perubahan.
 enum AppLanguage { id, en }
 
@@ -41,11 +39,3 @@ String ordinal(int n) {
 String get dateLocale => isEnglish ? 'en' : 'id_ID';
 
 AppLanguage parseLanguage(String? name) => AppLanguage.values.asNameMap()[name] ?? AppLanguage.id;
-
-/// Baca pilihan tersimpan dari disk. Untuk isolate latar, yang tidak tahu
-/// pilihan diganti di aplikasi.
-Future<void> loadSavedLanguage() async {
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.reload();
-  appLanguage = parseLanguage(prefs.getString(languageKey));
-}

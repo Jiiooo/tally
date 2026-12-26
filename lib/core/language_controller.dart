@@ -4,6 +4,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'language.dart';
 
+/// Baca pilihan tersimpan dari disk. Untuk isolate latar, yang tidak tahu
+/// pilihan diganti di aplikasi.
+Future<void> loadSavedLanguage() async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.reload();
+  appLanguage = parseLanguage(prefs.getString(languageKey));
+}
+
 /// Pilihan bahasa, disimpan di perangkat. Default: Indonesia.
 class LanguageController extends ChangeNotifier {
   LanguageController._(this._prefs);

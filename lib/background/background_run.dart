@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show Session;
 import '../auth/session_store.dart';
 import '../core/category_style.dart';
 import '../core/language.dart';
+import '../core/language_controller.dart';
 import '../core/wib.dart';
 import '../data/bill_watch.dart';
 import '../data/bills.dart';
