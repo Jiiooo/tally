@@ -8,6 +8,7 @@
 
 **Your spending, logged by itself: an Android app that turns bank notification emails in Gmail into an expense log, parsed on your phone.**
 
+[![CI](https://github.com/Jiiooo/tally/actions/workflows/ci.yml/badge.svg)](https://github.com/Jiiooo/tally/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Jiiooo/tally-site?logo=android&logoColor=white&label=APK&color=3DDC84)](https://jiiooo.github.io/tally-site/unduh.html)
 ![Android 7+](https://img.shields.io/badge/Android-7%2B%20(64--bit)-3DDC84?logo=android&logoColor=white)
 ![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter&logoColor=white)
