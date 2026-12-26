@@ -9,15 +9,20 @@ import '../../data/csv_import.dart';
 import '../../data/ledger_controller.dart';
 import '../../sync/errors.dart';
 import '../../sync/sync_controller.dart';
+import '../../core/language.dart';
 
 /// Isi berkas pilihan pengguna; null bila dibatalkan. Diganti palsu di tes.
 typedef OpenFile = Future<Uint8List?> Function();
 
-const importWaitMessage = 'Tunggu sinkron selesai dulu, supaya tidak ada transaksi ganda.';
-const importNeverReadMessage =
-    'Tally belum pernah membaca Gmail-mu. Sinkronkan dulu supaya tidak ada transaksi ganda.';
-const importAllPresentMessage = 'Semua transaksi di berkas ini sudah ada di Tally.';
-const _signedOutMessage = 'Akunmu sudah keluar. Tidak ada yang diubah lagi.';
+String get importWaitMessage => tr('Tunggu sinkron selesai dulu, supaya tidak ada transaksi ganda.',
+    'Wait for the sync to finish first, to avoid duplicate transactions.');
+String get importNeverReadMessage => tr(
+    'Tally belum pernah membaca Gmail-mu. Sinkronkan dulu supaya tidak ada transaksi ganda.',
+    "Tally hasn't read your Gmail yet. Sync first to avoid duplicate transactions.");
+String get importAllPresentMessage => tr('Semua transaksi di berkas ini sudah ada di Tally.',
+    'Every transaction in this file is already in Tally.');
+String get _signedOutMessage => tr('Akunmu sudah keluar. Tidak ada yang diubah lagi.',
+    'You signed out. Nothing else was changed.');
 
 /// Lembar impor: pemilih berkas langsung terbuka. Tanpa geser untuk menutup:
 /// seretan melewati [PopScope], padahal selagi menyimpan lembar harus tetap ada.
@@ -31,7 +36,7 @@ Future<void> openImport(
   isScrollControlled: true,
   useSafeArea: true,
   enableDrag: false,
-  barrierLabel: 'Tutup',
+  barrierLabel: tr('Tutup', 'Close'),
   builder: (_) => _ImportSheet(ledger: ledger, sync: sync, open: open),
 );
 
@@ -140,10 +145,10 @@ class _ImportSheetState extends State<_ImportSheet> {
       return _show(
         _Step.message,
         message: switch (e.code) {
-          'busy' => 'Pemilih berkas masih terbuka. Selesaikan dulu.',
-          'no_picker' => 'HP ini tidak punya aplikasi untuk memilih berkas.',
+          'busy' => tr('Pemilih berkas masih terbuka. Selesaikan dulu.', 'The file picker is still open. Finish there first.'),
+          'no_picker' => tr('HP ini tidak punya aplikasi untuk memilih berkas.', 'This phone has no app for choosing files.'),
           'too_large' => fileTooLargeMessage,
-          _ => 'Berkas gagal dibaca. Coba lagi, atau pindahkan berkasnya ke folder Unduhan.',
+          _ => tr('Berkas gagal dibaca. Coba lagi, atau pindahkan berkasnya ke folder Unduhan.', "Couldn't read the file. Try again, or move it to the Downloads folder."),
         },
       );
     } catch (e) {
@@ -225,8 +230,9 @@ class _ImportSheetState extends State<_ImportSheet> {
     _added = result.left;
     _undone += before - result.left.length;
     if (result.error != null) return _show(_Step.done, message: result.error, retry: _undo);
-    final kept = (_plan?.newCategories.isNotEmpty ?? false) ? ' Kategori baru tetap ada.' : '';
-    _show(_Step.message, message: 'Impor dibatalkan. $_undone transaksi dihapus lagi.$kept');
+    final kept = (_plan?.newCategories.isNotEmpty ?? false) ? tr(' Kategori baru tetap ada.', ' New categories are kept.') : '';
+    _show(_Step.message, message: tr('Impor dibatalkan. $_undone transaksi dihapus lagi.$kept',
+        'Import undone. ${plural(_undone, 'transaction')} removed.$kept'));
   }
 
   @override
@@ -269,68 +275,73 @@ class _ImportSheetState extends State<_ImportSheet> {
 
     final plan = _plan;
     final body = switch (_step) {
-      _Step.reading => [progress('Membaca berkas…'), secondary('Batal', close)],
-      _Step.waiting => [progress(importWaitMessage), secondary('Batal', close)],
+      _Step.reading => [progress(tr('Membaca berkas…', 'Reading file…')), secondary(tr('Batal', 'Cancel'), close)],
+      _Step.waiting => [progress(importWaitMessage), secondary(tr('Batal', 'Cancel'), close)],
       _Step.neverRead => [
         headline(importNeverReadMessage),
-        primary('Lanjut tanpa sinkron', () {
+        primary(tr('Lanjut tanpa sinkron', 'Continue without sync'), () {
           final resume = _retry!;
           _skipHistory = true;
           _show(_Step.reading);
           resume();
         }),
-        secondary('Batal', close),
+        secondary(tr('Batal', 'Cancel'), close),
       ],
-      _Step.saving => [progress('Menyimpan transaksi…')],
-      _Step.undoing => [progress('Menghapus yang baru ditambahkan…')],
+      _Step.saving => [progress(tr('Menyimpan transaksi…', 'Saving transactions…'))],
+      _Step.undoing => [progress(tr('Menghapus yang baru ditambahkan…', 'Removing what was just added…'))],
       _Step.message => [
         headline(_message!),
         if (_retry case final retry?) ...[
-          primary('Coba lagi', retry),
-          secondary('Batal', close),
+          primary(tr('Coba lagi', 'Try again'), retry),
+          secondary(tr('Batal', 'Cancel'), close),
         ] else
-          primary('Selesai', close),
+          primary(tr('Selesai', 'Done'), close),
       ],
       _Step.done => [
-        headline(_message ?? '${_added.length} transaksi ditambahkan'),
+        headline(_message ?? tr('${_added.length} transaksi ditambahkan',
+            '${plural(_added.length, 'transaction')} added')),
         if (_retry case final retry?) ...[
-          primary('Coba lagi', retry),
-          secondary('Selesai', close),
+          primary(tr('Coba lagi', 'Try again'), retry),
+          secondary(tr('Selesai', 'Done'), close),
         ] else
-          primary('Selesai', close),
-        if (_retry != _undo) secondary('Batalkan impor', _undo),
+          primary(tr('Selesai', 'Done'), close),
+        if (_retry != _undo) secondary(tr('Batalkan impor', 'Undo import'), _undo),
       ],
       _Step.preview => [
         headline(
           plan!.rows.isNotEmpty
-              ? '${plan.rows.length} transaksi akan ditambahkan'
+              ? tr('${plan.rows.length} transaksi akan ditambahkan',
+                  '${plural(plan.rows.length, 'transaction')} will be added')
               : plan.unreadable == 0
               ? importAllPresentMessage
-              : 'Tidak ada transaksi yang bisa ditambahkan.',
+              : tr('Tidak ada transaksi yang bisa ditambahkan.', 'No transactions can be added.'),
         ),
         const SizedBox(height: 8),
         if (plan.rows.isNotEmpty) ...[
           Text(
             plan.first == plan.last || Fmt.date(plan.first!) == Fmt.date(plan.last!)
-                ? 'Tanggal ${Fmt.date(plan.first!)}'
-                : 'Dari ${Fmt.date(plan.first!)} sampai ${Fmt.date(plan.last!)}',
+                ? tr('Tanggal ${Fmt.date(plan.first!)}', 'Dated ${Fmt.date(plan.first!)}')
+                : tr('Dari ${Fmt.date(plan.first!)} sampai ${Fmt.date(plan.last!)}',
+                    'From ${Fmt.date(plan.first!)} to ${Fmt.date(plan.last!)}'),
             style: muted,
           ),
         ],
         // Sudah dikatakan di kalimat utama bila semuanya sudah ada.
         if (plan.present > 0 && (plan.rows.isNotEmpty || plan.unreadable > 0))
-          Text('${plan.present} sudah ada di Tally, dilewati', style: muted),
+          Text(tr('${plan.present} sudah ada di Tally, dilewati', '${plan.present} already in Tally, skipped'), style: muted),
         if (plan.unreadable > 0)
-          Text('${plan.unreadable} baris tidak terbaca, dilewati', style: attention),
+          Text(tr('${plan.unreadable} baris tidak terbaca, dilewati',
+              '${plural(plan.unreadable, 'unreadable row')} skipped'), style: attention),
         if (plan.newCategories.isNotEmpty)
-          Text('Kategori baru: ${plan.newCategories.join(', ')}', style: muted),
+          Text(tr('Kategori baru: ${plan.newCategories.join(', ')}',
+              'New categories: ${plan.newCategories.join(', ')}'), style: muted),
         if (plan.categoriesFull)
-          Text('Kategori sudah penuh, sisanya masuk Lainnya', style: attention),
+          Text(tr('Kategori sudah penuh, sisanya masuk Lainnya', 'Categories are full, the rest go to Other'), style: attention),
         if (plan.rows.isNotEmpty) ...[
-          primary('Tambahkan', _save),
-          secondary('Batal', close),
+          primary(tr('Tambahkan', 'Add'), _save),
+          secondary(tr('Batal', 'Cancel'), close),
         ] else
-          primary('Selesai', close),
+          primary(tr('Selesai', 'Done'), close),
       ],
     };
 
@@ -346,7 +357,7 @@ class _ImportSheetState extends State<_ImportSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Semantics(header: true, child: Text('Impor dari CSV', style: theme.textTheme.labelLarge)),
+              Semantics(header: true, child: Text(tr('Impor dari CSV', 'Import from CSV'), style: theme.textTheme.labelLarge)),
               const SizedBox(height: 12),
               ...body,
             ],

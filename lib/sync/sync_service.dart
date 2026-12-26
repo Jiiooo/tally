@@ -83,7 +83,7 @@ class SyncService {
       final gmail = await client.emailAddress();
       final mine = normalizeEmail(userEmail), theirs = normalizeEmail(gmail);
       if (mine.isEmpty || theirs.isEmpty) {
-        return result(error: 'Akun tidak bisa diverifikasi. Keluar, lalu masuk lagi.');
+        return result(error: accountUnverifiedMessage);
       }
       if (mine != theirs) return result(mismatch: gmail);
 
@@ -129,8 +129,7 @@ class SyncService {
       await recategorize(repository);
       if (messageError != null) {
         return result(
-            error: 'Sebagian email belum tersimpan dan akan dicoba lagi. '
-                '${describeError(messageError!)}');
+            error: '$partlySavedMessage ${describeError(messageError!)}');
       }
       return result();
     } catch (e) {

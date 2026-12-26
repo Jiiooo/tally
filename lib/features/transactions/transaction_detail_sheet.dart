@@ -12,6 +12,7 @@ import '../../data/models.dart';
 import '../../parsers/bank_parser.dart';
 import '../categories/category_form.dart';
 import 'transaction_tile.dart';
+import '../../core/language.dart';
 
 Future<void> showTransactionDetail(BuildContext context, LedgerController ledger, Txn txn) =>
     Navigator.of(context).push<void>(HeroSheetRoute(
@@ -74,14 +75,15 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Hapus transaksi ini?'),
-        content: Text('${t.title}, ${Fmt.rupiah(t.amount)}, akan dihapus dari catatanmu.'),
+        title: Text(tr('Hapus transaksi ini?', 'Delete this transaction?')),
+        content: Text(tr('${t.title}, ${Fmt.rupiah(t.amount)}, akan dihapus dari catatanmu.',
+            '${t.title}, ${Fmt.rupiah(t.amount)}, will be removed from your records.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Batal', 'Cancel'))),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Hapus'),
+            child: Text(tr('Hapus', 'Delete')),
           ),
         ],
       ),
@@ -93,11 +95,11 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
     final done = ledger.deleteLater(t.id);
     messenger.hideCurrentSnackBar();
     final bar = messenger.showSnackBar(SnackBar(
-      content: const Text('Transaksi dihapus'),
+      content: Text(tr('Transaksi dihapus', 'Transaction deleted')),
       duration: LedgerController.undoWindow,
       // Tanpa ini snackbar beraksi tidak pernah hilang sendiri.
       persist: false,
-      action: SnackBarAction(label: 'Urungkan', onPressed: () => ledger.undoDelete(t.id)),
+      action: SnackBarAction(label: tr('Urungkan', 'Undo'), onPressed: () => ledger.undoDelete(t.id)),
     ));
     final error = await done;
     if (error != null) {
@@ -114,12 +116,12 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
     final category = widget.ledger.category(_categoryId);
     final merchant = t.merchant?.trim() ?? '';
     final facts = [
-      ('Waktu', '${Fmt.date(t.occurredAt)}, ${t.occurredAt.clock}'),
-      (t.bank.isBank ? 'Bank' : 'Sumber dana', '${t.bank.label} · ${t.type.label}'),
-      if (t.fee > 0) ('Biaya (sudah termasuk)', Fmt.rupiah(t.fee)),
-      if (t.foreignAmount != null) ('Nominal asing', t.foreignAmount!),
-      if (t.referenceNo != null) ('No. referensi', t.referenceNo!),
-      ('Sumber', t.manual ? 'Dicatat manual' : 'Email bank'),
+      (tr('Waktu', 'Time'), '${Fmt.date(t.occurredAt)}, ${t.occurredAt.clock}'),
+      (t.bank.isBank ? tr('Bank', 'Bank') : tr('Sumber dana', 'Paid with'), '${t.bank.label} · ${t.type.label}'),
+      if (t.fee > 0) (tr('Biaya (sudah termasuk)', 'Fee (included)'), Fmt.rupiah(t.fee)),
+      if (t.foreignAmount != null) (tr('Nominal asing', 'Foreign amount'), t.foreignAmount!),
+      if (t.referenceNo != null) (tr('No. referensi', 'Reference no.'), t.referenceNo!),
+      (tr('Sumber', 'Source'), t.manual ? tr('Dicatat manual', 'Added manually') : tr('Email bank', 'Bank email')),
     ];
     final card = bankCardColors(t.bank, theme.brightness);
     final onCard = theme.textTheme.bodyMedium?.copyWith(color: card.ink);
@@ -173,7 +175,7 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                   style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
             ),
           const Divider(height: 32),
-          Text('Kategori', style: theme.textTheme.titleMedium),
+          Text(tr('Kategori', 'Category'), style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
           CategoryPicker(
             categories: widget.ledger.categories,
@@ -190,10 +192,12 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
               controlAffinity: ListTileControlAffinity.leading,
               value: _rule && canBeRule(merchant),
               onChanged: canBeRule(merchant) ? (v) => setState(() => _rule = v!) : null,
-              title: Text('Selalu kategorikan $merchant sebagai ${category.name}'),
+              title: Text(tr('Selalu kategorikan $merchant sebagai ${category.name}',
+                        'Always put $merchant in ${category.name}')),
               subtitle: Text(canBeRule(merchant)
-                  ? 'Berlaku juga untuk transaksi lama yang kategorinya belum kamu ubah.'
-                  : 'Nama terlalu pendek untuk dijadikan aturan (minimal $minRuleLength karakter).'),
+                  ? tr('Berlaku juga untuk transaksi lama yang kategorinya belum kamu ubah.', "Also applies to older transactions whose category you haven't changed.")
+                  : tr('Nama terlalu pendek untuk dijadikan aturan (minimal $minRuleLength karakter).',
+                            'The name is too short to make a rule (at least $minRuleLength characters).')),
             ),
           const SizedBox(height: 16),
           TextField(
@@ -202,15 +206,15 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
             minLines: 1,
             maxLines: 3,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Catatan'),
+            decoration: InputDecoration(labelText: tr('Catatan', 'Note')),
           ),
           if (t.direction == Direction.out)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _internal,
               onChanged: (v) => setState(() => _internal = v),
-              title: const Text('Transfer ke rekening sendiri'),
-              subtitle: const Text('Tidak dihitung sebagai pengeluaran.'),
+              title: Text(tr('Transfer ke rekening sendiri', 'Transfer to your own account')),
+              subtitle: Text(tr('Tidak dihitung sebagai pengeluaran.', 'Not counted as spending.')),
             ),
           if (_error case final error?) ...[
             const SizedBox(height: 8),
@@ -220,7 +224,7 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
           PressableScale(
             child: FilledButton(
               onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
+              child: Text(_saving ? tr('Menyimpan…', 'Saving…') : tr('Simpan', 'Save')),
             ),
           ),
           // Transaksi dari email tidak bisa dihapus.
@@ -231,7 +235,7 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
                   foregroundColor: cs.error, minimumSize: const Size.fromHeight(48)),
               onPressed: _saving ? null : _delete,
               icon: const Icon(Icons.delete_outline),
-              label: const Text('Hapus transaksi'),
+              label: Text(tr('Hapus transaksi', 'Delete transaction')),
             ),
           ],
         ],

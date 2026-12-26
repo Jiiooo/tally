@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/update/update_controller.dart';
 import '../../core/update/update_info.dart';
 import '../dashboard/update_card.dart';
+import '../../core/language.dart';
 
 /// Versi terpasang, periksa versi baru, dan kebijakan privasi.
 class AboutSection extends StatefulWidget {
@@ -34,7 +35,7 @@ class _AboutSectionState extends State<AboutSection> {
   Future<void> _privacy(UpdateController c) async {
     final messenger = ScaffoldMessenger.of(context);
     if (await c.open(privacyUrl)) return;
-    messenger.showSnackBar(const SnackBar(content: Text('Halamannya tidak bisa dibuka.')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('Halamannya tidak bisa dibuka.', "Couldn't open the page."))));
   }
 
   @override
@@ -43,16 +44,16 @@ class _AboutSectionState extends State<AboutSection> {
     final theme = Theme.of(context);
     final newer = c.newer;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Semantics(header: true, child: Text('Tentang Tally', style: theme.textTheme.titleLarge)),
+      Semantics(header: true, child: Text(tr('Tentang Tally', 'About Tally'), style: theme.textTheme.titleLarge)),
       if (c.installed != null) ...[
         const SizedBox(height: 8),
-        Text('Versi ${c.installed!.name}'),
+        Text(tr('Versi ${c.installed!.name}', 'Version ${c.installed!.name}')),
       ],
       const SizedBox(height: 12),
       OutlinedButton(
         style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
         onPressed: _checking ? null : () => _check(c),
-        child: Text(_checking ? 'Memeriksa…' : 'Periksa versi baru',
+        child: Text(_checking ? tr('Memeriksa…', 'Checking…') : tr('Periksa versi baru', 'Check for updates'),
             textAlign: TextAlign.center),
       ),
       if (_answer != null) ...[
@@ -61,8 +62,8 @@ class _AboutSectionState extends State<AboutSection> {
           liveRegion: true,
           child: switch (_answer!) {
             UpdateAnswer.available when newer != null => UpdateBody(controller: c, info: newer),
-            UpdateAnswer.failed => const Text('Belum bisa memeriksa. Periksa internetmu.'),
-            _ => const Text('Sudah versi terbaru'),
+            UpdateAnswer.failed => Text(tr('Belum bisa memeriksa. Periksa internetmu.', "Couldn't check. Check your internet.")),
+            _ => Text(tr('Sudah versi terbaru', "You're on the latest version")),
           },
         ),
       ],
@@ -70,7 +71,7 @@ class _AboutSectionState extends State<AboutSection> {
       TextButton(
         style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
         onPressed: () => _privacy(c),
-        child: const Text('Kebijakan privasi', textAlign: TextAlign.center),
+        child: Text(tr('Kebijakan privasi', 'Privacy policy'), textAlign: TextAlign.center),
       ),
     ]);
   }

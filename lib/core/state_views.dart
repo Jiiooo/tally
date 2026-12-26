@@ -1,3 +1,4 @@
+import '../sync/errors.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import '../sync/sync_service.dart';
 import 'empty_state.dart';
 import 'motion.dart';
 import 'tally_refresh.dart';
+import 'language.dart';
 
 /// Memuat (garis, kartu status, skeleton), gagal (pesan + coba lagi), atau isi. Data lama tetap
 /// tampil bila muat ulang gagal.
@@ -26,12 +28,12 @@ class LedgerBody extends StatelessWidget {
           ? _FirstLoad(onRetry: ledger.load)
           : EmptyState(
               icon: Icons.cloud_off_outlined,
-              title: 'Data belum termuat',
+              title: tr('Data belum termuat', "Data didn't load"),
               message: error,
               action: FilledButton.tonal(
                   style: FilledButton.styleFrom(minimumSize: const Size(160, 48)),
                   onPressed: ledger.load,
-                  child: const Text('Coba lagi')),
+                  child: Text(tr('Coba lagi', 'Try again'))),
             );
     }
     final content = TallyRefresh(
@@ -47,8 +49,8 @@ class LedgerBody extends StatelessWidget {
       Material(
         color: cs.secondaryContainer,
         child: ListTile(
-          title: Text('Belum diperbarui. $error', style: TextStyle(color: cs.onSecondaryContainer)),
-          trailing: TextButton(onPressed: ledger.load, child: const Text('Coba lagi')),
+          title: Text(tr('Belum diperbarui. ${relocalize(error)}', 'Not up to date. ${relocalize(error)}'), style: TextStyle(color: cs.onSecondaryContainer)),
+          trailing: TextButton(onPressed: ledger.load, child: Text(tr('Coba lagi', 'Try again'))),
         ),
       ),
       Expanded(child: content),
@@ -59,12 +61,12 @@ class LedgerBody extends StatelessWidget {
 /// Keadaan kosong yang tahu sinkron pertama: selagi email masih dibaca, [idle]
 /// diganti keterangan "sedang bekerja".
 class SyncAwareEmpty extends StatelessWidget {
-  const SyncAwareEmpty({super.key, required this.idle, this.arriving = 'Transaksimu'});
+  const SyncAwareEmpty({super.key, required this.idle, this.arriving});
 
   final Widget idle;
 
   /// Yang akan muncul di layar ini setelah sinkron selesai.
-  final String arriving;
+  final String? arriving;
 
   @override
   Widget build(BuildContext context) {
@@ -76,9 +78,11 @@ class SyncAwareEmpty extends StatelessWidget {
     return EmptyState(
       icon: Icons.mail_outline_rounded,
       working: true,
-      title: 'Sedang membaca email bank',
-      message: 'Tally membaca email ${SyncService.firstWindow.inDays} hari terakhir. '
-          '$arriving muncul di sini setelah selesai.',
+      title: tr('Sedang membaca email bank', 'Reading your bank emails'),
+      message: tr('Tally membaca email ${SyncService.firstWindow.inDays} hari terakhir. '
+'${arriving ?? 'Transaksimu'} muncul di sini setelah selesai.',
+'Tally is reading emails from the last ${SyncService.firstWindow.inDays} days. '
+'${arriving ?? 'Your transactions'} will appear here when it finishes.'),
     );
   }
 }
@@ -100,10 +104,10 @@ class _FirstLoadState extends State<_FirstLoad> {
   int _stage = 0;
   Timer? _timer;
 
-  static const _messages = [
-    'Memuat data…',
-    'Koneksinya lambat. Masih memuat…',
-    'Belum berhasil juga. Periksa internetmu.',
+  static List<String> get _messages => [
+    tr('Memuat data…', 'Loading data…'),
+    tr('Koneksinya lambat. Masih memuat…', 'Slow connection. Still loading…'),
+    tr('Belum berhasil juga. Periksa internetmu.', 'Still not working. Check your internet.'),
   ];
 
   @override
@@ -177,7 +181,7 @@ class _FirstLoadState extends State<_FirstLoad> {
           FilledButton.tonal(
               style: FilledButton.styleFrom(minimumSize: const Size(160, 48)),
               onPressed: _retry,
-              child: const Text('Coba lagi')),
+              child: Text(tr('Coba lagi', 'Try again'))),
         ],
       ]),
     );
@@ -257,6 +261,6 @@ class _SkeletonListState extends State<SkeletonList> with SingleTickerProviderSt
       ],
     );
     // Sesudah ada kartu, teksnya yang dibacakan.
-    return Semantics(label: status == null ? 'Memuat data' : null, child: list);
+    return Semantics(label: status == null ? tr('Memuat data', 'Loading data') : null, child: list);
   }
 }

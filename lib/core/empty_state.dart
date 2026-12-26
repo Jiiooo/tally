@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'motion.dart';
 import 'tally_logo.dart';
+import 'language.dart';
 
 class EmptyState extends StatelessWidget {
   const EmptyState(
@@ -90,7 +91,7 @@ class _WorkingTallyState extends State<WorkingTally> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'Sedang memuat',
+        label: tr('Sedang memuat', 'Loading'),
         child: AnimatedBuilder(
           animation: _c,
           builder: (context, _) => TallyLogo(size: 48, progress: _c.value),

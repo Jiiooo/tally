@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/formatters.dart';
 import '../../core/motion.dart';
+import '../../core/language.dart';
 
 /// Batang pengeluaran harian yang tumbuh bertahap. Ketuk/geser untuk nominalnya.
 class DailyBars extends StatefulWidget {
@@ -73,10 +74,12 @@ class _DailyBarsState extends State<DailyBars> with SingleTickerProviderStateMix
     final max = values[peak];
     final picked = _selected;
     final summary = picked != null
-        ? 'Tanggal ${picked + 1}: ${Fmt.rupiah(values[picked])}'
+        ? tr('Tanggal ${picked + 1}: ${Fmt.rupiah(values[picked])}',
+            'The ${ordinal(picked + 1)}: ${Fmt.rupiah(values[picked])}')
         : max <= 0
-            ? 'Belum ada pengeluaran bulan ini.'
-            : 'Tertinggi ${Fmt.rupiah(max)} pada tanggal ${peak + 1}.';
+            ? tr('Belum ada pengeluaran bulan ini.', 'No spending yet this month.')
+            : tr('Tertinggi ${Fmt.rupiah(max)} pada tanggal ${peak + 1}.',
+            'Highest was ${Fmt.rupiah(max)} on the ${ordinal(peak + 1)}.');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(summary, style: label),
       const SizedBox(height: 12),

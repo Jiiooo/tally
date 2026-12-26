@@ -9,6 +9,7 @@ library;
 import '../core/formatters.dart';
 import '../core/limits.dart';
 import '../quick_entry/amount_parser.dart';
+import '../core/language.dart';
 
 /// Angka per kategori dari `MonthStats.categories`.
 typedef CategoryAmounts = List<({String? id, double amount})>;
@@ -95,16 +96,16 @@ String _money(int cents) => Fmt.rupiah(cents / 100);
 
 /// Baris keterangan di bawah batang anggaran.
 String budgetLine(BudgetStatus status, int days) {
-  if (status.state == BudgetState.over) return 'Lewat ${_money(-status.left)}';
+  if (status.state == BudgetState.over) return tr('Lewat ${_money(-status.left)}', 'Over by ${_money(-status.left)}');
   final perDay = dailyAllowance(status.left, days);
   return [
     if (status.state == BudgetState.nearly) ...[
-      'Hampir habis',
-      'sisa ${_money(status.left)}',
+      tr('Hampir habis', 'Almost used up'),
+      tr('sisa ${_money(status.left)}', '${_money(status.left)} left'),
     ] else
-      'Sisa ${_money(status.left)}',
-    '$days hari lagi',
-    if (perDay != null) '± ${_money(perDay)}/hari',
+      tr('Sisa ${_money(status.left)}', '${_money(status.left)} left'),
+    tr('$days hari lagi', '${plural(days, 'day')} to go'),
+    if (perDay != null) tr('± ${_money(perDay)}/hari', '± ${_money(perDay)}/day'),
   ].join(' · ');
 }
 
@@ -153,9 +154,14 @@ String budgetMonthKey(DateTime month) => '${month.year}-${month.month.toString()
 String budgetAlertMessage(List<BudgetAlert> alerts, String Function(String categoryId) name) {
   final first = alerts.first.status;
   final text = alerts.first.threshold == 100
-      ? '${name(first.categoryId)} lewat anggaran ${_money(-first.left)}'
-      : '${name(first.categoryId)} sudah ${first.percent}% dari anggaran';
-  return alerts.length == 1 ? text : '$text · +${alerts.length - 1} kategori lain';
+      ? tr('${name(first.categoryId)} lewat anggaran ${_money(-first.left)}',
+          '${name(first.categoryId)} is over budget by ${_money(-first.left)}')
+      : tr('${name(first.categoryId)} sudah ${first.percent}% dari anggaran',
+          '${name(first.categoryId)} is at ${first.percent}% of its budget');
+  final more = alerts.length - 1;
+  return more == 0
+      ? text
+      : '$text · +${tr('$more kategori lain', plural(more, 'more category', 'more categories'))}';
 }
 
 /// Isi kolom anggaran: seluruhnya harus satu nominal yang diterima pembaca

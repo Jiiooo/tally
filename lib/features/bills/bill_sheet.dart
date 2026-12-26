@@ -10,11 +10,12 @@ import '../../data/budget.dart';
 import '../../data/ledger_controller.dart';
 import '../budget/budget_section.dart' show keepAmounts;
 import 'bill_section.dart' show showUndo;
+import '../../core/language.dart';
 
 /// [view] null = tagihan baru.
 Future<void> showBillSheet(BuildContext context, LedgerController ledger, {BillView? view}) =>
     showModalBottomSheet<void>(
-      barrierLabel: 'Tutup',
+      barrierLabel: tr('Tutup', 'Close'),
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -86,7 +87,7 @@ class _BillSheetState extends State<BillSheet> {
     await _run(() async {
       final result = await widget.ledger.removeBill(bill);
       if (result.error == null && messenger.mounted) {
-        showUndo(messenger, '${bill.name} dihapus', result.undo);
+        showUndo(messenger, tr('${bill.name} dihapus', '${bill.name} deleted'), result.undo);
       }
       return result.error;
     });
@@ -122,7 +123,7 @@ class _BillSheetState extends State<BillSheet> {
           Semantics(
             header: true,
             child: Text(
-              bill == null ? 'Tambah tagihan' : bill.name,
+              bill == null ? tr('Tambah tagihan', 'Add bill') : bill.name,
               style: theme.textTheme.titleLarge,
             ),
           ),
@@ -132,7 +133,7 @@ class _BillSheetState extends State<BillSheet> {
               keepAmounts(
                 [
                   billAmountText(view),
-                  if (view.due != null) 'berikutnya ${billDate(view.due!)}',
+                  if (view.due != null) tr('berikutnya ${billDate(view.due!)}', 'next ${billDate(view.due!)}'),
                   billStatusText(view),
                 ].nonNulls.join(', '),
               ),
@@ -147,7 +148,7 @@ class _BillSheetState extends State<BillSheet> {
             textCapitalization: TextCapitalization.sentences,
             inputFormatters: [LengthLimitingTextInputFormatter(maxBillName)],
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(labelText: 'Nama'),
+            decoration: InputDecoration(labelText: tr('Nama', 'Name')),
           ),
           const SizedBox(height: 12),
           if (_manual) ...[
@@ -158,13 +159,13 @@ class _BillSheetState extends State<BillSheet> {
               inputFormatters: [ThousandsFormatter()],
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: 'Nominal',
+                labelText: tr('Nominal', 'Amount'),
                 prefixText: 'Rp ',
                 helperText: amount == null || amountText == Fmt.rupiah(amount).substring(3)
                     ? null
                     : '= ${Fmt.rupiah(amount)}',
                 errorText: amountText.isNotEmpty && amount == null
-                    ? 'Isi nominal, misalnya 150.000 atau 150rb.'
+                    ? tr('Isi nominal, misalnya 150.000 atau 150rb.', 'Enter an amount, for example 150.000 or 150rb.')
                     : null,
                 errorMaxLines: 3,
               ),
@@ -180,16 +181,16 @@ class _BillSheetState extends State<BillSheet> {
               ],
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: 'Tanggal tiap bulan',
+                labelText: tr('Tanggal tiap bulan', 'Day of the month'),
                 helperText: day != null && day >= 29
-                    ? 'Di bulan yang lebih pendek, dipakai tanggal terakhir.'
+                    ? tr('Di bulan yang lebih pendek, dipakai tanggal terakhir.', 'In shorter months, the last day is used.')
                     : null,
                 helperMaxLines: 3,
-                errorText: dayText.isNotEmpty && day == null ? 'Isi tanggal 1 sampai 31.' : null,
+                errorText: dayText.isNotEmpty && day == null ? tr('Isi tanggal 1 sampai 31.', 'Enter a day from 1 to 31.') : null,
               ),
             ),
           ] else
-            Text('Nominal dan tanggal mengikuti pembayaran terakhir.', style: muted),
+            Text(tr('Nominal dan tanggal mengikuti pembayaran terakhir.', 'Amount and date follow your latest payment.'), style: muted),
           if (_error case final error?) ...[
             const SizedBox(height: 8),
             Text(error, style: TextStyle(color: cs.error)),
@@ -200,7 +201,7 @@ class _BillSheetState extends State<BillSheet> {
               onPressed: !complete || _saving
                   ? null
                   : () => _run(() => widget.ledger.saveBill(edited())),
-              child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
+              child: Text(_saving ? tr('Menyimpan…', 'Saving…') : tr('Simpan', 'Save')),
             ),
           ),
           if (view != null && bill != null) ...[
@@ -210,7 +211,7 @@ class _BillSheetState extends State<BillSheet> {
                 style: full,
                 onPressed: _saving ? null : () => _run(() => widget.ledger.markBillPaid(bill)),
                 icon: const Icon(Icons.check_rounded),
-                label: const Text('Tandai sudah dibayar'),
+                label: Text(tr('Tandai sudah dibayar', 'Mark as paid')),
               ),
             ],
             if (view.undoTo != null) ...[
@@ -218,12 +219,12 @@ class _BillSheetState extends State<BillSheet> {
               OutlinedButton(
                 style: full,
                 onPressed: _saving ? null : () => _run(() => widget.ledger.unmarkBill(view)),
-                child: const Text('Batalkan tanda dibayar'),
+                child: Text(tr('Batalkan tanda dibayar', 'Undo paid mark')),
               ),
             ],
             if (view.undoTo != null || (view.canMark && view.state != BillState.paid)) ...[
               const SizedBox(height: 4),
-              Text('Tidak menambah pengeluaran.', textAlign: TextAlign.center, style: muted),
+              Text(tr('Tidak menambah pengeluaran.', "This doesn't add any spending."), textAlign: TextAlign.center, style: muted),
             ],
             const SizedBox(height: 8),
             TextButton.icon(
@@ -233,7 +234,7 @@ class _BillSheetState extends State<BillSheet> {
               ),
               onPressed: _saving ? null : () => _delete(bill),
               icon: const Icon(Icons.delete_outline),
-              label: const Text('Hapus'),
+              label: Text(tr('Hapus', 'Delete')),
             ),
           ],
         ],

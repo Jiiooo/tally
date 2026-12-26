@@ -6,12 +6,14 @@ import '../../background/background_state.dart';
 import '../../core/formatters.dart';
 import '../../core/wib.dart';
 import '../../sync/sync_controller.dart';
+import '../../core/language.dart';
 
 /// Kalimat pertama peringatan, dipakai juga di Pengaturan.
 String lastSuccessText(BuildContext context, DateTime? ok) {
-  if (ok == null) return 'Belum pernah berhasil sejak dinyalakan.';
+  if (ok == null) return tr('Belum pernah berhasil sejak dinyalakan.', "Hasn't succeeded since it was turned on.");
   final at = toWib(ok);
-  return 'Terakhir berhasil ${Fmt.date(at)}, ${TimeOfDay.fromDateTime(at).format(context)}.';
+  return tr('Terakhir berhasil ${Fmt.date(at)}, ${TimeOfDay.fromDateTime(at).format(context)}.',
+      'Last succeeded ${Fmt.date(at)}, ${TimeOfDay.fromDateTime(at).format(context)}.');
 }
 
 /// Sinkron otomatis macet lebih dari sehari. Tidak pernah tampil bersama
@@ -29,8 +31,10 @@ class SyncWarning extends StatelessWidget {
     final sync = killed ? null : context.watch<SyncController>();
     final summary = c.lastRun?.summary ?? '';
     final body = killed
-        ? '$first HP ini kemungkinan menghentikan Tally di latar belakang. '
-              'Izinkan Tally berjalan otomatis (auto-start).'
+        ? tr('$first HP ini kemungkinan menghentikan Tally di latar belakang. '
+'Izinkan Tally berjalan otomatis (auto-start).',
+'$first Your phone is probably stopping Tally in the background. '
+'Allow Tally to auto-start.')
         : '$first ${summary.endsWith('.') ? summary : '$summary.'}';
     final primary = FilledButton(
       onPressed: killed
@@ -38,12 +42,12 @@ class SyncWarning extends StatelessWidget {
           : sync!.canSync
           ? () => sync.sync(interactive: true)
           : null,
-      child: Text(killed ? 'Buka pengaturan' : 'Sinkronkan sekarang', textAlign: TextAlign.center),
+      child: Text(killed ? tr('Buka pengaturan', 'Open settings') : tr('Sinkronkan sekarang', 'Sync now'), textAlign: TextAlign.center),
     );
     final later = TextButton(
       style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
       onPressed: c.snoozeWarning,
-      child: const Text('Nanti saja'),
+      child: Text(tr('Nanti saja', 'Later')),
     );
     // Huruf besar: dua tombol sebaris membuat labelnya pecah per suku kata.
     final stacked = MediaQuery.textScalerOf(context).scale(12) > 15;
@@ -65,7 +69,7 @@ class SyncWarning extends StatelessWidget {
                 child: Semantics(
                   header: true,
                   child: Text(
-                    killed ? 'Sinkron otomatis berhenti' : 'Sinkron otomatis gagal terus',
+                    killed ? tr('Sinkron otomatis berhenti', 'Automatic sync stopped') : tr('Sinkron otomatis gagal terus', 'Automatic sync keeps failing'),
                     style: theme.textTheme.titleMedium,
                   ),
                 ),

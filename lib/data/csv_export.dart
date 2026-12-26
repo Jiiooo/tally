@@ -12,14 +12,18 @@ import 'package:intl/intl.dart';
 import '../parsers/bank_parser.dart';
 import 'dashboard_stats.dart';
 import 'models.dart';
+import '../core/language.dart';
 
 enum ExportPeriod {
-  month('Bulan ini'),
-  year('Tahun ini'),
-  all('Semua');
+  month,
+  year,
+  all;
 
-  const ExportPeriod(this.label);
-  final String label;
+  String get label => switch (this) {
+    month => tr('Bulan ini', 'This month'),
+    year => tr('Tahun ini', 'This year'),
+    all => tr('Semua', 'All'),
+  };
 
   /// [now] dan [at] jam dinding WIB.
   bool includes(DateTime at, DateTime now) => switch (this) {

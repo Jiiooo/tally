@@ -6,6 +6,7 @@ import '../budget/budget_section.dart' show keepAmounts;
 import 'trend_bars.dart';
 import 'trend_text.dart';
 import 'trends_screen.dart';
+import '../../core/language.dart';
 
 /// Bagian "Tren" di Ringkasan: batang kecil dan satu kalimat, seluruhnya tombol.
 class TrendCard extends StatelessWidget {
@@ -27,7 +28,7 @@ class TrendCard extends StatelessWidget {
           button: true,
           excludeSemantics: true,
           onTap: open,
-          label: 'Tren. $sentence',
+          label: tr('Tren. $sentence', 'Trends. $sentence'),
           child: Material(
             color: cs.surfaceContainerLow,
             borderRadius: BorderRadius.circular(24),
@@ -38,7 +39,7 @@ class TrendCard extends StatelessWidget {
                 padding: const EdgeInsets.all(20),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(children: [
-                    Expanded(child: Text('Tren', style: theme.textTheme.titleLarge)),
+                    Expanded(child: Text(tr('Tren', 'Trends'), style: theme.textTheme.titleLarge)),
                     Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
                   ]),
                   const SizedBox(height: 12),

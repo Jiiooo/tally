@@ -9,12 +9,13 @@ import '../../quick_entry/quick_text_parser.dart';
 import '../../quick_entry/receipt_parser.dart';
 import '../manual/manual_form_sheet.dart';
 import 'quick_services.dart';
+import '../../core/language.dart';
 
 /// Foto Struk: pilih kamera/galeri, baca di perangkat, lalu lembar konfirmasi.
 Future<void> startReceiptFlow(BuildContext context, LedgerController ledger) async {
   final source = await showModalBottomSheet<PhotoSource>(
     context: context,
-    barrierLabel: 'Tutup',
+    barrierLabel: tr('Tutup', 'Close'),
     showDragHandle: true,
     builder: (context) => SafeArea(
       child: Padding(
@@ -25,18 +26,18 @@ Future<void> startReceiptFlow(BuildContext context, LedgerController ledger) asy
             ListTile(
               minTileHeight: 56,
               leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Ambil foto struk'),
+              title: Text(tr('Ambil foto struk', 'Take a receipt photo')),
               onTap: () => Navigator.pop(context, PhotoSource.camera),
             ),
             ListTile(
               minTileHeight: 56,
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Pilih dari galeri'),
+              title: Text(tr('Pilih dari galeri', 'Choose from gallery')),
               onTap: () => Navigator.pop(context, PhotoSource.gallery),
             ),
             const SizedBox(height: 4),
-            const _PrivacyNote(
-              'Foto dibaca di perangkatmu, tidak diunggah, dan dihapus setelah dibaca.',
+            _PrivacyNote(
+              tr('Foto dibaca di perangkatmu, tidak diunggah, dan dihapus setelah dibaca.', 'The photo is read on your phone, never uploaded, and deleted after reading.'),
             ),
           ],
         ),
@@ -97,6 +98,9 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> with SingleTicker
   _Phase _phase = _Phase.picking;
   String? _path;
   String? _error;
+
+  /// Gagal karena izin kamera: tombolnya pindah ke galeri.
+  bool _cameraDenied = false;
   QuickDraft? _partial;
 
   @override
@@ -128,6 +132,7 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> with SingleTicker
     setState(() {
       _phase = _Phase.picking;
       _error = null;
+      _cameraDenied = false;
     });
     final old = _path;
     if (old != null) unawaited(deleteQuietly(old));
@@ -136,12 +141,13 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> with SingleTicker
       path = await services.pickPhoto(_source);
     } on PlatformException catch (e) {
       final denied = e.code.contains('access_denied');
+      _cameraDenied = denied && _source == PhotoSource.camera;
       _fail(
         denied
             ? (_source == PhotoSource.camera
-                  ? 'Izin kamera ditolak. Aktifkan di Pengaturan Android, atau pilih foto dari galeri.'
-                  : 'Izin foto ditolak. Aktifkan di Pengaturan Android.')
-            : 'Kamera atau galeri tidak bisa dibuka.',
+                  ? tr('Izin kamera ditolak. Aktifkan di Pengaturan Android, atau pilih foto dari galeri.', 'Camera access denied. Turn it on in Android Settings, or choose a photo from your gallery.')
+                  : tr('Izin foto ditolak. Aktifkan di Pengaturan Android.', 'Photo access denied. Turn it on in Android Settings.'))
+            : tr('Kamera atau galeri tidak bisa dibuka.', "Couldn't open the camera or gallery."),
       );
       return;
     }
@@ -159,18 +165,18 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> with SingleTicker
     try {
       text = await services.recognize(path);
     } catch (_) {
-      _fail('Foto tidak bisa dibaca. Coba foto yang lebih terang dan jelas.');
+      _fail(tr('Foto tidak bisa dibaca. Coba foto yang lebih terang dan jelas.', "Couldn't read the photo. Try a brighter, clearer one."));
       return;
     }
     if (!mounted) return;
     if (text.trim().isEmpty) {
-      _fail('Tidak ada tulisan di foto. Dekatkan kamera ke struk dan pastikan cukup terang.');
+      _fail(tr('Tidak ada tulisan di foto. Dekatkan kamera ke struk dan pastikan cukup terang.', 'No text in the photo. Move the camera closer and make sure it is bright enough.'));
       return;
     }
     final draft = parseReceipt(text).toDraft();
     if (draft.amount == null) {
       _fail(
-        'Total belanja tidak ditemukan di struk ini. Kamu bisa mengisinya sendiri.',
+        tr('Total belanja tidak ditemukan di struk ini. Kamu bisa mengisinya sendiri.', "Couldn't find the total on this receipt. You can fill it in yourself."),
         partial: draft,
       );
       return;
@@ -189,11 +195,11 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> with SingleTicker
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          tooltip: 'Tutup',
+          tooltip: tr('Tutup', 'Close'),
           icon: const Icon(Icons.close_rounded),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text('Foto Struk'),
+        title: Text(tr('Foto Struk', 'Scan receipt')),
       ),
       body: SafeArea(
         child: Padding(
@@ -212,7 +218,7 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> with SingleTicker
                           Image.file(
                             File(path),
                             fit: BoxFit.contain,
-                            semanticLabel: 'Foto struk',
+                            semanticLabel: tr('Foto struk', 'Receipt photo'),
                             errorBuilder: (_, _, _) => Icon(
                               Icons.receipt_long_outlined,
                               size: 72,
@@ -257,12 +263,12 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> with SingleTicker
                   _Phase.picking || _Phase.scanning => Semantics(
                     key: const ValueKey('scanning'),
                     liveRegion: true,
-                    child: Text('Membaca struk di perangkat…', style: tt.titleMedium),
+                    child: Text(tr('Membaca struk di perangkat…', 'Reading the receipt on your phone…'), style: tt.titleMedium),
                   ),
                   _Phase.done => Semantics(
                     key: const ValueKey('done'),
                     liveRegion: true,
-                    child: Text('Struk terbaca', style: tt.titleMedium),
+                    child: Text(tr('Struk terbaca', 'Receipt read'), style: tt.titleMedium),
                   ),
                   _Phase.failed => Column(
                     key: const ValueKey('failed'),
@@ -284,21 +290,22 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> with SingleTicker
                           FilledButton(
                             style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
                             onPressed: () {
-                              if (_source == PhotoSource.camera &&
-                                  _error!.contains('Izin kamera')) {
+                              if (_cameraDenied) {
                                 _source = PhotoSource.gallery;
                               }
                               _run();
                             },
                             child: Text(
-                              _error!.contains('Izin kamera') ? 'Pilih dari galeri' : 'Coba lagi',
+                              _cameraDenied
+? tr('Pilih dari galeri', 'Choose from gallery')
+: tr('Coba lagi', 'Try again'),
                             ),
                           ),
                           OutlinedButton(
                             style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
                             onPressed: () =>
                                 Navigator.of(context).pop(_partial ?? const QuickDraft()),
-                            child: const Text('Isi manual'),
+                            child: Text(tr('Isi manual', 'Fill in manually')),
                           ),
                         ],
                       ),
@@ -308,7 +315,7 @@ class _ReceiptScanScreenState extends State<ReceiptScanScreen> with SingleTicker
               ),
               const SizedBox(height: 8),
               Text(
-                'Foto tidak diunggah ke mana pun.',
+                tr('Foto tidak diunggah ke mana pun.', 'The photo is never uploaded.'),
                 style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
               ),
             ],

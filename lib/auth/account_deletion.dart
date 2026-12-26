@@ -14,13 +14,19 @@ import '../features/guide/guide.dart' show guideDoneKey;
 import '../data/bill_watch.dart';
 import '../data/budget_watch.dart';
 import '../sync/errors.dart';
+import '../core/language.dart';
 
-const accountDeletedMessage = 'Akun dan data Anda sudah dihapus.';
-const accountGoneMessage = 'Akun ini sudah dihapus. Data di HP ini dibersihkan.';
-const deleteBusyMessage = 'Sinkron masih berjalan. Coba lagi sebentar.';
-const deleteUnknownMessage =
+String get accountDeletedMessage =>
+    tr('Akun dan data Anda sudah dihapus.', 'Your account and data have been deleted.');
+String get accountGoneMessage => tr('Akun ini sudah dihapus. Data di HP ini dibersihkan.',
+    'This account was already deleted. Data on this phone has been cleared.');
+String get deleteBusyMessage => tr('Sinkron masih berjalan. Coba lagi sebentar.',
+    'A sync is still running. Try again in a moment.');
+String get deleteUnknownMessage => tr(
     'Penghapusan belum bisa dipastikan. Data di HP ini tidak diubah. '
-    'Periksa internet, lalu coba lagi.';
+    'Periksa internet, lalu coba lagi.',
+    "Couldn't confirm the deletion. Data on this phone is unchanged. "
+    'Check your internet, then try again.');
 
 /// true = akun masih ada, false = sudah tidak ada, null = tidak bisa dipastikan.
 /// Hanya jawaban "user_not_found" yang dianggap sudah terhapus.
@@ -76,7 +82,7 @@ Future<String?> runAccountDeletion({
           // Hanya penolakan server yang pasti. Selain itu permintaannya bisa masih
           // berjalan dan berhasil sesudah pemeriksaan ini.
           return e is PostgrestException
-              ? 'Akun belum terhapus. ${describeError(e)}'
+              ? tr('Akun belum terhapus. ${describeError(e)}', 'Account not deleted. ${describeError(e)}')
               : deleteUnknownMessage;
         case null:
           return deleteUnknownMessage;

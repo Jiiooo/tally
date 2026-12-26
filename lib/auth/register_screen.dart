@@ -8,6 +8,7 @@ import 'auth_provider.dart';
 import 'language_switch.dart';
 import 'login_screen.dart';
 import 'registration.dart';
+import '../core/language.dart';
 
 /// Daftar: jelaskan dulu apa yang terjadi pada email, baru minta akun Google.
 class RegisterScreen extends StatelessWidget {
@@ -68,7 +69,7 @@ class RegisterScreen extends StatelessWidget {
                 const SizedBox(height: 20),
                 Semantics(
                   header: true,
-                  child: Text('Daftar di Tally',
+                  child: Text(tr('Daftar di Tally', 'Sign up for Tally'),
                       style: theme.textTheme.headlineMedium?.copyWith(fontSize: 30)),
                 ),
                 const SizedBox(height: 8),
@@ -83,10 +84,10 @@ class RegisterScreen extends StatelessWidget {
                       child: Text(notRegisteredMessage, style: theme.textTheme.titleMedium),
                     ),
                   ),
-                point(Icons.mark_email_read_outlined, 'Membaca email bank',
-                    'Tally membaca email notifikasi bank di Gmail-mu. Hanya baca: tidak bisa mengirim atau menghapus email.'),
-                point(Icons.phone_android_outlined, 'Diproses di HP-mu',
-                    'Isi email tidak dikirim ke server. Yang disimpan hanya catatan hasilnya, seperti nominal, penerima, dan waktu.'),
+                point(Icons.mark_email_read_outlined, tr('Membaca email bank', 'Reads your bank emails'),
+                    tr('Tally membaca email notifikasi bank di Gmail-mu. Hanya baca: tidak bisa mengirim atau menghapus email.', "Tally reads bank notification emails in your Gmail. Read only: it can't send or delete email.")),
+                point(Icons.phone_android_outlined, tr('Diproses di HP-mu', 'Processed on your phone'),
+                    tr('Isi email tidak dikirim ke server. Yang disimpan hanya catatan hasilnya, seperti nominal, penerima, dan waktu.', 'Email content is never sent to a server. Only the results are saved, such as amount, recipient, and time.')),
               ]),
             ),
           ),
@@ -96,7 +97,7 @@ class RegisterScreen extends StatelessWidget {
               width: double.infinity,
               child: PressableScale(
                 child: GoogleButton(
-                  label: 'Daftar dengan Google',
+                  label: tr('Daftar dengan Google', 'Sign up with Google'),
                   busy: busy,
                   onPressed: () =>
                       authenticate(context, context.read<AuthProvider>().registerWithGoogle),

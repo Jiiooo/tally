@@ -23,6 +23,7 @@ import 'delete_account_screen.dart';
 import 'language_section.dart';
 import 'sync_section.dart';
 import 'theme_section.dart';
+import '../../core/language.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, this.onSignOut, this.onDeleteAccount, this.saveFile, this.openFile});
@@ -71,11 +72,11 @@ class SettingsScreen extends StatelessWidget {
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Keluar dari akun?'),
-        content: const Text('Data tetap tersimpan. Masuk lagi untuk melihatnya.'),
+        title: Text(tr('Keluar dari akun?', 'Sign out?')),
+        content: Text(tr('Data tetap tersimpan. Masuk lagi untuk melihatnya.', 'Your data stays saved. Sign in again to see it.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Keluar')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('Batal', 'Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('Keluar', 'Sign out'))),
         ],
       ),
     );
@@ -90,20 +91,20 @@ class SettingsScreen extends StatelessWidget {
     final background = context.watch<BackgroundController?>();
     final language = context.watch<LanguageController?>();
     return Scaffold(
-      appBar: AppBar(title: const Text('Pengaturan')),
+      appBar: AppBar(title: Text(tr('Pengaturan', 'Settings'))),
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 4, 16, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
           Entrance(
             child: _Panel(children: [
-              Semantics(header: true, child: Text('Akun', style: theme.textTheme.titleLarge)),
+              Semantics(header: true, child: Text(tr('Akun', 'Account'), style: theme.textTheme.titleLarge)),
               const SizedBox(height: 16),
               Row(children: [
                 const TallyLogo(size: 48),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Masuk sebagai',
+                    Text(tr('Masuk sebagai', 'Signed in as'),
                         style: theme.textTheme.labelMedium
                             ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
                     Text(email, style: theme.textTheme.titleMedium),
@@ -114,7 +115,7 @@ class SettingsScreen extends StatelessWidget {
               OutlinedButton(
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 onPressed: () => _confirmSignOut(context),
-                child: const Text('Keluar'),
+                child: Text(tr('Keluar', 'Sign out')),
               ),
               const SizedBox(height: 4),
               TextButton(
@@ -123,7 +124,7 @@ class SettingsScreen extends StatelessWidget {
                   foregroundColor: theme.colorScheme.error,
                 ),
                 onPressed: () => _openDeleteAccount(context, email),
-                child: const Text('Hapus akun'),
+                child: Text(tr('Hapus akun', 'Delete account')),
               ),
             ]),
           ),
@@ -143,14 +144,14 @@ class SettingsScreen extends StatelessWidget {
           Entrance(
             delay: 160,
             child: _Panel(children: [
-              Semantics(header: true, child: Text('Anggaran', style: theme.textTheme.titleLarge)),
+              Semantics(header: true, child: Text(tr('Anggaran', 'Budget'), style: theme.textTheme.titleLarge)),
               const SizedBox(height: 8),
-              const Text('Batas belanja bulanan per kategori.'),
+              Text(tr('Batas belanja bulanan per kategori.', 'Monthly spending limit per category.')),
               const SizedBox(height: 12),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 onPressed: () => openBudgets(context, context.read<LedgerController>()),
-                child: const Text('Atur anggaran'),
+                child: Text(tr('Atur anggaran', 'Set budget')),
               ),
             ]),
           ),
@@ -160,15 +161,15 @@ class SettingsScreen extends StatelessWidget {
               delay: 170,
               child: _Panel(children: [
                 Semantics(
-                    header: true, child: Text('Tagihan rutin', style: theme.textTheme.titleLarge)),
+                    header: true, child: Text(tr('Tagihan rutin', 'Recurring bills'), style: theme.textTheme.titleLarge)),
                 const SizedBox(height: 8),
-                const Text('Diingatkan sebelum jatuh tempo, tiap bulan.'),
+                Text(tr('Diingatkan sebelum jatuh tempo, tiap bulan.', 'Reminders before the due date, every month.')),
                 const SizedBox(height: 12),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                   onPressed: () => openBills(context, context.read<LedgerController>(),
                       background: background),
-                  child: const Text('Kelola tagihan rutin'),
+                  child: Text(tr('Kelola tagihan rutin', 'Manage recurring bills')),
                 ),
               ]),
             ),
@@ -177,21 +178,21 @@ class SettingsScreen extends StatelessWidget {
           Entrance(
             delay: 180,
             child: _Panel(children: [
-              Semantics(header: true, child: Text('Kategori', style: theme.textTheme.titleLarge)),
+              Semantics(header: true, child: Text(tr('Kategori', 'Categories'), style: theme.textTheme.titleLarge)),
               const SizedBox(height: 8),
-              const Text(
-                  'Buat dan ubah kategori, atau pilah nama yang masih di Lainnya, sekali per nama.'),
+              Text(
+                  tr('Buat dan ubah kategori, atau pilah nama yang masih di Lainnya, sekali per nama.', 'Create and edit categories, or sort the names still in Other, once per name.')),
               const SizedBox(height: 12),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 onPressed: () => openCategories(context, context.read<LedgerController>()),
-                child: const Text('Kelola kategori'),
+                child: Text(tr('Kelola kategori', 'Manage categories')),
               ),
               const SizedBox(height: 8),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 onPressed: () => openCategoryCleanup(context, context.read<LedgerController>()),
-                child: const Text('Rapikan kategori'),
+                child: Text(tr('Rapikan kategori', 'Tidy categories')),
               ),
             ]),
           ),
@@ -199,21 +200,21 @@ class SettingsScreen extends StatelessWidget {
           Entrance(
             delay: 200,
             child: _Panel(children: [
-              Semantics(header: true, child: Text('Data', style: theme.textTheme.titleLarge)),
+              Semantics(header: true, child: Text(tr('Data', 'Data'), style: theme.textTheme.titleLarge)),
               const SizedBox(height: 8),
-              const Text(
-                  'Simpan salinan transaksimu sebagai berkas CSV, atau masukkan lagi dari salinan itu.'),
+              Text(
+                  tr('Simpan salinan transaksimu sebagai berkas CSV, atau masukkan lagi dari salinan itu.', 'Save a copy of your transactions as a CSV file, or bring it back from that copy.')),
               const SizedBox(height: 12),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 onPressed: () => _export(context, context.read<LedgerController>().repository),
-                child: const Text('Ekspor ke CSV'),
+                child: Text(tr('Ekspor ke CSV', 'Export to CSV')),
               ),
               const SizedBox(height: 8),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 onPressed: () => _import(context),
-                child: const Text('Impor dari CSV'),
+                child: Text(tr('Impor dari CSV', 'Import from CSV')),
               ),
             ]),
           ),

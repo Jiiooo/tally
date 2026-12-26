@@ -9,6 +9,7 @@ import '../../sync/sync_controller.dart';
 import '../../sync/sync_service.dart';
 import 'guide.dart';
 import 'guide_mockups.dart';
+import '../../core/language.dart';
 
 /// Panduan memulai: empat halaman pendek, satu gagasan tiap halaman.
 /// Kembali mundur satu halaman; "Lewati" selalu ada.
@@ -107,37 +108,40 @@ class _GuideScreenState extends State<GuideScreen> {
 
     final (String title, List<Widget> content) = switch (_page) {
       0 => (
-          'Tally membaca email dari bank',
+          tr('Tally membaca email dari bank', 'Tally reads emails from your bank'),
           [
-            Text('Bankmu harus mengirim email ke Gmail yang kamu pakai masuk: ${sync.userEmail}',
+            Text(tr('Bankmu harus mengirim email ke Gmail yang kamu pakai masuk: ${sync.userEmail}',
+            'Your bank must send emails to the Gmail you signed in with: ${sync.userEmail}'),
                 style: body),
             const SizedBox(height: 12),
-            Text("Bank yang didukung: Livin' Mandiri, wondr BNI, dan blu BCA Digital.",
+            Text(tr("Bank yang didukung: Livin' Mandiri, wondr BNI, dan blu BCA Digital.",
+            "Supported banks: Livin' Mandiri, wondr BNI, and blu BCA Digital."),
                 style: body),
             const SizedBox(height: 12),
-            Text('Di aplikasi bankmu, nyalakan notifikasi lewat email.', style: body),
+            Text(tr('Di aplikasi bankmu, nyalakan notifikasi lewat email.', 'In your bank app, turn on email notifications.'), style: body),
             const SizedBox(height: 24),
             const BankEmailMockup(),
           ],
         ),
       1 => (
-          'Google akan memberi peringatan',
+          tr('Google akan memberi peringatan', 'Google will show a warning'),
           [
             Text(
-                'Tally aplikasi kecil milik pribadi yang belum diperiksa Google, jadi Google '
-                'bertanya dulu.',
+                tr('Tally aplikasi kecil milik pribadi yang belum diperiksa Google, jadi Google '
+                'bertanya dulu.', "Tally is a small personal app that Google hasn't reviewed, so Google asks first."),
                 style: body),
             const SizedBox(height: 24),
             WarningMockup(labels: labels),
             const SizedBox(height: 16),
-            Text('Ketuk “${labels.advanced}”, lalu “${labels.goToApp}”.', style: body),
+            Text(tr('Ketuk “${labels.advanced}”, lalu “${labels.goToApp}”.',
+            'Tap “${labels.advanced}”, then “${labels.goToApp}”.'), style: body),
             const SizedBox(height: 16),
-            Text('Lanjutkan hanya kalau kamu percaya pada orang yang memberimu Tally.',
+            Text(tr('Lanjutkan hanya kalau kamu percaya pada orang yang memberimu Tally.', 'Only continue if you trust the person who gave you Tally.'),
                 style: theme.textTheme.titleMedium),
           ],
         ),
       2 => (
-          'Izinkan baca Gmail',
+          tr('Izinkan baca Gmail', 'Allow reading Gmail'),
           [
             if (_waiting || _outcome != null)
               _Status(
@@ -146,22 +150,23 @@ class _GuideScreenState extends State<GuideScreen> {
                   email: sync.userEmail,
                   hadData: _hadData ?? false)
             else ...[
-              Text('Tally hanya membaca. Tidak bisa mengirim atau menghapus email.', style: body),
+              Text(tr('Tally hanya membaca. Tidak bisa mengirim atau menghapus email.', "Tally only reads. It can't send or delete email."), style: body),
               const SizedBox(height: 24),
               PermissionMockup(labels: labels),
               const SizedBox(height: 16),
               Text(
-                  'Kalau ada kotak centang, centang dulu. Lalu ketuk “${labels.proceed}”.',
+                  tr('Kalau ada kotak centang, centang dulu. Lalu ketuk “${labels.proceed}”.',
+            'If there is a checkbox, tick it first. Then tap “${labels.proceed}”.'),
                   style: body),
             ],
           ],
         ),
       _ => (
-          'Biar tercatat sendiri',
+          tr('Biar tercatat sendiri', 'Let it record itself'),
           [
             Text(
-                'Tally bisa mengambil email bank kira-kira tiap jam walau ditutup, dan mengabari '
-                'transaksi baru.',
+                tr('Tally bisa mengambil email bank kira-kira tiap jam walau ditutup, dan mengabari '
+                'transaksi baru.', 'Tally can fetch bank emails about once an hour, even when closed, and tell you about new transactions.'),
                 style: body),
             const SizedBox(height: 16),
             if (background != null) ..._automatic(background, body),
@@ -183,17 +188,17 @@ class _GuideScreenState extends State<GuideScreen> {
         outcome.accountMismatch == null &&
         outcome.error == null;
     final actions = switch (_page) {
-      2 when _waiting => [primary('Membaca email bank…', null)],
+      2 when _waiting => [primary(tr('Membaca email bank…', 'Reading bank emails…'), null)],
       2 when connected => [
-          primary('Lanjut', next),
-          if (outcome.inserted == 0 && !(_hadData ?? false)) _Secondary('Coba lagi', connect),
+          primary(tr('Lanjut', 'Next'), next),
+          if (outcome.inserted == 0 && !(_hadData ?? false)) _Secondary(tr('Coba lagi', 'Try again'), connect),
         ],
       2 when outcome?.accountMismatch != null => [
-          primary('Ganti akun Gmail', () => _ask(_sync.changeGmailAccount)),
+          primary(tr('Ganti akun Gmail', 'Change Gmail account'), () => _ask(_sync.changeGmailAccount)),
         ],
-      2 => [primary(outcome == null ? 'Hubungkan Gmail' : 'Coba lagi', connect)],
-      3 => [primary('Selesai', () => _finish(background))],
-      _ => [primary('Lanjut', next)],
+      2 => [primary(outcome == null ? tr('Hubungkan Gmail', 'Connect Gmail') : tr('Coba lagi', 'Try again'), connect)],
+      3 => [primary(tr('Selesai', 'Done'), () => _finish(background))],
+      _ => [primary(tr('Lanjut', 'Next'), next)],
     };
 
     return PopScope(
@@ -210,7 +215,7 @@ class _GuideScreenState extends State<GuideScreen> {
                 TextButton(
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: _close,
-                  child: const Text('Lewati'),
+                  child: Text(tr('Lewati', 'Skip')),
                 ),
               ]),
             ),
@@ -258,7 +263,7 @@ class _GuideScreenState extends State<GuideScreen> {
           type: MaterialType.transparency,
           child: SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Sinkron otomatis dan notifikasi'),
+            title: Text(tr('Sinkron otomatis dan notifikasi', 'Automatic sync and notifications')),
             value: c.enabled,
             onChanged: !c.loaded
                 ? null
@@ -268,16 +273,16 @@ class _GuideScreenState extends State<GuideScreen> {
         if (c.enabled) ...[
           if (c.blocked) ...[
             const SizedBox(height: 8),
-            Text('Notifikasi belum diizinkan HP ini. Sinkron tetap jalan.', style: body),
+            Text(tr('Notifikasi belum diizinkan HP ini. Sinkron tetap jalan.', "This phone hasn't allowed notifications. Sync still runs."), style: body),
           ],
           const SizedBox(height: 16),
-          Text('Sebagian HP mematikan aplikasi yang ditutup. Izinkan auto-start agar tetap jalan.',
+          Text(tr('Sebagian HP mematikan aplikasi yang ditutup. Izinkan auto-start agar tetap jalan.', 'Some phones close apps in the background. Allow auto-start so it keeps running.'),
               style: body),
           const SizedBox(height: 12),
           OutlinedButton(
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: c.openAutoStart,
-            child: const Text('Buka pengaturan auto-start', textAlign: TextAlign.center),
+            child: Text(tr('Buka pengaturan auto-start', 'Open auto-start settings'), textAlign: TextAlign.center),
           ),
         ],
       ];
@@ -306,7 +311,7 @@ class _Dots extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Semantics(
-      label: 'Halaman ${page + 1} dari $count',
+      label: tr('Halaman ${page + 1} dari $count', 'Page ${page + 1} of $count'),
       child: Row(children: [
         for (var i = 0; i < count; i++)
           AnimatedContainer(
@@ -343,25 +348,29 @@ class _Status extends StatelessWidget {
     final result = outcome;
     final (String headline, String? detail) = switch (result) {
       _ when waiting || result == null => (
-          'Membaca email bank…',
-          'Bisa beberapa menit. Biarkan halaman ini terbuka.',
+          tr('Membaca email bank…', 'Reading bank emails…'),
+          tr('Bisa beberapa menit. Biarkan halaman ini terbuka.', 'This can take a few minutes. Keep this page open.'),
         ),
       SyncResult(accountMismatch: final gmail?) => (
-          'Gmail-nya berbeda',
-          'Yang tersambung $gmail, padahal kamu masuk sebagai $email.',
+          tr('Gmail-nya berbeda', 'Different Gmail'),
+          tr('Yang tersambung $gmail, padahal kamu masuk sebagai $email.',
+          'Connected: $gmail, but you signed in as $email.'),
         ),
-      SyncResult(needsAuth: true) => (result.error ?? gmailCancelledMessage, null),
-      SyncResult(error: final error?) => (error, null),
+      SyncResult(needsAuth: true) => (relocalize(result.error ?? gmailCancelledMessage), null),
+      SyncResult(error: final error?) => (relocalize(error), null),
       SyncResult(inserted: 0, :final failed) when hadData => (
-          'Gmail sudah tersambung',
-          failed > 0 ? '$failed email masuk ke "Perlu dicek".' : 'Tidak ada email bank baru.',
+          tr('Gmail sudah tersambung', 'Gmail is connected'),
+          failed > 0 ? tr('$failed email masuk ke "Perlu dicek".', '${plural(failed, 'email')} added to "To review".') : tr('Tidak ada email bank baru.', 'No new bank emails.'),
         ),
       SyncResult(inserted: 0) => (
-          'Belum ada email bank yang cocok',
-          'Cek notifikasi email di aplikasi bankmu, dan pastikan email bank masuk ke $email.'
-              '${result.failed > 0 ? ' ${result.failed} email masuk ke "Perlu dicek".' : ''}',
+          tr('Belum ada email bank yang cocok', 'No matching bank emails yet'),
+          tr('Cek notifikasi email di aplikasi bankmu, dan pastikan email bank masuk ke $email.'
+'${result.failed > 0 ? ' ${result.failed} email masuk ke "Perlu dicek".' : ''}',
+'Check email notifications in your bank app, and make sure bank emails reach $email.'
+'${result.failed > 0 ? ' ${plural(result.failed, 'email')} added to "To review".' : ''}'),
         ),
-      _ => ('${result.inserted} transaksi ditemukan', null),
+      _ => (tr('${result.inserted} transaksi ditemukan',
+          '${plural(result.inserted, 'transaction')} found'), null),
     };
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (waiting) ...[

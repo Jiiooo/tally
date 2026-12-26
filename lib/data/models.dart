@@ -1,6 +1,7 @@
 import '../core/wib.dart';
 import '../parsers/bank_parser.dart';
 import 'categorizer.dart';
+import '../core/language.dart';
 
 typedef SpendingItem = ({double amount, TxType type, Direction direction, bool isInternal});
 
@@ -111,7 +112,7 @@ class Txn {
   /// Keterangan baris bila sebagian top-up sudah terpakai, selain itu null.
   String? coveredNote(String Function(double) money) => coveredBy == null
       ? null
-      : '${money(covered)} sudah tercatat sebagai belanja ${coveredBy!.label}';
+      : tr('${money(covered)} sudah tercatat sebagai belanja ${coveredBy!.label}', '${money(covered)} already counted as ${coveredBy!.label} spending');
 
   String get title {
     final m = merchant?.trim() ?? '';
@@ -162,7 +163,7 @@ class ParseFailure {
         id: r['id'] as String,
         gmailMessageId: r['gmail_message_id'] as String,
         sender: r['sender'] as String? ?? '',
-        subject: r['subject'] as String? ?? '(tanpa subjek)',
+        subject: r['subject'] as String? ?? tr('(tanpa subjek)', '(no subject)'),
         receivedAt: r['received_at'] == null
             ? null
             : toWib(DateTime.parse(r['received_at'] as String)),
@@ -182,6 +183,11 @@ class ParseFailure {
     if (sender.endsWith('jago.com')) return Bank.jago;
     return null;
   }
+
+  /// Subjek untuk ditampilkan. Penanda "tidak terbaca" tersimpan di database
+  /// dalam bahasa Indonesia; hanya tampilannya yang mengikuti bahasa.
+  String get displaySubject =>
+      subject == '(tidak bisa dibaca)' ? tr('(tidak bisa dibaca)', "(couldn't be read)") : subject;
 }
 
 class ManualEntry {
@@ -218,7 +224,7 @@ extension BankLabel on Bank {
         Bank.ovo => 'OVO',
         Bank.dana => 'DANA',
         Bank.shopeepay => 'ShopeePay',
-        Bank.unknown => 'Lainnya',
+        Bank.unknown => tr('Lainnya', 'Other'),
       };
 }
 
@@ -235,8 +241,8 @@ extension TxTypeLabel on TxType {
         TxType.transfer => 'Transfer',
         TxType.bifast => 'BI-FAST',
         TxType.topup => 'Top-up',
-        TxType.card => 'Kartu',
-        TxType.other => 'Lainnya',
+        TxType.card => tr('Kartu', 'Card'),
+        TxType.other => tr('Lainnya', 'Other'),
         TxType.refund => 'Refund',
       };
 }

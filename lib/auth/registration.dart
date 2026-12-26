@@ -1,9 +1,13 @@
+import '../core/language.dart';
+
 /// Akun yang dibuat sebelum ini berasal dari versi tanpa alur Daftar.
 final legacyAccountCutoff = DateTime.utc(2026, 12, 17);
 
 /// Tampil di layar Daftar, yang dibuka sendiri untuk akun yang belum dikenal.
-const notRegisteredMessage = 'Akun ini belum terdaftar. Daftar dulu di sini, sekali saja.';
-const alreadyRegisteredMessage = 'Akunmu sudah terdaftar. Tinggal ketuk Masuk dengan Google.';
+String get notRegisteredMessage => tr('Akun ini belum terdaftar. Daftar dulu di sini, sekali saja.',
+    "This account isn't signed up yet. Sign up here first, just once.");
+String get alreadyRegisteredMessage => tr('Akunmu sudah terdaftar. Tinggal ketuk Masuk dengan Google.',
+    "You're already signed up. Just tap Sign in with Google.");
 const registrationKey = 'registration_complete';
 
 /// Terdaftar = sudah ditandai, atau akun lama yang sudah punya data.

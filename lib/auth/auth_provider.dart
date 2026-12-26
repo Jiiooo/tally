@@ -11,6 +11,7 @@ import 'account_deletion.dart';
 import 'google_sign_in_init.dart';
 import 'registration.dart';
 import 'session_store.dart';
+import '../core/language.dart';
 
 /// Pola Pod Tracker (google_sign_in v7 + signInWithIdToken, Masuk dan Daftar
 /// terpisah), tetapi client ID dibaca dari --dart-define. Penanda terdaftar:
@@ -61,7 +62,7 @@ class AuthProvider extends ChangeNotifier {
       await ensureGoogleSignInInitialized();
       final googleUser = await gsi.authenticate();
       final idToken = googleUser.authentication.idToken;
-      if (idToken == null) throw 'ID Token tidak ditemukan!';
+      if (idToken == null) throw tr('ID Token tidak ditemukan!', 'No ID token.');
       final res = await _supabase.auth.signInWithIdToken(
         provider: OAuthProvider.google,
         idToken: idToken,
@@ -118,7 +119,7 @@ class AuthProvider extends ChangeNotifier {
   /// null bila akun terhapus; selain itu pesan, dan pengguna tetap masuk.
   Future<String?> deleteAccount() async {
     final userId = _supabase.auth.currentUser?.id;
-    if (userId == null) return 'Sesi habis. Masuk lagi, lalu coba hapus akun.';
+    if (userId == null) return tr('Sesi habis. Masuk lagi, lalu coba hapus akun.', 'Your session ended. Sign in again, then try deleting the account.');
     if (_deleting) return deleteBusyMessage;
     _deleting = true;
     try {

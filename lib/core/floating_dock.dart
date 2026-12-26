@@ -3,6 +3,7 @@ import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'language.dart';
 
 /// Satu tujuan di dok navigasi.
 class DockItem {
@@ -180,7 +181,7 @@ class _DockTab extends StatelessWidget {
     final text = Theme.of(context).textTheme.labelLarge!;
     final fg = Color.lerp(cs.onSurfaceVariant, cs.onPrimaryContainer, color)!;
     final badgeText = item.badge > 99 ? '99+' : '${item.badge}';
-    final label = item.badge > 0 ? '${item.label}, ${item.badge} belum selesai' : item.label;
+    final label = item.badge > 0 ? tr('${item.label}, ${item.badge} belum selesai', '${item.label}, ${item.badge} unfinished') : item.label;
 
     Widget icon = Icon(item.icon, size: 24, color: fg);
     icon = Transform.scale(scale: selected ? 1 + 0.18 * math.sin(math.pi * color) : 1, child: icon);

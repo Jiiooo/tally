@@ -6,6 +6,7 @@ import '../../background/background_controller.dart';
 import '../../data/ledger_controller.dart';
 import '../../sync/sync_controller.dart';
 import 'guide_screen.dart';
+import '../../core/language.dart';
 
 const guideRouteName = 'panduan';
 
@@ -61,7 +62,7 @@ class GuideButton extends StatelessWidget {
     return FilledButton.tonal(
       style: FilledButton.styleFrom(minimumSize: const Size(160, 48)),
       onPressed: () => openGuide(context),
-      child: const Text('Panduan memulai', textAlign: TextAlign.center),
+      child: Text(tr('Panduan memulai', 'Getting started'), textAlign: TextAlign.center),
     );
   }
 }

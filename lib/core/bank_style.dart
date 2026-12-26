@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../parsers/bank_parser.dart';
 import 'tally_logo.dart';
+import 'language.dart';
 
 /// Warna kartu per bank (null = "Semua") dan warna teks di atasnya (≥ 4.5:1).
 /// Bukan logo atau warna resmi bank atau dompet digital.
@@ -34,11 +35,11 @@ import 'tally_logo.dart';
     };
 
 String bankCardName(Bank? bank) => switch (bank) {
-      null => 'Semua',
+      null => tr('Semua', 'All'),
       Bank.mandiri => "Livin' Mandiri",
       Bank.bni => 'wondr BNI',
       Bank.blu => 'blu BCA Digital',
       Bank.jago => 'Bank Jago',
       Bank.gopay || Bank.ovo || Bank.dana || Bank.shopeepay => bank.label,
-      Bank.unknown => 'Sumber lain',
+      Bank.unknown => tr('Sumber lain', 'Other sources'),
     };

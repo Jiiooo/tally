@@ -25,13 +25,15 @@ class LastRun {
 
   /// Satu kalimat untuk Pengaturan.
   String get summary => switch (status) {
-    RunStatus.ok => count == 0 ? 'Tidak ada transaksi baru' : '$count transaksi baru',
+    RunStatus.ok => count == 0
+        ? tr('Tidak ada transaksi baru', 'No new transactions')
+        : tr('$count transaksi baru', plural(count, 'new transaction')),
     RunStatus.problem => (language ?? AppLanguage.id) == appLanguage && message != null
         ? message!
         : tr('Gagal. Dicoba lagi nanti.', "Didn't work. Tally will try again later."),
-    RunStatus.needsGmail => 'Izin Gmail perlu diperbarui',
-    RunStatus.mismatch => 'Akun Gmail tidak cocok dengan akun Tally',
-    RunStatus.needsOpen => 'Sesi habis. Buka Tally untuk memperbaruinya',
+    RunStatus.needsGmail => tr('Izin Gmail perlu diperbarui', 'Gmail access needs updating'),
+    RunStatus.mismatch => tr('Akun Gmail tidak cocok dengan akun Tally', "The Gmail account doesn't match your Tally account"),
+    RunStatus.needsOpen => tr('Sesi habis. Buka Tally untuk memperbaruinya', 'Session ended. Open Tally to renew it'),
   };
 }
 

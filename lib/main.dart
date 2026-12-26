@@ -132,13 +132,15 @@ class _MissingConfig extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       body: Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
-            'Konfigurasi belum diisi. Jalankan dengan --dart-define SUPABASE_URL, '
-            'SUPABASE_ANON_KEY, GOOGLE_WEB_CLIENT_ID (lihat README.md).',
+            tr('Konfigurasi belum diisi. Jalankan dengan --dart-define SUPABASE_URL, '
+'SUPABASE_ANON_KEY, GOOGLE_WEB_CLIENT_ID (lihat README.md).',
+'The app isn\'t configured. Run it with --dart-define SUPABASE_URL, '
+'SUPABASE_ANON_KEY, GOOGLE_WEB_CLIENT_ID (see README.md).'),
             textAlign: TextAlign.center,
           ),
         ),

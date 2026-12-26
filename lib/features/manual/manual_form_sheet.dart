@@ -14,6 +14,7 @@ import '../../parsers/bank_parser.dart';
 import '../../quick_entry/quick_text_parser.dart';
 import '../../quick_entry/receipt_parser.dart';
 import '../categories/category_form.dart';
+import '../../core/language.dart';
 
 /// Buka form tambah manual; [failure] mengisi awal dari email yang gagal dibaca,
 /// [draft] dari catat cepat (teks, suara, struk). true bila tersimpan.
@@ -23,7 +24,7 @@ Future<bool?> showManualForm(
   ParseFailure? failure,
   QuickDraft? draft,
 }) => showModalBottomSheet<bool>(
-  barrierLabel: 'Tutup',
+  barrierLabel: tr('Tutup', 'Close'),
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
@@ -221,10 +222,10 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
         children: [
           Text(
             draft != null
-                ? 'Periksa lalu simpan'
+                ? tr('Periksa lalu simpan', 'Check, then save')
                 : _type == TxType.refund
-                ? 'Tambah refund'
-                : 'Tambah pengeluaran',
+                ? tr('Tambah refund', 'Add refund')
+                : tr('Tambah pengeluaran', 'Add expense'),
             style: theme.textTheme.titleLarge,
           ),
           if (draft != null) ...[
@@ -236,9 +237,9 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
                 selectedForegroundColor: theme.colorScheme.onPrimaryContainer,
               ),
               showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: false, label: Text('Pengeluaran')),
-                ButtonSegment(value: true, label: Text('Pemasukan')),
+              segments: [
+                ButtonSegment(value: false, label: Text(tr('Pengeluaran', 'Expense'))),
+                ButtonSegment(value: true, label: Text(tr('Pemasukan', 'Money in'))),
               ],
               selected: {_income},
               onSelectionChanged: (v) => setState(() {
@@ -254,7 +255,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
             if (_income) ...[
               const SizedBox(height: 8),
               Text(
-                'Pemasukan dicatat sebagai refund: ikut mengurangi total pengeluaran bulan ini.',
+                tr('Pemasukan dicatat sebagai refund: ikut mengurangi total pengeluaran bulan ini.', "Money in is recorded as a refund: it lowers this month's spending total."),
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -267,7 +268,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
           ],
           if (failure != null) ...[
             const SizedBox(height: 4),
-            Text('Dari email: ${failure.subject}'),
+            Text(tr('Dari email: ${failure.displaySubject}', 'From email: ${failure.displaySubject}')),
           ],
           const SizedBox(height: 16),
           TextField(
@@ -282,12 +283,12 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
             style: theme.textTheme.displayMedium,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              labelText: 'Nominal',
+              labelText: tr('Nominal', 'Amount'),
               prefixText: 'Rp ',
               errorText: _amount.text.isNotEmpty && amount == null
                   ? (_amountFormat.hasMatch(_amount.text.trim()) || !_amount.text.contains('.')
-                        ? 'Isi angka lebih dari 0.'
-                        : 'Titik hanya untuk ribuan; desimal pakai koma.')
+                        ? tr('Isi angka lebih dari 0.', 'Enter a number above 0.')
+                        : tr('Titik hanya untuk ribuan; desimal pakai koma.', 'Use dots for thousands only; use a comma for decimals.'))
                   : null,
             ),
           ),
@@ -298,7 +299,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
             maxLength: maxMerchant,
             textCapitalization: TextCapitalization.words,
             onChanged: (_) => setState(_suggestCategory),
-            decoration: const InputDecoration(labelText: 'Merchant atau penerima'),
+            decoration: InputDecoration(labelText: tr('Merchant atau penerima', 'Merchant or recipient')),
           ),
           const SizedBox(height: 12),
           Row(
@@ -308,11 +309,11 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
                 child: DropdownButtonFormField<Bank>(
                   initialValue: _bank,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Sumber dana'),
+                  decoration: InputDecoration(labelText: tr('Sumber dana', 'Paid with')),
                   items: [
                     for (final b in Bank.selectable) DropdownMenuItem(value: b, child: Text(b.label)),
                   ],
-                  hint: const Text('Pilih'),
+                  hint: Text(tr('Pilih', 'Choose')),
                   onChanged: (v) => setState(() => _bank = v),
                 ),
               ),
@@ -321,7 +322,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
                   child: DropdownButtonFormField<TxType>(
                     initialValue: _type,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Jenis'),
+                    decoration: InputDecoration(labelText: tr('Jenis', 'Type')),
                     items: [
                       for (final t in TxType.values)
                         DropdownMenuItem(value: t, child: Text(t.label)),
@@ -334,8 +335,10 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
           if (_bank == null) ...[
             const SizedBox(height: 8),
             Text(
-              'Pilih sumber dana yang dipakai membayar'
+              tr('Pilih sumber dana yang dipakai membayar'
               '${draft?.source == null ? '' : '; ${draft!.source!.label} dicatat di catatan'}.',
+                  'Choose what you paid with'
+              '${draft?.source == null ? '' : '; ${draft!.source!.label} goes in the note'}.'),
               style: TextStyle(color: theme.colorScheme.secondary),
             ),
           ],
@@ -367,12 +370,12 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
           if (future) ...[
             const SizedBox(height: 8),
             Text(
-              'Waktu tidak boleh di masa depan.',
+              tr('Waktu tidak boleh di masa depan.', "The time can't be in the future."),
               style: TextStyle(color: theme.colorScheme.error),
             ),
           ],
           const SizedBox(height: 16),
-          Text('Kategori', style: theme.textTheme.titleMedium),
+          Text(tr('Kategori', 'Category'), style: theme.textTheme.titleMedium),
           const SizedBox(height: 8),
           CategoryPicker(
             categories: widget.ledger.categories,
@@ -385,7 +388,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
           ),
           if (draft != null && draft.items.isNotEmpty) ...[
             const SizedBox(height: 16),
-            Text('Rincian struk', style: theme.textTheme.titleMedium),
+            Text(tr('Rincian struk', 'Receipt details'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             for (final i in _itemsExpanded ? draft.items : draft.items.take(_itemsPreview))
               MergeSemantics(
@@ -403,12 +406,13 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
                 onPressed: () => setState(() => _itemsExpanded = !_itemsExpanded),
                 child: Text(
                   _itemsExpanded
-                      ? 'Ringkas rincian'
-                      : 'Tampilkan semua (${draft.items.length} barang)',
+                      ? tr('Ringkas rincian', 'Show less')
+                      : tr('Tampilkan semua (${draft.items.length} barang)',
+                  'Show all (${plural(draft.items.length, 'item')})'),
                 ),
               ),
             Text(
-              'Rincian ikut tersimpan di catatan.',
+              tr('Rincian ikut tersimpan di catatan.', 'The details are saved in the note.'),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -419,7 +423,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
             controller: _note,
             maxLength: maxNote,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Catatan (opsional)'),
+            decoration: InputDecoration(labelText: tr('Catatan (opsional)', 'Note (optional)')),
           ),
           if (_error case final error?) ...[
             const SizedBox(height: 8),
@@ -431,7 +435,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
               onPressed: amount == null || future || _saving || _bank == null
                   ? null
                   : () => _save(amount),
-              child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
+              child: Text(_saving ? tr('Menyimpan…', 'Saving…') : tr('Simpan', 'Save')),
             ),
           ),
         ],

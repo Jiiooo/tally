@@ -1,7 +1,9 @@
+import '../../core/language.dart';
+
 import 'package:flutter/material.dart';
 
 /// Yang harus diketik sebelum tombol hapus aktif.
-const deleteConfirmWord = 'HAPUS';
+String get deleteConfirmWord => tr('HAPUS', 'DELETE');
 
 /// Konfirmasi hapus akun. [onDelete] mengembalikan null bila akun terhapus,
 /// atau pesan untuk ditampilkan di sini.
@@ -57,31 +59,31 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Hapus akun')),
+        appBar: AppBar(title: Text(tr('Hapus akun', 'Delete account'))),
         body: ListView(
           padding: EdgeInsets.fromLTRB(20, 8, 20, 32 + MediaQuery.paddingOf(context).bottom),
           children: [
             Text(
-              'Akun yang dihapus',
+              tr('Akun yang dihapus', 'Account to delete'),
               style: theme.textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant),
             ),
             Text(widget.email, style: theme.textTheme.titleMedium),
             const SizedBox(height: 16),
-            const Text(
-              'Semua transaksi, kategori, aturan, anggaran, dan akun Tally-mu dihapus dari server.',
+            Text(
+              tr('Semua transaksi, kategori, aturan, anggaran, dan akun Tally-mu dihapus dari server.', 'All your transactions, categories, rules, budgets, and your Tally account are deleted from the server.'),
             ),
             const SizedBox(height: 8),
             Text(
-              'Tidak bisa dibatalkan.',
+              tr('Tidak bisa dibatalkan.', "This can't be undone."),
               style: theme.textTheme.titleMedium?.copyWith(color: cs.error),
             ),
             const SizedBox(height: 8),
-            const Text('Email bank di Gmail tidak disentuh.'),
+            Text(tr('Email bank di Gmail tidak disentuh.', "Bank emails in Gmail aren't touched.")),
             const SizedBox(height: 20),
             OutlinedButton(
               style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               onPressed: _busy ? null : () => widget.onExport(context),
-              child: const Text('Ekspor dulu'),
+              child: Text(tr('Ekspor dulu', 'Export first')),
             ),
             const SizedBox(height: 24),
             TextField(
@@ -90,7 +92,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
               autocorrect: false,
               enableSuggestions: false,
               textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(labelText: 'Ketik HAPUS untuk melanjutkan'),
+              decoration: InputDecoration(labelText: tr('Ketik HAPUS untuk melanjutkan', 'Type DELETE to continue')),
             ),
             const SizedBox(height: 16),
             if (_message != null) ...[
@@ -105,14 +107,14 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
               builder: (context, value, _) => FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: cs.error, foregroundColor: cs.onError),
                 onPressed: !_busy && value.text.trim() == deleteConfirmWord ? _delete : null,
-                child: const Text('Hapus akun selamanya'),
+                child: Text(tr('Hapus akun selamanya', 'Delete account forever')),
               ),
             ),
             if (_busy) ...[
               const SizedBox(height: 16),
-              const LinearProgressIndicator(semanticsLabel: 'Menghapus akun'),
+              LinearProgressIndicator(semanticsLabel: tr('Menghapus akun', 'Deleting account')),
               const SizedBox(height: 8),
-              const Text('Menghapus akun… Jangan tutup aplikasi.'),
+              Text(tr('Menghapus akun… Jangan tutup aplikasi.', 'Deleting account… Keep the app open.')),
             ],
           ],
         ),

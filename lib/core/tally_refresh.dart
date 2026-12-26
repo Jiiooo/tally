@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'tally_logo.dart';
+import 'language.dart';
 
 /// Tarik-untuk-sinkron dengan garis tally: tiap garis muncul selagi ditarik,
 /// lalu digambar berulang selama [onRefresh] berjalan.
@@ -99,7 +100,7 @@ class _TallyRefreshState extends State<TallyRefresh> with TickerProviderStateMix
                     right: 0,
                     child: Center(
                       child: Semantics(
-                        label: _refreshing ? 'Menyinkronkan' : 'Tarik untuk sinkron',
+                        label: _refreshing ? tr('Menyinkronkan', 'Syncing') : tr('Tarik untuk sinkron', 'Pull to sync'),
                         child: ExcludeSemantics(
                           child: TallyLogo(
                             size: 44,

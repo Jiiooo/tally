@@ -10,6 +10,7 @@ import '../budget/budget_section.dart' show keepAmounts;
 import '../settings/background_section.dart';
 import 'bill_section.dart' show billStatusStyle;
 import 'bill_sheet.dart';
+import '../../core/language.dart';
 
 /// [ledger] dan [background] diteruskan: rute baru tidak melihat provider milik
 /// layar utama.
@@ -32,7 +33,7 @@ class BillsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Tagihan rutin')),
+    appBar: AppBar(title: Text(tr('Tagihan rutin', 'Recurring bills'))),
     body: ListenableBuilder(
       listenable: Listenable.merge([ledger, background]),
       builder: (context, _) => _body(context),
@@ -47,17 +48,17 @@ class BillsScreen extends StatelessWidget {
       action: FilledButton.tonal(
         style: FilledButton.styleFrom(minimumSize: const Size(160, 48)),
         onPressed: ledger.load,
-        child: const Text('Coba lagi'),
+        child: Text(tr('Coba lagi', 'Try again')),
       ),
     );
     if (!ledger.loaded) {
       final error = ledger.error;
-      return error == null ? const SkeletonList() : retry('Data belum termuat', error);
+      return error == null ? const SkeletonList() : retry(tr('Data belum termuat', "Data didn't load"), error);
     }
     if (!ledger.billsAvailable) {
       return retry(
-        'Tagihan belum bisa dimuat',
-        'Catatanmu yang lain tetap aman. Periksa internet, lalu coba lagi.',
+        tr('Tagihan belum bisa dimuat', "Bills couldn't be loaded"),
+        tr('Catatanmu yang lain tetap aman. Periksa internet, lalu coba lagi.', 'Your other records are safe. Check your internet, then try again.'),
       );
     }
 
@@ -76,7 +77,7 @@ class BillsScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Pengingat butuh sinkron otomatis dan notifikasinya menyala.',
+                  tr('Pengingat butuh sinkron otomatis dan notifikasinya menyala.', 'Reminders need automatic sync and its notifications turned on.'),
                   style: muted,
                 ),
                 const SizedBox(height: 8),
@@ -85,7 +86,7 @@ class BillsScreen extends StatelessWidget {
                   onPressed: () => Navigator.of(context).push<void>(
                     MaterialPageRoute(builder: (_) => _SyncSwitches(sync)),
                   ),
-                  child: const Text('Buka pengaturan sinkron'),
+                  child: Text(tr('Buka pengaturan sinkron', 'Open sync settings')),
                 ),
               ],
             ),
@@ -99,7 +100,7 @@ class BillsScreen extends StatelessWidget {
                   Icon(Icons.event_repeat_rounded, size: 40, color: theme.colorScheme.primary),
                   const SizedBox(height: 16),
                   Text(
-                    'Belum ada tagihan. Tally menyarankannya sendiri sesudah tiga bulan dibayar.',
+                    tr('Belum ada tagihan. Tally menyarankannya sendiri sesudah tiga bulan dibayar.', 'No bills yet. Tally suggests them after three months of payments.'),
                     textAlign: TextAlign.center,
                     style: muted,
                   ),
@@ -114,7 +115,7 @@ class BillsScreen extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: () => showBillSheet(context, ledger),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Tambah tagihan'),
+              label: Text(tr('Tambah tagihan', 'Add bill')),
             ),
           ),
         ),
@@ -135,7 +136,7 @@ class _BillTile extends StatelessWidget {
     final cs = theme.colorScheme;
     final amount = billAmountText(view);
     final due = view.due;
-    final next = due == null ? null : 'Berikutnya ${billDate(due)}';
+    final next = due == null ? null : tr('Berikutnya ${billDate(due)}', 'Next ${billDate(due)}');
     final status = billStatusText(view);
     final (icon, color) = billStatusStyle(view.state, cs);
     final line = [amount, next].nonNulls.join(', ');
@@ -198,7 +199,7 @@ class _SyncSwitches extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Sinkron otomatis')),
+    appBar: AppBar(title: Text(tr('Sinkron otomatis', 'Automatic sync'))),
     body: ListView(
       padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + MediaQuery.paddingOf(context).bottom),
       children: [

@@ -5,14 +5,20 @@ import '../../data/ledger_controller.dart';
 import '../manual/manual_form_sheet.dart';
 import 'receipt_flow.dart';
 import 'voice_flow.dart';
+import '../../core/language.dart';
 
 enum QuickAction {
-  voice('Catat Suara', Icons.mic_rounded),
-  receipt('Foto Struk', Icons.document_scanner_rounded),
-  manual('Input Manual', Icons.edit_rounded);
+  voice(Icons.mic_rounded),
+  receipt(Icons.document_scanner_rounded),
+  manual(Icons.edit_rounded);
 
-  const QuickAction(this.label, this.icon);
-  final String label;
+  const QuickAction(this.icon);
+
+  String get label => switch (this) {
+        voice => tr('Catat Suara', 'Voice entry'),
+        receipt => tr('Foto Struk', 'Scan receipt'),
+        manual => tr('Input Manual', 'Manual entry'),
+      };
   final IconData icon;
 }
 
@@ -35,7 +41,7 @@ class QuickAddFab extends StatelessWidget {
     child: Builder(
       builder: (context) => FloatingActionButton(
         heroTag: heroTag,
-        tooltip: 'Tambah transaksi',
+        tooltip: tr('Tambah transaksi', 'Add transaction'),
         onPressed: () async {
           final box = context.findRenderObject()! as RenderBox;
           final origin = box.localToGlobal(Offset.zero) & box.size;
@@ -63,7 +69,7 @@ class QuickMenuRoute extends PopupRoute<QuickAction> {
   @override
   bool get barrierDismissible => true;
   @override
-  String get barrierLabel => 'Tutup menu';
+  String get barrierLabel => tr('Tutup menu', 'Close menu');
   @override
   Duration get transitionDuration => const Duration(milliseconds: 420);
   @override
@@ -128,7 +134,7 @@ class _QuickMenu extends StatelessWidget {
           rect: origin,
           child: FloatingActionButton(
             heroTag: null,
-            tooltip: 'Tutup menu',
+            tooltip: tr('Tutup menu', 'Close menu'),
             backgroundColor: cs.primaryContainer,
             foregroundColor: cs.onPrimaryContainer,
             onPressed: () => Navigator.of(context).pop(),

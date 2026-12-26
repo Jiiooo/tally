@@ -6,6 +6,7 @@ import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import '../../data/transaction_repository.dart' show MerchantRule;
 import 'category_form.dart';
+import '../../core/language.dart';
 
 Future<void> openCategoryEdit(BuildContext context, LedgerController ledger, Category category) =>
     Navigator.of(context).push<void>(MaterialPageRoute(
@@ -49,7 +50,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
     setState(() => _deleting = true);
     final error = await ledger.deleteCategory(category.id, target);
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(SnackBar(content: Text(error ?? '${category.name} dihapus')));
+    messenger.showSnackBar(SnackBar(content: Text(error ?? tr('${category.name} dihapus', '${category.name} deleted'))));
     if (!mounted) return;
     // Sudah hilang (juga bila hanya muat ulang yang gagal): kembali ke daftar.
     if (error == null || ledger.category(category.id) == null) {
@@ -63,7 +64,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
     if (_busy) return;
     final messenger = ScaffoldMessenger.of(context);
     final to = await showModalBottomSheet<String>(
-      barrierLabel: 'Tutup',
+      barrierLabel: tr('Tutup', 'Close'),
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -71,7 +72,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
       builder: (context) => SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('Pindahkan "${rule.pattern}" ke', style: Theme.of(context).textTheme.titleLarge),
+          Text(tr('Pindahkan "${rule.pattern}" ke', 'Move "${rule.pattern}" to'), style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 16),
           CategoryPicker(
             categories: ledger.categories,
@@ -88,13 +89,15 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(
       content: Text(error ??
-          '"${rule.pattern}" dipindah ke ${categoryName(ledger.category(to))}, '
-              '${change.rows.length} transaksi'),
+          tr('"${rule.pattern}" dipindah ke ${categoryName(ledger.category(to))}, '
+'${change.rows.length} transaksi',
+'"${rule.pattern}" moved to ${categoryName(ledger.category(to))}, '
+'${plural(change.rows.length, 'transaction')}')),
       persist: false,
       action: error != null
           ? null
           : SnackBarAction(
-              label: 'Urungkan',
+              label: tr('Urungkan', 'Undo'),
               onPressed: () async {
                 final failed = await ledger.undoCategory(change);
                 if (failed != null) messenger.showSnackBar(SnackBar(content: Text(failed)));
@@ -111,12 +114,12 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
     if (mounted) setState(() => _busy = false);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(
-      content: Text(error ?? 'Aturan dihapus. Hanya transaksi baru yang terpengaruh.'),
+      content: Text(error ?? tr('Aturan dihapus. Hanya transaksi baru yang terpengaruh.', 'Rule removed. Only new transactions are affected.')),
       persist: false,
       action: error != null
           ? null
           : SnackBarAction(
-              label: 'Urungkan',
+              label: tr('Urungkan', 'Undo'),
               onPressed: () async {
                 final failed = await ledger.restoreRule(rule);
                 if (failed != null) messenger.showSnackBar(SnackBar(content: Text(failed)));
@@ -127,7 +130,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Ubah kategori')),
+        appBar: AppBar(title: Text(tr('Ubah kategori', 'Edit category'))),
         body: ListenableBuilder(listenable: ledger, builder: (context, _) => _body(context)),
       );
 
@@ -148,22 +151,26 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
           onSaved: (_) {
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
-              ..showSnackBar(const SnackBar(content: Text('Tersimpan')));
+              ..showSnackBar(SnackBar(content: Text(tr('Tersimpan', 'Saved'))));
           },
         ),
         const SizedBox(height: 24),
-        Semantics(header: true, child: Text('Aturan otomatis', style: theme.textTheme.titleLarge)),
+        Semantics(header: true, child: Text(tr('Aturan otomatis', 'Automatic rules'), style: theme.textTheme.titleLarge)),
         const SizedBox(height: 8),
         Text(
             !ledger.rulesAvailable
-                ? 'Aturan belum terbaca. Periksa internet, lalu coba lagi.'
+                ? tr('Aturan belum terbaca. Periksa internet, lalu coba lagi.', "Rules didn't load. Check your internet, then try again.")
                 : rules.isEmpty
-                    ? 'Belum ada aturan untuk kategori ini.'
+                    ? tr('Belum ada aturan untuk kategori ini.', 'No rules for this category yet.')
                     : category.isFallback
-                        ? 'Nama ini sengaja tetap di Lainnya. Hapus agar muncul lagi di '
-                            'Rapikan kategori.'
-                        : 'Nama yang memuat kata ini masuk ke ${category.name}. Menghapus '
-                            'aturan tidak mengubah transaksi yang sudah ada.',
+                        ? tr('Nama ini sengaja tetap di Lainnya. Hapus agar muncul lagi di '
+'Rapikan kategori.',
+'This name is kept in Other on purpose. Remove it to see it again in '
+'Tidy categories.')
+                        : tr('Nama yang memuat kata ini masuk ke ${category.name}. Menghapus '
+'aturan tidak mengubah transaksi yang sudah ada.',
+'Names containing this word go to ${category.name}. Removing a '
+'rule doesn\'t change existing transactions.'),
             style: muted),
         for (final r in rules)
           Padding(
@@ -172,12 +179,12 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
             child: Row(children: [
               Expanded(child: Text(r.pattern, style: theme.textTheme.titleMedium)),
               IconButton(
-                tooltip: 'Pindahkan aturan ${r.pattern}',
+                tooltip: tr('Pindahkan aturan ${r.pattern}', 'Move rule ${r.pattern}'),
                 onPressed: _busy ? null : () => _move(r),
                 icon: const Icon(Icons.drive_file_move_outlined),
               ),
               IconButton(
-                tooltip: 'Hapus aturan ${r.pattern}',
+                tooltip: tr('Hapus aturan ${r.pattern}', 'Remove rule ${r.pattern}'),
                 onPressed: _busy ? null : () => _remove(r),
                 icon: const Icon(Icons.delete_outline),
               ),
@@ -190,7 +197,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
                 foregroundColor: cs.error, minimumSize: const Size.fromHeight(48)),
             onPressed: _deleting ? null : () => _delete(category),
             icon: const Icon(Icons.delete_outline),
-            label: Text(_deleting ? 'Menghapus…' : 'Hapus kategori'),
+            label: Text(_deleting ? tr('Menghapus…', 'Deleting…') : tr('Hapus kategori', 'Delete category')),
           ),
         ],
       ]),
@@ -225,24 +232,30 @@ class _DeleteDialogState extends State<_DeleteDialog> {
   @override
   Widget build(BuildContext context) {
     final rules =
-        widget.rules == null ? 'semua aturan otomatisnya' : '${widget.rules} aturan otomatis';
+        widget.rules == null
+        ? tr('semua aturan otomatisnya', 'all its automatic rules')
+        : tr('${widget.rules} aturan otomatis', plural(widget.rules!, 'automatic rule'));
     // Aturan ke "Lainnya" berarti "Tetap Lainnya", jadi di sana aturan dihapus.
     final toFallback = widget.targets.any((c) => c.id == _target && c.isFallback);
     final moved = toFallback
-        ? '${widget.transactions} transaksi dipindah dan $rules dihapus; namanya muncul '
-            'lagi di Rapikan kategori.'
-        : '${widget.transactions} transaksi dan $rules dipindah.';
+        ? tr('${widget.transactions} transaksi dipindah dan $rules dihapus; namanya muncul '
+'lagi di Rapikan kategori.',
+'Moves ${plural(widget.transactions, 'transaction')} and removes $rules. The names '
+'will show up again in Tidy categories.')
+        : tr('${widget.transactions} transaksi dan $rules dipindah.',
+            'Moves ${plural(widget.transactions, 'transaction')} and $rules.');
     return AlertDialog(
       scrollable: true,
-      title: Text('Hapus ${widget.category.name}?'),
+      title: Text(tr('Hapus ${widget.category.name}?', 'Delete ${widget.category.name}?')),
       content: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('$moved Anggaran kategori ini, bila ada, ikut dihapus. Tidak bisa diurungkan.'),
+        Text(tr('$moved Anggaran kategori ini, bila ada, ikut dihapus. Tidak bisa diurungkan.',
+          "$moved This category's budget, if any, is deleted too. This can't be undone.")),
         const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           initialValue: _target,
           isExpanded: true,
           itemHeight: null,
-          decoration: const InputDecoration(labelText: 'Pindahkan ke'),
+          decoration: InputDecoration(labelText: tr('Pindahkan ke', 'Move to')),
           items: [
             for (final c in widget.targets)
               DropdownMenuItem(value: c.id, child: Text(c.name)),
@@ -251,11 +264,11 @@ class _DeleteDialogState extends State<_DeleteDialog> {
         ),
       ]),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Batal', 'Cancel'))),
         TextButton(
           style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
           onPressed: _target == null ? null : () => Navigator.pop(context, _target),
-          child: const Text('Hapus'),
+          child: Text(tr('Hapus', 'Delete')),
         ),
       ],
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../quick_entry/quick_services.dart';
 import '../quick_entry/voice_guide.dart';
+import '../../core/language.dart';
 
 /// Tulisan di layar Google, menurut bahasa HP.
 typedef GoogleLabels = ({
@@ -65,8 +66,8 @@ class BankEmailMockup extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Bank-mu', style: theme.textTheme.titleMedium),
-            Text('Pembayaran berhasil · Rp 37.000',
+            Text(tr('Bank-mu', 'Your bank'), style: theme.textTheme.titleMedium),
+            Text(tr('Pembayaran berhasil · Rp 37.000', 'Payment successful · Rp 37.000'),
                 style: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
           ]),
         ),

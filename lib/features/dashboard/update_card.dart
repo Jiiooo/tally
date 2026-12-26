@@ -6,6 +6,7 @@ import '../../core/update/update_controller.dart';
 import '../../core/update/update_info.dart';
 import 'background_offer.dart';
 import 'sync_warning.dart';
+import '../../core/language.dart';
 
 /// Paling banyak satu kartu kabar di Ringkasan: peringatan sinkron, lalu versi
 /// baru, lalu tawaran sinkron otomatis.
@@ -43,7 +44,7 @@ class UpdateBody extends StatelessWidget {
   Future<void> _open(BuildContext context, String page) async {
     final messenger = ScaffoldMessenger.of(context);
     if (await controller.open(page)) return;
-    messenger.showSnackBar(const SnackBar(content: Text('Halamannya tidak bisa dibuka.')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('Halamannya tidak bisa dibuka.', "Couldn't open the page."))));
   }
 
   @override
@@ -55,14 +56,14 @@ class UpdateBody extends StatelessWidget {
         : FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => _open(context, page),
-            child: const Text('Cara memperbarui', textAlign: TextAlign.center),
+            child: Text(tr('Cara memperbarui', 'How to update'), textAlign: TextAlign.center),
           );
     final later = onLater == null
         ? null
         : TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: onLater,
-            child: const Text('Nanti saja'),
+            child: Text(tr('Nanti saja', 'Later')),
           );
     // Huruf besar: dua tombol sebaris membuat labelnya pecah per suku kata.
     final stacked = MediaQuery.textScalerOf(context).scale(12) > 15;
@@ -76,7 +77,7 @@ class UpdateBody extends StatelessWidget {
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text('Tally ${info.version} sudah ada', style: theme.textTheme.titleMedium),
+                child: Text(tr('Tally ${info.version} sudah ada', 'Tally ${info.version} is available'), style: theme.textTheme.titleMedium),
               ),
             ),
           ],

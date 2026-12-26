@@ -9,6 +9,7 @@ import '../parsers/bank_parser.dart';
 import 'categorizer.dart';
 import 'csv_export.dart';
 import 'models.dart';
+import '../core/language.dart';
 
 const maxImportBytes = 5 * 1024 * 1024;
 const maxImportRows = 10000;
@@ -16,12 +17,15 @@ const maxImportRows = 10000;
 /// Sama dengan batas baris kategori per akun (migrasi 0500).
 const maxCategories = 100;
 
-const notTallyFileMessage =
-    'Ini bukan berkas ekspor Tally, atau sudah diubah aplikasi lain. '
-    'Pakai berkas asli dari Ekspor ke CSV.';
-const emptyFileMessage = 'Berkas ini tidak berisi transaksi.';
-const fileTooLargeMessage = 'Berkas ini terlalu besar. Paling besar 5 MB.';
-const tooManyRowsMessage = 'Berkas ini terlalu panjang. Paling banyak 10.000 transaksi.';
+String get notTallyFileMessage => tr('Ini bukan berkas ekspor Tally, atau sudah diubah aplikasi lain. '
+    'Pakai berkas asli dari Ekspor ke CSV.',
+    "This isn't a Tally export, or another app changed it. Use the original file from Export to CSV.");
+String get emptyFileMessage => tr('Berkas ini tidak berisi transaksi.',
+    "This file has no transactions.");
+String get fileTooLargeMessage => tr('Berkas ini terlalu besar. Paling besar 5 MB.',
+    "This file is too large. 5 MB at most.");
+String get tooManyRowsMessage => tr('Berkas ini terlalu panjang. Paling banyak 10.000 transaksi.',
+    "This file is too long. 10.000 transactions at most.");
 
 /// Berkas ditolak seluruhnya; [message] kalimat tetap untuk UI.
 class CsvImportError implements Exception {
@@ -177,21 +181,21 @@ ImportRow? _row(List<String> cells, DateTime latest) {
 
 /// [now] jam dinding WIB. Melempar [CsvImportError].
 ParsedCsv parseCsv(Uint8List bytes, DateTime now) {
-  if (bytes.length > maxImportBytes) throw const CsvImportError(fileTooLargeMessage);
+  if (bytes.length > maxImportBytes) throw CsvImportError(fileTooLargeMessage);
   final String text;
   try {
     // Utf8Decoder membuang BOM sendiri.
     text = utf8.decode(bytes);
   } on FormatException {
-    throw const CsvImportError(notTallyFileMessage);
+    throw CsvImportError(notTallyFileMessage);
   }
   final records = _records(text);
   if (records == null || records.isEmpty || records.first.join(',') != csvHeader.join(',')) {
-    throw const CsvImportError(notTallyFileMessage);
+    throw CsvImportError(notTallyFileMessage);
   }
   final data = records.sublist(1);
-  if (data.length > maxImportRows) throw const CsvImportError(tooManyRowsMessage);
-  if (data.isEmpty) throw const CsvImportError(emptyFileMessage);
+  if (data.length > maxImportRows) throw CsvImportError(tooManyRowsMessage);
+  if (data.isEmpty) throw CsvImportError(emptyFileMessage);
   final latest = DateTime.utc(now.year, now.month, now.day + 1);
   final rows = <ImportRow>[for (final r in data) ?_row(r, latest)];
   return (rows: rows, unreadable: data.length - rows.length);

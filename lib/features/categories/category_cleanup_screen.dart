@@ -15,6 +15,7 @@ import '../../data/models.dart';
 import '../../sync/sync_controller.dart';
 import '../budget/budget_section.dart' show keepAmounts;
 import 'category_form.dart';
+import '../../core/language.dart';
 
 /// [ledger] diteruskan: rute baru tidak melihat provider milik layar utama.
 /// Sync ikut diteruskan untuk tarik-untuk-sinkron.
@@ -97,12 +98,13 @@ class _CategoryCleanupScreenState extends State<CategoryCleanupScreen> {
     }
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(
-      content: Text(error ?? '${group.name}: $category, ${change.rows.length} transaksi'),
+      content: Text(error ?? tr('${group.name}: $category, ${change.rows.length} transaksi',
+              '${group.name}: $category, ${plural(change.rows.length, 'transaction')}')),
       persist: false,
       action: error != null
           ? null
           : SnackBarAction(
-              label: 'Urungkan',
+              label: tr('Urungkan', 'Undo'),
               onPressed: () => _undo(messenger, change, keys, group.key),
             ),
     ));
@@ -117,7 +119,7 @@ class _CategoryCleanupScreenState extends State<CategoryCleanupScreen> {
         content: Text(failed),
         persist: false,
         action: SnackBarAction(
-            label: 'Coba lagi', onPressed: () => _undo(messenger, change, keys, key)),
+            label: tr('Coba lagi', 'Try again'), onPressed: () => _undo(messenger, change, keys, key)),
       ));
     } else if (mounted) {
       setState(() {
@@ -129,7 +131,7 @@ class _CategoryCleanupScreenState extends State<CategoryCleanupScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Rapikan kategori')),
+        appBar: AppBar(title: Text(tr('Rapikan kategori', 'Tidy categories'))),
         body: ListenableBuilder(
           listenable: ledger,
           builder: (context, _) => LedgerBody(ledger: ledger, builder: _content),
@@ -144,12 +146,12 @@ class _CategoryCleanupScreenState extends State<CategoryCleanupScreen> {
     if (!ledger.rulesAvailable) {
       return full(EmptyState(
         icon: Icons.cloud_off_outlined,
-        title: 'Aturan kategori belum terbaca',
-        message: 'Periksa internet, lalu coba lagi.',
+        title: tr('Aturan kategori belum terbaca', "Category rules didn't load"),
+        message: tr('Periksa internet, lalu coba lagi.', 'Check your internet, then try again.'),
         action: FilledButton.tonal(
             style: FilledButton.styleFrom(minimumSize: const Size(160, 48)),
             onPressed: ledger.load,
-            child: const Text('Coba lagi')),
+            child: Text(tr('Coba lagi', 'Try again'))),
       ));
     }
 
@@ -177,12 +179,13 @@ class _CategoryCleanupScreenState extends State<CategoryCleanupScreen> {
 
     final nameless = data.nameless == 0
         ? null
-        : '${data.nameless} transaksi tanpa nama diubah satu per satu di Transaksi.';
+        : tr('${data.nameless} transaksi tanpa nama diubah satu per satu di Transaksi.',
+            '${plural(data.nameless, 'unnamed transaction')}: change them one by one in Transactions.');
     if (shown.isEmpty) {
       return full(EmptyState(
         icon: Icons.check_circle_outline,
-        title: 'Semua sudah punya kategori',
-        message: nameless ?? 'Tidak ada nama yang tersisa di Lainnya.',
+        title: tr('Semua sudah punya kategori', 'Everything has a category'),
+        message: nameless ?? tr('Tidak ada nama yang tersisa di Lainnya.', 'No names left in Other.'),
       ));
     }
 
@@ -190,7 +193,8 @@ class _CategoryCleanupScreenState extends State<CategoryCleanupScreen> {
     final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final total = waiting.fold(0.0, (sum, g) => sum + (g.total * 100).round()) / 100;
     String header(double amount) => keepAmounts(
-        '${Fmt.rupiah(amount)} di ${waiting.length} nama belum punya kategori');
+        tr('${Fmt.rupiah(amount)} di ${waiting.length} nama belum punya kategori',
+            '${Fmt.rupiah(amount)} across ${plural(waiting.length, 'name')} with no category'));
     final categories = [
       for (final c in ledger.categories)
         if (!c.isFallback) c
@@ -212,7 +216,7 @@ class _CategoryCleanupScreenState extends State<CategoryCleanupScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Text('Pilih sekali: transaksi baru dengan nama yang sama ikut otomatis.', style: muted),
+        Text(tr('Pilih sekali: transaksi baru dengan nama yang sama ikut otomatis.', 'Choose once: new transactions with the same name follow automatically.'), style: muted),
         const SizedBox(height: 4),
         // Column, bukan item daftar lepas: tiap kartu mempertahankan animasinya.
         Column(children: [
@@ -344,7 +348,8 @@ class _NameCard extends StatelessWidget {
         maxLines: 2, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleMedium);
     final amount = Text(keepAmounts(Fmt.rupiah(group.total)), style: theme.textTheme.amountRow);
     final meta = Text(
-        '${group.count} transaksi · terakhir ${Fmt.date(group.transactions.first.occurredAt)}',
+        tr('${group.count} transaksi · terakhir ${Fmt.date(group.transactions.first.occurredAt)}',
+                        '${plural(group.count, 'transaction')} · last ${Fmt.date(group.transactions.first.occurredAt)}'),
         style: small);
     return Container(
       margin: const EdgeInsets.only(top: 12),
@@ -413,8 +418,10 @@ class _NameCard extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: Text(
-                              'Nama ini terlalu pendek untuk aturan: transaksi barunya '
-                              'tidak dipilah otomatis.',
+                              tr('Nama ini terlalu pendek untuk aturan: transaksi barunya '
+'tidak dipilah otomatis.',
+'This name is too short for a rule, so new transactions '
+'won\'t be sorted automatically.'),
                               style: small),
                         ),
                       const SizedBox(height: 8),
@@ -428,7 +435,7 @@ class _NameCard extends StatelessWidget {
                           style: TextButton.styleFrom(
                               minimumSize: const Size(48, 48), foregroundColor: muted),
                           onPressed: onKeep,
-                          child: const Text('Tetap Lainnya'),
+                          child: Text(tr('Tetap Lainnya', 'Keep in Other')),
                         ),
                     ]),
                   ),

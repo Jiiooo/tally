@@ -10,6 +10,7 @@ import '../../data/trends.dart';
 import '../budget/budget_section.dart' show keepAmounts;
 import 'trend_bars.dart';
 import 'trend_text.dart';
+import '../../core/language.dart';
 
 /// [ledger] diteruskan: rute baru tidak melihat provider milik layar utama.
 Future<void> openTrends(BuildContext context, LedgerController ledger) => Navigator.of(context)
@@ -51,7 +52,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Tren')),
+        appBar: AppBar(title: Text(tr('Tren', 'Trends'))),
         body: ListenableBuilder(
           listenable: ledger,
           builder: (context, _) => LedgerBody(ledger: ledger, builder: _content),
@@ -61,15 +62,15 @@ class _TrendsScreenState extends State<TrendsScreen> {
   Widget _content(BuildContext context) {
     final trends = ledger.trends(_count);
     if (!trends.enough) {
-      return const CustomScrollView(
+      return CustomScrollView(
         physics: AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverFillRemaining(
             hasScrollBody: false,
             child: EmptyState(
               icon: Icons.bar_chart_rounded,
-              title: 'Belum cukup data',
-              message: 'Tren muncul setelah ada catatan di dua bulan.',
+              title: tr('Belum cukup data', 'Not enough data yet'),
+              message: tr('Tren muncul setelah ada catatan di dua bulan.', 'Trends appear once there are records in two months.'),
             ),
           ),
         ],
@@ -81,7 +82,7 @@ class _TrendsScreenState extends State<TrendsScreen> {
     final months = trends.months;
     final filter = _category;
     final category = filter == null ? null : ledger.category(filter.id);
-    final name = filter == null ? 'Semua pengeluaran' : categoryName(category);
+    final name = filter == null ? tr('Semua pengeluaran', 'All spending') : categoryName(category);
     final values = [for (final m in months) m.amountOf(filter)];
     final average = trends.average(filter);
     var selected = months.indexWhere((m) => m.month == _month);
@@ -90,11 +91,12 @@ class _TrendsScreenState extends State<TrendsScreen> {
     final note = monthNote(picked, trends.day);
     final color = filter == null ? cs.primary : categoryColor(category, theme.brightness);
     final description = [
-      'Grafik $name per bulan.',
+      tr('Grafik $name per bulan.', '$name per month chart.'),
       for (final m in months)
         '${m.month.monthLabel} ${Fmt.rupiah(m.amountOf(filter))}'
             '${monthNote(m, trends.day) == null ? '' : ', ${monthNote(m, trends.day)}'}.',
-      if (average != null) 'Rata-rata bulan penuh ${Fmt.rupiah(average)}.',
+      if (average != null) tr('Rata-rata bulan penuh ${Fmt.rupiah(average)}.',
+          'Full-month average ${Fmt.rupiah(average)}.'),
     ].join(' ');
 
     return ListView(
@@ -109,9 +111,9 @@ class _TrendsScreenState extends State<TrendsScreen> {
             selectedForegroundColor: cs.onPrimaryContainer,
           ),
           showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: 6, label: Text('6 bulan')),
-            ButtonSegment(value: 12, label: Text('12 bulan')),
+          segments: [
+            ButtonSegment(value: 6, label: Text(tr('6 bulan', '6 months'))),
+            ButtonSegment(value: 12, label: Text(tr('12 bulan', '12 months'))),
           ],
           selected: {_count},
           onSelectionChanged: (v) => setState(() => _count = v.first),
@@ -163,10 +165,11 @@ class _TrendsScreenState extends State<TrendsScreen> {
         Text(
           [
             if (average != null)
-              'Garis putus-putus: rata-rata bulan penuh, ${Fmt.rupiahShort(average)}.',
-            'Batang bergaris tepi: bulan ini, masih berjalan.',
+              tr('Garis putus-putus: rata-rata bulan penuh, ${Fmt.rupiahShort(average)}.',
+                    'Dashed line: full-month average, ${Fmt.rupiahShort(average)}.'),
+            tr('Batang bergaris tepi: bulan ini, masih berjalan.', 'Outlined bar: this month, still going.'),
             if (months.any((m) => m.partial))
-              'Batang berarsir: data sebagian, tidak ikut rata-rata.',
+              tr('Batang berarsir: data sebagian, tidak ikut rata-rata.', 'Hatched bar: partial data, left out of the average.'),
           ].join(' '),
           style: theme.textTheme.labelMedium?.copyWith(color: cs.onSurfaceVariant),
         ),
@@ -178,11 +181,11 @@ class _TrendsScreenState extends State<TrendsScreen> {
             child: TextButton(
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: () => setState(() => _category = null),
-              child: const Text('Tampilkan semua pengeluaran'),
+              child: Text(tr('Tampilkan semua pengeluaran', 'Show all spending')),
             ),
           ),
         const SizedBox(height: 24),
-        Semantics(header: true, child: Text('Per kategori', style: theme.textTheme.titleLarge)),
+        Semantics(header: true, child: Text(tr('Per kategori', 'By category'), style: theme.textTheme.titleLarge)),
         const SizedBox(height: 8),
         for (final id in trends.categoryIds)
           _CategoryTrend(
@@ -222,14 +225,15 @@ class _CategoryTrend extends StatelessWidget {
     final amount = trends.running?.amountOf((id: id)) ?? 0;
     final compared = trends.compare((id: id));
     final sentence = compared == null
-        ? 'belum ada bulan penuh untuk dibandingkan'
+        ? tr('belum ada bulan penuh untuk dibandingkan', 'no full month to compare yet')
         : comparisonText(compared, trends.day);
     return Semantics(
       button: true,
       selected: selected,
       excludeSemantics: true,
       onTap: onTap,
-      label: '${categoryName(category)}, bulan ini ${Fmt.rupiah(amount)}, $sentence',
+      label: tr('${categoryName(category)}, bulan ini ${Fmt.rupiah(amount)}, $sentence',
+          '${categoryName(category)}, this month ${Fmt.rupiah(amount)}, $sentence'),
       child: Material(
         color: selected ? cs.surfaceContainer : Colors.transparent,
         borderRadius: BorderRadius.circular(20),

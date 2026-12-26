@@ -4,6 +4,7 @@ library;
 import '../core/limits.dart';
 import 'amount_parser.dart';
 import 'quick_text_parser.dart';
+import '../core/language.dart';
 
 class ReceiptResult {
   const ReceiptResult({
@@ -32,7 +33,8 @@ class ReceiptResult {
     at: at,
     items: items,
     hint: totalIsGuess && total != null
-        ? 'Baris TOTAL tidak terbaca; ini angka terbesar di struk. Periksa lagi.'
+        ? tr('Baris TOTAL tidak terbaca; ini angka terbesar di struk. Periksa lagi.',
+            "Couldn't read the TOTAL line, so this is the largest number on the receipt. Check it.")
         : null,
   );
 }
@@ -325,12 +327,12 @@ String? buildNote(String? userNote, List<DraftItem> items, {int limit = maxNote}
   final shown = <String>[];
   for (var n = 0; n < parts.length; n++) {
     final left = parts.length - n - 1;
-    final tail = left == 0 ? '' : '; +$left lainnya';
+    final tail = left == 0 ? '' : tr('; +$left lainnya', '; +$left more');
     final candidate = '$text${[...shown, parts[n]].join('; ')}$tail';
     if (candidate.runes.length > limit) break;
     shown.add(parts[n]);
   }
   if (shown.isEmpty) return clip(user.isEmpty ? text.trim() : user, limit);
   final left = parts.length - shown.length;
-  return '$text${shown.join('; ')}${left == 0 ? '' : '; +$left lainnya'}';
+  return '$text${shown.join('; ')}${left == 0 ? '' : tr('; +$left lainnya', '; +$left more')}';
 }

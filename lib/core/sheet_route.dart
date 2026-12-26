@@ -1,3 +1,5 @@
+import 'language.dart';
+
 import 'package:flutter/material.dart';
 
 /// Bottom sheet sebagai PageRoute agar Hero (nominal, ikon) bisa terbang ke dalamnya.
@@ -12,7 +14,7 @@ class HeroSheetRoute<T> extends PageRoute<T> {
   @override
   bool get barrierDismissible => true;
   @override
-  String get barrierLabel => 'Tutup';
+  String get barrierLabel => tr('Tutup', 'Close');
   @override
   Color get barrierColor => const Color(0x99000000);
   @override

@@ -6,6 +6,7 @@ import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import 'category_edit_screen.dart';
 import 'category_form.dart';
+import '../../core/language.dart';
 
 /// [ledger] diteruskan: rute baru tidak melihat provider milik layar utama.
 Future<void> openCategories(BuildContext context, LedgerController ledger) =>
@@ -20,7 +21,7 @@ class CategoriesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Kategori')),
+        appBar: AppBar(title: Text(tr('Kategori', 'Categories'))),
         body: ListenableBuilder(
           listenable: ledger,
           builder: (context, _) => LedgerBody(ledger: ledger, builder: _content),
@@ -48,7 +49,7 @@ class CategoriesScreen extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: () => showNewCategory(context, ledger),
             icon: const Icon(Icons.add_rounded),
-            label: const Text('Kategori baru'),
+            label: Text(tr('Kategori baru', 'New category')),
           ),
         ),
       ],
@@ -71,7 +72,7 @@ class _Row extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       onTap: onTap,
-      label: '${category.name}, $count transaksi',
+      label: tr('${category.name}, $count transaksi', '${category.name}, ${plural(count, 'transaction')}'),
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -82,7 +83,7 @@ class _Row extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(category.name, style: theme.textTheme.titleMedium),
-                Text('$count transaksi',
+                Text(tr('$count transaksi', plural(count, 'transaction')),
                     style: theme.textTheme.labelMedium?.copyWith(color: muted)),
               ]),
             ),

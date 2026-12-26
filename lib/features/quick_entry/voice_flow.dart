@@ -8,6 +8,7 @@ import '../../quick_entry/quick_text_parser.dart';
 import '../manual/manual_form_sheet.dart';
 import 'quick_services.dart';
 import 'voice_guide.dart';
+import '../../core/language.dart';
 
 /// Catat Suara: dengarkan di perangkat, parser yang sama dengan catat cepat teks,
 /// lalu lembar konfirmasi.
@@ -24,30 +25,33 @@ enum _VoicePhase { preparing, listening, failed, guide }
 /// Pesan gagal: apa yang terjadi, lalu apa yang bisa dilakukan.
 typedef _Failure = ({String what, String fix});
 
-const _retryThenGuide = 'Coba lagi. Bila terulang, ikuti panduan paket suara.';
+String get _retryThenGuide => tr('Coba lagi. Bila terulang, ikuti panduan paket suara.',
+    'Try again. If it keeps happening, follow the voice pack guide.');
 
-const _privacy = 'Tally meminta HP mengenali suara secara offline dan tidak menyimpan rekamannya.';
+String get _privacy => tr(
+    'Tally meminta HP mengenali suara secara offline dan tidak menyimpan rekamannya.',
+    'Tally asks your phone to recognise speech offline and keeps no recording.');
 
 /// null berarti paket suara offline belum ada: tampilkan panduan memasangnya.
 _Failure? _issueFailure(SpeechIssue issue) => switch (issue) {
   SpeechIssue.noPermission => (
-    what: 'Izin mikrofon ditolak.',
-    fix: 'Aktifkan di Pengaturan Android, atau ketik catatanmu.',
+    what: tr('Izin mikrofon ditolak.', 'Microphone access denied.'),
+    fix: tr('Aktifkan di Pengaturan Android, atau ketik catatanmu.', 'Turn it on in Android Settings, or type your note.'),
   ),
   SpeechIssue.noOffline => null,
   SpeechIssue.unavailable => (
-    what: 'Pengenalan suara tidak tersedia di perangkat ini.',
-    fix: 'Ketik catatanmu.',
+    what: tr('Pengenalan suara tidak tersedia di perangkat ini.', "Speech recognition isn't available on this device."),
+    fix: tr('Ketik catatanmu.', 'Type your note.'),
   ),
 };
 
-const _Failure _silent = (
-  what: 'Tidak ada suara yang terdengar.',
-  fix: 'Coba lagi dan bicara lebih dekat ke mikrofon.',
+_Failure get _silent => (
+  what: tr('Tidak ada suara yang terdengar.', "Didn't hear anything."),
+  fix: tr('Coba lagi dan bicara lebih dekat ke mikrofon.', 'Try again and speak closer to the microphone.'),
 );
 
 /// Pengenal berhenti tanpa hasil dan tanpa kesalahan.
-const _Failure _noResult = (what: 'Pengenal suara berhenti tanpa hasil.', fix: _retryThenGuide);
+_Failure get _noResult => (what: tr('Pengenal suara berhenti tanpa hasil.', 'The speech recogniser stopped with no result.'), fix: _retryThenGuide);
 
 /// Kode dari plugin speech_to_text (`SpeechRecognizer.ERROR_*` di Android).
 /// null berarti panduan paket suara, seperti [_issueFailure].
@@ -60,16 +64,16 @@ _Failure? _errorFailure(String code) => switch (code) {
   'error_network' ||
   'error_network_timeout' => _issueFailure(SpeechIssue.noOffline),
   'error_busy' || 'error_too_many_requests' => (
-    what: 'Pengenal suara masih sibuk.',
-    fix: 'Tunggu sebentar, lalu coba lagi.',
+    what: tr('Pengenal suara masih sibuk.', 'The speech recogniser is still busy.'),
+    fix: tr('Tunggu sebentar, lalu coba lagi.', 'Wait a moment, then try again.'),
   ),
   'error_audio_error' => (
-    what: 'Mikrofon tidak bisa dipakai.',
-    fix: 'Tutup aplikasi lain yang sedang merekam, lalu coba lagi.',
+    what: tr('Mikrofon tidak bisa dipakai.', "Couldn't use the microphone."),
+    fix: tr('Tutup aplikasi lain yang sedang merekam, lalu coba lagi.', 'Close other apps that are recording, then try again.'),
   ),
   'error_no_match' || 'error_speech_timeout' => _silent,
   // error_client, error_server_disconnected, "error_unknown (N)", dan kode baru.
-  _ => (what: 'Pengenalan suara gagal.', fix: _retryThenGuide),
+  _ => (what: tr('Pengenalan suara gagal.', 'Speech recognition failed.'), fix: _retryThenGuide),
 };
 
 /// Pop dengan draf (boleh tanpa nominal, untuk "Isi manual") atau null bila batal.
@@ -279,8 +283,9 @@ class _VoiceScreenState extends State<VoiceScreen>
     if (draft.amount == null) {
       _partial = draft;
       _fail((
-        what: 'Nominal tidak terdengar dari “$text”.',
-        fix: 'Coba lagi, sebut jumlahnya, mis. “kopi dua puluh ribu pakai gopay”.',
+        what: tr('Nominal tidak terdengar dari “$text”.', 'No amount heard in “$text”.'),
+        fix: tr('Coba lagi, sebut jumlahnya, mis. “kopi dua puluh ribu pakai gopay”.',
+            'Try again and say the amount, e.g. “coffee twenty thousand with gopay”.'),
       ));
       return;
     }
@@ -307,11 +312,11 @@ class _VoiceScreenState extends State<VoiceScreen>
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          tooltip: 'Tutup',
+          tooltip: tr('Tutup', 'Close'),
           icon: const Icon(Icons.close_rounded),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text('Catat Suara'),
+        title: Text(tr('Catat Suara', 'Voice entry')),
       ),
       // Bisa digulir: pesan kesalahan panjang tidak boleh meluap di layar pendek.
       body: SafeArea(
@@ -329,7 +334,9 @@ class _VoiceScreenState extends State<VoiceScreen>
                             const Spacer(),
                             Semantics(
                               button: true,
-                              label: listening ? 'Selesai bicara' : 'Mulai bicara',
+                              label: listening
+                                  ? tr('Selesai bicara', 'Done talking')
+                                  : tr('Mulai bicara', 'Start talking'),
                               excludeSemantics: true,
                               child: GestureDetector(
                                 onTap: listening
@@ -391,20 +398,20 @@ class _VoiceScreenState extends State<VoiceScreen>
                                 // Panduan punya tata letaknya sendiri.
                                 _VoicePhase.guide => const SizedBox.shrink(),
                                 _VoicePhase.preparing => Text(
-                                  'Menyiapkan mikrofon…',
+                                  tr('Menyiapkan mikrofon…', 'Getting the microphone ready…'),
                                   style: tt.titleMedium,
                                 ),
                                 _VoicePhase.listening => Column(
                                   children: [
                                     Text(
-                                      _transcript.isEmpty ? 'Mendengarkan…' : _transcript,
+                                      _transcript.isEmpty ? tr('Mendengarkan…', 'Listening…') : _transcript,
                                       textAlign: TextAlign.center,
                                       style: tt.headlineSmall,
                                     ),
                                     if (_transcript.isEmpty) ...[
                                       const SizedBox(height: 8),
                                       Text(
-                                        'Contoh: “kopi dua puluh ribu pakai gopay”',
+                                        tr('Contoh: “kopi dua puluh ribu pakai gopay”', 'Example: “coffee twenty thousand with gopay”'),
                                         textAlign: TextAlign.center,
                                         style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                                       ),
@@ -428,7 +435,7 @@ class _VoiceScreenState extends State<VoiceScreen>
                                       if (_code != null) ...[
                                         const SizedBox(height: 12),
                                         Text(
-                                          'Kode: $_code',
+                                          tr('Kode: $_code', 'Code: $_code'),
                                           textAlign: TextAlign.center,
                                           style: tt.labelMedium?.copyWith(
                                             color: cs.onSurfaceVariant,
@@ -446,8 +453,8 @@ class _VoiceScreenState extends State<VoiceScreen>
                               TextButton(
                                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                                 onPressed: () => setState(() => _phase = _VoicePhase.guide),
-                                child: const Text(
-                                  'Suara tidak dikenali? Lihat panduan',
+                                child: Text(
+                                  tr('Suara tidak dikenali? Lihat panduan', 'Speech not recognised? See the guide'),
                                   textAlign: TextAlign.center,
                                 ),
                               ),
@@ -459,7 +466,7 @@ class _VoiceScreenState extends State<VoiceScreen>
                                   minimumSize: const Size.fromHeight(48),
                                 ),
                                 onPressed: _stopAndWait,
-                                child: const Text('Selesai'),
+                                child: Text(tr('Selesai', 'Done')),
                               ),
                             if (_phase == _VoicePhase.failed) ...[
                               FilledButton(
@@ -467,7 +474,7 @@ class _VoiceScreenState extends State<VoiceScreen>
                                   minimumSize: const Size.fromHeight(48),
                                 ),
                                 onPressed: _start,
-                                child: const Text('Coba lagi'),
+                                child: Text(tr('Coba lagi', 'Try again')),
                               ),
                               const SizedBox(height: 8),
                               OutlinedButton(
@@ -475,7 +482,7 @@ class _VoiceScreenState extends State<VoiceScreen>
                                   minimumSize: const Size.fromHeight(48),
                                 ),
                                 onPressed: _manual,
-                                child: const Text('Isi manual'),
+                                child: Text(tr('Isi manual', 'Fill in manually')),
                               ),
                             ],
                             const SizedBox(height: 12),

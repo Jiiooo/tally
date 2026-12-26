@@ -12,6 +12,7 @@ import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import 'budget_section.dart';
 import 'budget_sheet.dart';
+import '../../core/language.dart';
 
 /// [ledger] diteruskan: rute baru tidak melihat provider milik layar utama.
 Future<void> openBudgets(BuildContext context, LedgerController ledger) =>
@@ -26,7 +27,7 @@ class BudgetScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Anggaran')),
+    appBar: AppBar(title: Text(tr('Anggaran', 'Budget'))),
     body: ListenableBuilder(listenable: ledger, builder: (context, _) => _body(context)),
   );
 
@@ -38,24 +39,24 @@ class BudgetScreen extends StatelessWidget {
       action: FilledButton.tonal(
         style: FilledButton.styleFrom(minimumSize: const Size(160, 48)),
         onPressed: ledger.load,
-        child: const Text('Coba lagi'),
+        child: Text(tr('Coba lagi', 'Try again')),
       ),
     );
     if (!ledger.loaded) {
       final error = ledger.error;
-      return error == null ? const SkeletonList() : retry('Data belum termuat', error);
+      return error == null ? const SkeletonList() : retry(tr('Data belum termuat', "Data didn't load"), error);
     }
     if (!ledger.budgetsAvailable) {
       return retry(
-        'Anggaran belum bisa dimuat',
-        'Catatanmu yang lain tetap aman. Periksa internet, lalu coba lagi.',
+        tr('Anggaran belum bisa dimuat', "Budgets couldn't be loaded"),
+        tr('Catatanmu yang lain tetap aman. Periksa internet, lalu coba lagi.', 'Your other records are safe. Check your internet, then try again.'),
       );
     }
     if (ledger.categories.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.savings_outlined,
-        title: 'Belum ada kategori',
-        message: 'Anggaran diatur per kategori. Kategori akun ini belum termuat.',
+        title: tr('Belum ada kategori', 'No categories yet'),
+        message: tr('Anggaran diatur per kategori. Kategori akun ini belum termuat.', "Budgets are set per category. This account's categories haven't loaded yet."),
       );
     }
 
@@ -87,12 +88,12 @@ class BudgetScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   Semantics(
                     header: true,
-                    child: Text('Belum ada anggaran', style: theme.textTheme.titleLarge),
+                    child: Text(tr('Belum ada anggaran', 'No budget yet'), style: theme.textTheme.titleLarge),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Pasang batas bulanan, lalu Tally menunjukkan sisa dan jatah per hari '
-                    'sebelum uangnya habis.',
+                    tr('Pasang batas bulanan, lalu Tally menunjukkan sisa dan jatah per hari '
+                    'sebelum uangnya habis.', 'Set a monthly limit and Tally shows what’s left and how much you can spend per day before it runs out.'),
                     style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                   ),
                 ],
@@ -102,7 +103,7 @@ class BudgetScreen extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Text(
-            'Berlaku tiap bulan. Ketuk kategori untuk mengaturnya.',
+            tr('Berlaku tiap bulan. Ketuk kategori untuk mengaturnya.', 'Applies every month. Tap a category to set it.'),
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
         ),
@@ -145,7 +146,7 @@ class _CategoryLimit extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final amount = limit == null ? 'Belum diatur' : '${Fmt.rupiah(limit!)} per bulan';
+    final amount = limit == null ? tr('Belum diatur', 'Not set') : tr('${Fmt.rupiah(limit!)} per bulan', '${Fmt.rupiah(limit!)} a month');
     final now = Fmt.rupiah(current);
     final before = Fmt.rupiah(previous);
     return Semantics(
@@ -153,8 +154,8 @@ class _CategoryLimit extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       label:
-          '${category.name}, ${limit == null ? 'anggaran belum diatur' : 'anggaran $amount'}, '
-          'bulan ini $now, bulan lalu $before',
+          '${category.name}, ${limit == null ? tr('anggaran belum diatur', 'no budget set') : tr('anggaran $amount', 'budget $amount')}, '
+          '${tr('bulan ini $now, bulan lalu $before', 'this month $now, last month $before')}',
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -175,7 +176,7 @@ class _CategoryLimit extends StatelessWidget {
                           : theme.textTheme.amountRow,
                     ),
                     Text(
-                      keepAmounts('Bulan ini $now · bulan lalu $before'),
+                      keepAmounts(tr('Bulan ini $now · bulan lalu $before', 'This month $now · last month $before')),
                       style: theme.textTheme.labelMedium?.copyWith(color: muted),
                     ),
                   ],

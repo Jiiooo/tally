@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/bills.dart';
 import '../../data/ledger_controller.dart';
 import '../budget/budget_section.dart' show keepAmounts;
+import '../../core/language.dart';
 
 /// Sisa ruang di kanan isi panel, agar teks di baris pertama berakhir sebelum
 /// kolom tombol tambah (lebarnya 72 dp dari tepi layar).
@@ -177,7 +178,7 @@ void showUndo(
         content: Text(message),
         persist: false,
         action: SnackBarAction(
-          label: 'Urungkan',
+          label: tr('Urungkan', 'Undo'),
           onPressed: () async {
             final error = await undo();
             if (error != null && messenger.mounted) {
@@ -217,7 +218,9 @@ class _SuggestionState extends State<_Suggestion> {
     }
     showUndo(
       messenger,
-      remind ? '$name akan diingatkan' : '$name tidak disarankan lagi',
+      remind
+          ? tr('$name akan diingatkan', "You'll be reminded about $name")
+          : tr('$name tidak disarankan lagi', "$name won't be suggested again"),
       result.undo,
     );
   }
@@ -251,12 +254,12 @@ class _SuggestionState extends State<_Suggestion> {
             FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: _busy ? null : () => _answer(true),
-              child: const Text('Ya, ingatkan'),
+              child: Text(tr('Ya, ingatkan', 'Yes, remind me')),
             ),
             TextButton(
               style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
               onPressed: _busy ? null : () => _answer(false),
-              child: const Text('Bukan'),
+              child: Text(tr('Bukan', 'No')),
             ),
           ],
         ),

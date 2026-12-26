@@ -34,6 +34,7 @@ import '../trends/trend_card.dart';
 import 'card_stack.dart';
 import 'daily_bars.dart';
 import 'update_card.dart';
+import '../../core/language.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key, this.onSeeAll});
@@ -92,7 +93,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ]),
           actions: [
             IconButton(
-              tooltip: 'Sinkronkan Gmail',
+              tooltip: tr('Sinkronkan Gmail', 'Sync Gmail'),
               onPressed: sync.canSync ? () => sync.sync(interactive: true) : null,
               icon: const Icon(Icons.sync_rounded),
             ),
@@ -113,7 +114,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 currentBills(ledger.billList).isEmpty) {
               return Column(children: [
                 QuickTextField(ledger: ledger),
-                const Expanded(
+                Expanded(
                   child: CustomScrollView(slivers: [
                     // Ikut digulir, agar tidak meluap di layar pendek atau huruf besar.
                     SliverToBoxAdapter(child: HomeNotice()),
@@ -122,9 +123,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: SyncAwareEmpty(
                         idle: EmptyState(
                           icon: Icons.credit_card_rounded,
-                          title: 'Belum ada transaksi',
+                          title: tr('Belum ada transaksi', 'No transactions yet'),
                           message:
-                              'Sinkronkan Gmail atau catat sendiri. Ringkasan bulan ini muncul di sini.',
+                              tr('Sinkronkan Gmail atau catat sendiri. Ringkasan bulan ini muncul di sini.', "Sync Gmail or add one yourself. This month's overview will show up here."),
                           action: GuideButton(),
                         ),
                       ),
@@ -208,7 +209,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: _emptyMonth(ledger.transactions.isEmpty),
                   ),
                 ] else ...[
-                  _Heading('Pengeluaran harian', compact: fit.compact, topCut: fit.headingCut),
+                  _Heading(tr('Pengeluaran harian', 'Daily spending'), compact: fit.compact, topCut: fit.headingCut),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: DailyBars(
@@ -220,7 +221,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ],
                 if (billing) ...[
-                  _Heading('Tagihan rutin', compact: fit.compact, tall: true),
+                  _Heading(tr('Tagihan rutin', 'Recurring bills'), compact: fit.compact, tall: true),
                   BillSection(
                     ledger: ledger,
                     onOpen: () => openBills(context, ledger,
@@ -228,12 +229,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ],
                 if (statuses.isNotEmpty) ...[
-                  _Heading('Anggaran bulan ini', compact: fit.compact, tall: true),
+                  _Heading(tr('Anggaran bulan ini', "This month's budget"), compact: fit.compact, tall: true),
                   BudgetPanel(ledger: ledger, statuses: statuses, days: daysLeft(now)),
                   _BudgetButton(ledger: ledger),
                 ],
                 if (top.isNotEmpty) ...[
-                  _Heading('Kategori teratas', compact: fit.compact, tall: statuses.isEmpty && !billing),
+                  _Heading(tr('Kategori teratas', 'Top categories'), compact: fit.compact, tall: statuses.isEmpty && !billing),
                   for (final c in top)
                     _CategoryRow(ledger: ledger, id: c.id, amount: c.amount, total: stats.total),
                   if (inviting) _BudgetButton(ledger: ledger),
@@ -242,7 +243,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 if (bank == null && ledger.trends(6).enough) TrendCard(ledger: ledger),
                 if (ledger.cleanup.groups.isNotEmpty) _CleanupRow(ledger: ledger),
                 if (items.isNotEmpty) ...[
-                  _Heading('Transaksi terbaru', compact: fit.compact),
+                  _Heading(tr('Transaksi terbaru', 'Recent transactions'), compact: fit.compact),
                   for (final (i, t) in items.take(5).indexed)
                     Entrance(
                       key: ValueKey(t.id),
@@ -254,7 +255,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: TextButton(
                           style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                           onPressed: widget.onSeeAll,
-                          child: const Text('Lihat semua transaksi')),
+                          child: Text(tr('Lihat semua transaksi', 'See all transactions'))),
                     ),
                 ],
               ],
@@ -310,9 +311,10 @@ class _CleanupRow extends StatelessWidget {
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             leading: Icon(Icons.sell_outlined, color: cs.primary),
-            title: const Text('Rapikan kategori'),
+            title: Text(tr('Rapikan kategori', 'Tidy categories')),
             subtitle: Text(keepAmounts(
-                '${groups.length} nama masih di Lainnya, ${Fmt.rupiah(total)} di semua bulan')),
+                tr('${groups.length} nama masih di Lainnya, ${Fmt.rupiah(total)} di semua bulan',
+            '${plural(groups.length, 'name')} still in Other, ${Fmt.rupiah(total)} across all months'))),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => openCategoryCleanup(context, ledger),
           ),
@@ -323,12 +325,12 @@ class _CleanupRow extends StatelessWidget {
 }
 
 Widget _emptyMonth(bool noneAtAll) {
-  const idle = EmptyState(
+  final idle = EmptyState(
     icon: Icons.credit_card_rounded,
-    title: 'Belum ada transaksi',
-    message: 'Tidak ada catatan untuk kartu dan bulan ini.',
+    title: tr('Belum ada transaksi', 'No transactions yet'),
+    message: tr('Tidak ada catatan untuk kartu dan bulan ini.', 'Nothing recorded for this card and month.'),
   );
-  return noneAtAll ? const SyncAwareEmpty(idle: idle) : idle;
+  return noneAtAll ? SyncAwareEmpty(idle: idle) : idle;
 }
 
 class _MonthSwitcher extends StatefulWidget {
@@ -356,7 +358,7 @@ class _MonthSwitcherState extends State<_MonthSwitcher> {
         padding: EdgeInsets.fromLTRB(4, 0, 4, widget.compact ? 0 : 8),
         child: Row(children: [
           IconButton(
-            tooltip: 'Bulan sebelumnya',
+            tooltip: tr('Bulan sebelumnya', 'Previous month'),
             onPressed: widget.onPrevious,
             icon: const Icon(Icons.chevron_left_rounded),
           ),
@@ -385,7 +387,7 @@ class _MonthSwitcherState extends State<_MonthSwitcher> {
             ),
           ),
           IconButton(
-            tooltip: 'Bulan berikutnya',
+            tooltip: tr('Bulan berikutnya', 'Next month'),
             onPressed: widget.onNext,
             icon: const Icon(Icons.chevron_right_rounded),
           ),
@@ -447,7 +449,7 @@ class _BankTabsState extends State<_BankTabs> {
           Semantics(
             button: true,
             selected: b == selected,
-            label: 'Kartu ${bankCardName(b)}',
+            label: tr('Kartu ${bankCardName(b)}', '${bankCardName(b)} card'),
             excludeSemantics: true,
             onTap: () => onSelected(b),
             child: InkWell(
@@ -468,7 +470,7 @@ class _BankTabsState extends State<_BankTabs> {
                       color: b == selected ? cs.onSurface : cs.surfaceContainer,
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Text(b == null ? 'Semua' : b.label,
+                    child: Text(b == null ? tr('Semua', 'All') : b.label,
                         style: style.copyWith(
                             color: b == selected ? cs.surface : cs.onSurfaceVariant)),
                   ),
@@ -515,7 +517,7 @@ class _BankCard extends StatelessWidget {
         Row(children: [
           Expanded(
             child: Text(bankCardName(bank),
-                semanticsLabel: 'Kartu ${bankCardName(bank)}',
+                semanticsLabel: tr('Kartu ${bankCardName(bank)}', '${bankCardName(bank)} card'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(color: colors.ink)),
@@ -527,7 +529,7 @@ class _BankCard extends StatelessWidget {
         ]),
         const Spacer(),
         if (s != null) ...[
-          Text('Total pengeluaran', style: label),
+          Text(tr('Total pengeluaran', 'Total spending'), style: label),
           Semantics(
             label: Fmt.rupiah(s.total),
             excludeSemantics: true,
@@ -543,7 +545,7 @@ class _BankCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           _Change(stats: s, style: label, color: colors.ink),
-          Text('$count transaksi', style: label),
+          Text(tr('$count transaksi', plural(count, 'transaction')), style: label),
         ],
       ]),
     );
@@ -560,14 +562,14 @@ class _Change extends StatelessWidget {
   Widget build(BuildContext context) {
     final previous = DateTime(stats.month.year, stats.month.month - 1).monthLabel.split(' ').first;
     final change = stats.changePercent;
-    final versus = stats.partial ? 'periode yang sama bulan lalu' : previous;
+    final versus = stats.partial ? tr('periode yang sama bulan lalu', 'the same period last month') : previous;
     final (icon, text) = switch (change) {
       null when stats.previousIncomplete =>
-        (Icons.remove_rounded, 'Data $previous belum lengkap'),
-      null => (Icons.remove_rounded, 'Belum ada pembanding dari $versus'),
-      0 => (Icons.remove_rounded, 'Sama dengan $versus'),
-      > 0 => (Icons.arrow_upward_rounded, '$change% lebih tinggi dari $versus'),
-      _ => (Icons.arrow_downward_rounded, '${-change}% lebih rendah dari $versus'),
+        (Icons.remove_rounded, tr('Data $previous belum lengkap', '$previous data is incomplete')),
+      null => (Icons.remove_rounded, tr('Belum ada pembanding dari $versus', 'Nothing to compare from $versus')),
+      0 => (Icons.remove_rounded, tr('Sama dengan $versus', 'Same as $versus')),
+      > 0 => (Icons.arrow_upward_rounded, tr('$change% lebih tinggi dari $versus', '$change% higher than $versus')),
+      _ => (Icons.arrow_downward_rounded, tr('${-change}% lebih rendah dari $versus', '${-change}% lower than $versus')),
     };
     return Row(children: [
       Icon(icon, size: 14, color: color),
@@ -616,7 +618,7 @@ class _BudgetButton extends StatelessWidget {
           style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
           onPressed: () => openBudgets(context, ledger),
           icon: const Icon(Icons.tune_rounded, size: 18),
-          label: const Text('Atur anggaran'),
+          label: Text(tr('Atur anggaran', 'Set budget')),
         ),
       );
 }
@@ -639,7 +641,8 @@ class _CategoryRow extends StatelessWidget {
     return Semantics(
       container: true,
       excludeSemantics: true,
-      label: '${categoryName(category)}, ${Fmt.rupiah(amount)}, ${(share * 100).round()} persen',
+      label: tr('${categoryName(category)}, ${Fmt.rupiah(amount)}, ${(share * 100).round()} persen',
+          '${categoryName(category)}, ${Fmt.rupiah(amount)}, ${(share * 100).round()} percent'),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(children: [

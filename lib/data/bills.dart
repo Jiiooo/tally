@@ -345,12 +345,13 @@ class BillSuggestion {
   final int minCents, maxCents;
   final DateTime lastPaid;
 
-  String get title => '$name sepertinya tagihan bulanan';
+  String get title =>
+      tr('$name sepertinya tagihan bulanan', '$name looks like a monthly bill');
 
   String get detail {
     final low = _estimate(minCents), high = _estimate(maxCents);
-    final range = low == high ? low : '$low sampai $high';
-    return 'Dibayar sekitar tanggal $day, $range.';
+    final range = low == high ? low : tr('$low sampai $high', '$low to $high');
+    return tr('Dibayar sekitar tanggal $day, $range.', 'Paid around the ${ordinal(day)}, $range.');
   }
 }
 
@@ -406,19 +407,23 @@ String _estimate(int cents) =>
 String? billAmountText(BillView v) {
   final cents = v.cents;
   if (cents == null) return null;
-  return 'sekitar ${v.bill.pattern == null ? _money(cents) : _estimate(cents)}';
+  final amount = v.bill.pattern == null ? _money(cents) : _estimate(cents);
+  return tr('sekitar $amount', 'about $amount');
 }
 
 String billDate(DateTime d) => DateFormat('d MMM', dateLocale).format(d);
 
 /// Keterangan di kanan baris; selalu kata-kata, tidak hanya warna.
 String billStatusText(BillView v) => switch (v.state) {
-  BillState.overdue => 'Lewat ${-v.days} hari, belum tercatat',
-  BillState.today => 'Hari ini',
-  BillState.upcoming => v.days == 1 ? 'Besok' : '${v.days} hari lagi',
-  BillState.paid => 'Dibayar ${billDate(v.paidOn!)}',
-  BillState.stopped => 'Sepertinya sudah berhenti',
-  BillState.unknown => 'Belum ada pembayaran',
+  BillState.overdue => tr('Lewat ${-v.days} hari, belum tercatat',
+      '${plural(-v.days, 'day')} overdue, not recorded'),
+  BillState.today => tr('Hari ini', 'Today'),
+  BillState.upcoming => v.days == 1
+      ? tr('Besok', 'Tomorrow')
+      : tr('${v.days} hari lagi', 'In ${v.days} days'),
+  BillState.paid => tr('Dibayar ${billDate(v.paidOn!)}', 'Paid ${billDate(v.paidOn!)}'),
+  BillState.stopped => tr('Sepertinya sudah berhenti', 'Seems to have stopped'),
+  BillState.unknown => tr('Belum ada pembayaran', 'No payment yet'),
 };
 
 /// Satu kalimat di atas daftar di Ringkasan.
@@ -435,8 +440,13 @@ String billSummary(List<BillView> views, DateTime now) {
       cents += v.cents ?? 0;
     }
   }
-  if (open) return 'Sekitar ${_estimate(cents)} lagi bulan ini';
-  return paid ? 'Semua tagihan bulan ini sudah dibayar' : 'Tidak ada tagihan lagi bulan ini';
+  if (open) {
+    return tr('Sekitar ${_estimate(cents)} lagi bulan ini',
+        'About ${_estimate(cents)} still due this month');
+  }
+  return paid
+      ? tr('Semua tagihan bulan ini sudah dibayar', "This month's bills are all paid")
+      : tr('Tidak ada tagihan lagi bulan ini', 'No more bills this month');
 }
 
 /// Yang perlu diingatkan: jatuh tempo 0 sampai [billRemindDays] hari lagi.

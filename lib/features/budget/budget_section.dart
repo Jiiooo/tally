@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../data/budget.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
+import '../../core/language.dart';
 
 /// Menjaga "Rp" dan "±" tetap sebaris dengan angkanya saat teks membungkus.
 String keepAmounts(String s) => s.replaceAll('Rp ', 'Rp\u00a0').replaceAll('± ', '±\u00a0');
@@ -43,8 +44,10 @@ class BudgetPanel extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 keepAmounts(
-                  'Semua anggaran: ${Fmt.rupiah(total.spent / 100)} '
-                  'dari ${Fmt.rupiah(total.limit / 100)}',
+                  tr('Semua anggaran: ${Fmt.rupiah(total.spent / 100)} '
+'dari ${Fmt.rupiah(total.limit / 100)}',
+'All budgets: ${Fmt.rupiah(total.spent / 100)} '
+'of ${Fmt.rupiah(total.limit / 100)}'),
                 ),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -86,12 +89,13 @@ class BudgetRow extends StatelessWidget {
     // TalkBack membaca "±", "·", dan "/hari" sebagai simbol; ganti dengan kata.
     final spoken = line
         .replaceAll(' · ', ', ')
-        .replaceAll('± ', 'sekitar ')
-        .replaceAll('/hari', ' per hari');
+        .replaceAll('± ', tr('sekitar ', 'about '))
+        .replaceAll(tr('/hari', '/day'), tr(' per hari', ' per day'));
     return Semantics(
       container: true,
       excludeSemantics: true,
-      label: '${category.name}, $spent dari $limit, $spoken',
+      label: tr('${category.name}, $spent dari $limit, $spoken',
+          '${category.name}, $spent of $limit, $spoken'),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
@@ -111,7 +115,7 @@ class BudgetRow extends StatelessWidget {
                           children: [
                             TextSpan(text: keepAmounts(spent), style: theme.textTheme.amountRow),
                             TextSpan(
-                              text: keepAmounts(' dari $limit'),
+                              text: keepAmounts(tr(' dari $limit', ' of $limit')),
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: cs.onSurfaceVariant,
                               ),

@@ -5,6 +5,7 @@ import '../../core/category_style.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import '../categories/category_form.dart';
+import '../../core/language.dart';
 
 /// Geser baris ke samping untuk ganti kategori. Alternatif tanpa geser: pilihan
 /// kategori di detail transaksi.
@@ -67,7 +68,7 @@ class _SwipeActionState extends State<SwipeAction> with SingleTickerProviderStat
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                       Icon(Icons.sell_rounded,
                           size: 20, color: _armed ? cs.onPrimaryContainer : cs.onSurfaceVariant),
-                      Text('Kategori',
+                      Text(tr('Kategori', 'Category'),
                           style: theme.textTheme.labelMedium?.copyWith(
                               color: _armed ? cs.onPrimaryContainer : cs.onSurfaceVariant)),
                     ]),
@@ -86,7 +87,7 @@ class _SwipeActionState extends State<SwipeAction> with SingleTickerProviderStat
 Future<void> pickCategory(BuildContext context, LedgerController ledger, Txn txn) async {
   final messenger = ScaffoldMessenger.of(context);
   final id = await showModalBottomSheet<String>(
-    barrierLabel: 'Tutup',
+    barrierLabel: tr('Tutup', 'Close'),
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -94,7 +95,7 @@ Future<void> pickCategory(BuildContext context, LedgerController ledger, Txn txn
     builder: (context) => SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Kategori untuk ${txn.title}', style: Theme.of(context).textTheme.titleLarge),
+        Text(tr('Kategori untuk ${txn.title}', 'Category for ${txn.title}'), style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
         ListenableBuilder(
           listenable: ledger,
@@ -119,12 +120,13 @@ Future<void> pickCategory(BuildContext context, LedgerController ledger, Txn txn
   final error = await ledger.setCategory(txn, id);
   messenger.hideCurrentSnackBar();
   messenger.showSnackBar(SnackBar(
-    content: Text(error ?? 'Kategori: ${categoryName(ledger.category(id))}'),
+    content: Text(error ?? tr('Kategori: ${categoryName(ledger.category(id))}',
+            'Category: ${categoryName(ledger.category(id))}')),
     persist: false,
     action: error != null
         ? null
         : SnackBarAction(
-            label: 'Urungkan',
+            label: tr('Urungkan', 'Undo'),
             onPressed: () async {
               final failed = await ledger.restoreCategory(txn);
               if (failed != null) messenger.showSnackBar(SnackBar(content: Text(failed)));

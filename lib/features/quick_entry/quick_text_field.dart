@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/ledger_controller.dart';
 import '../../quick_entry/quick_text_parser.dart';
 import '../manual/manual_form_sheet.dart';
+import '../../core/language.dart';
 
 /// Kolom "Catat cepat" di Ringkasan: "Kopi 20rb gopay" -> lembar konfirmasi.
 class QuickTextField extends StatefulWidget {
@@ -29,7 +30,7 @@ class _QuickTextFieldState extends State<QuickTextField> {
     if (text.isEmpty) return;
     final draft = parseQuickText(text);
     if (draft.amount == null) {
-      setState(() => _error = 'Nominal tidak terbaca. Contoh: Kopi 20rb gopay');
+      setState(() => _error = tr('Nominal tidak terbaca. Contoh: Kopi 20rb gopay', "Couldn't read the amount. Example: Coffee 20k gopay"));
       return;
     }
     setState(() => _error = null);
@@ -51,11 +52,11 @@ class _QuickTextFieldState extends State<QuickTextField> {
         if (_error != null) setState(() => _error = null);
       },
       decoration: InputDecoration(
-        hintText: 'Catat: Kopi 20rb gopay',
+        hintText: tr('Catat: Kopi 20rb gopay', 'Add: Coffee 20k gopay'),
         prefixIcon: const Icon(Icons.bolt_rounded),
         errorText: _error,
         suffixIcon: IconButton(
-          tooltip: 'Catat',
+          tooltip: tr('Catat', 'Add'),
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           icon: const Icon(Icons.arrow_upward_rounded),
           onPressed: _submit,

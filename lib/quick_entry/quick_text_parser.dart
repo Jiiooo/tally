@@ -4,6 +4,7 @@ library;
 
 import '../parsers/bank_parser.dart';
 import 'amount_parser.dart';
+import '../core/language.dart';
 
 /// Sumber dana yang dikenali dari kata kunci.
 enum PaySource {
@@ -15,10 +16,12 @@ enum PaySource {
   ovo('OVO', Bank.ovo),
   dana('DANA', Bank.dana),
   shopeepay('ShopeePay', Bank.shopeepay),
-  cash('Tunai');
+  cash('Cash');
 
-  const PaySource(this.label, [this.bank]);
-  final String label;
+  const PaySource(this._name, [this.bank]);
+  final String _name;
+
+  String get label => this == cash ? tr('Tunai', _name) : _name;
 
   /// Nilai di database; null untuk tunai (tidak ada di skema).
   final Bank? bank;

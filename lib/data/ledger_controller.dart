@@ -17,6 +17,7 @@ import 'models.dart';
 import 'top_up.dart';
 import 'transaction_repository.dart' show MerchantRule;
 import 'trends.dart';
+import '../core/language.dart';
 
 /// State data untuk semua layar, hidup selama user login.
 class LedgerController extends ChangeNotifier {
@@ -253,14 +254,18 @@ class LedgerController extends ChangeNotifier {
   /// Pesan bila [name] tidak boleh dipakai, null bila boleh.
   String? categoryNameError(String name, {String? exceptId}) {
     final wanted = name.trim().toLowerCase();
-    if (wanted.isEmpty) return 'Isi nama kategori.';
-    if (wanted.runes.length > maxCategoryName) return 'Paling panjang $maxCategoryName huruf.';
+    if (wanted.isEmpty) return tr('Isi nama kategori.', 'Enter a category name.');
+    if (wanted.runes.length > maxCategoryName) {
+      return tr('Paling panjang $maxCategoryName huruf.',
+          'Use $maxCategoryName characters at most.');
+    }
     final taken = categories
         .any((c) => c.id != exceptId && c.name.trim().toLowerCase() == wanted);
     return taken ? _duplicateName : null;
   }
 
-  static const _duplicateName = 'Nama ini sudah dipakai kategori lain.';
+  static String get _duplicateName =>
+      tr('Nama ini sudah dipakai kategori lain.', 'Another category already uses this name.');
 
   static String _categoryError(Object e) => e is PostgrestException && e.code == '23505'
       ? _duplicateName
@@ -396,7 +401,7 @@ class LedgerController extends ChangeNotifier {
   }
 
   static String _billError(Object e) => e is PostgrestException && e.code == '23505'
-      ? 'Tagihan ini sudah ada.'
+      ? tr('Tagihan ini sudah ada.', 'This bill already exists.')
       : describeError(e);
 
   Future<String?> _writeBill(Future<void> Function() action) => _write(action, _billError);
@@ -486,8 +491,10 @@ class LedgerController extends ChangeNotifier {
           }
         } catch (e) {
           message = ids.isEmpty
-              ? 'Belum tersimpan. ${describeError(firstError(e))}'
-              : '${ids.length} dari $total transaksi masuk. Coba lagi untuk sisanya.';
+              ? tr('Belum tersimpan. ${describeError(firstError(e))}',
+                  'Not saved. ${describeError(firstError(e))}')
+              : tr('${ids.length} dari $total transaksi masuk. Coba lagi untuk sisanya.',
+                  '${ids.length} of ${plural(total, 'transaction')} added. Try again for the rest.');
           if (ids.isNotEmpty) describeError(firstError(e));
         }
         if (!_disposed) await load();
@@ -507,7 +514,7 @@ class LedgerController extends ChangeNotifier {
           }
         } catch (e) {
           describeError(e);
-          message = 'Belum semua terhapus. Periksa internet, lalu coba lagi.';
+          message = tr('Belum semua terhapus. Periksa internet, lalu coba lagi.', 'Not everything was deleted. Check your internet, then try again.');
         }
         if (!_disposed) await load();
         return (left: ids.sublist(done), error: message);
@@ -552,7 +559,7 @@ class LedgerController extends ChangeNotifier {
           if (t.id != id) t
       ];
     } catch (e) {
-      message = 'Belum terhapus. ${describeError(e)}';
+      message = tr('Belum terhapus. ${describeError(e)}', 'Not deleted. ${describeError(e)}');
     }
     _committing.remove(id);
     _pending.remove(id);
@@ -569,7 +576,7 @@ class LedgerController extends ChangeNotifier {
     try {
       await action();
     } catch (e) {
-      message = 'Belum tersimpan. ${describe(e)}';
+      message = tr('Belum tersimpan. ${describe(e)}', 'Not saved. ${describe(e)}');
     }
     // Muat ulang juga saat gagal: sebagian langkah mungkin sudah tersimpan.
     await load();

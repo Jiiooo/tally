@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/models.dart';
+import 'language.dart';
 
 /// Ikon yang ditawarkan; kuncinya disimpan di `categories.icon`.
 const categoryIcons = <String, IconData>{
@@ -33,53 +34,53 @@ const categoryIcons = <String, IconData>{
 };
 
 /// Label ikon untuk pembaca layar.
-const categoryIconLabels = <String, String>{
-  'restaurant': 'makan',
-  'local_cafe': 'kopi',
-  'directions_car': 'kendaraan',
-  'local_gas_station': 'bahan bakar',
-  'flight': 'perjalanan',
-  'hotel': 'penginapan',
-  'shopping_bag': 'belanja',
-  'checkroom': 'pakaian',
-  'devices': 'elektronik',
-  'spa': 'kecantikan',
-  'smoking_rooms': 'rokok dan vape',
-  'receipt_long': 'tagihan',
-  'home': 'rumah',
-  'medical_services': 'kesehatan',
-  'fitness_center': 'olahraga',
-  'sports_esports': 'gim',
-  'movie': 'hiburan',
-  'school': 'pendidikan',
-  'card_giftcard': 'hadiah',
-  'volunteer_activism': 'donasi',
-  'child_care': 'bayi dan anak',
-  'pets': 'hewan',
-  'savings': 'tabungan',
-  'swap_horiz': 'transfer',
-  'autorenew': 'langganan',
-  'more_horiz': 'lainnya',
+Map<String, String> get categoryIconLabels => {
+  'restaurant': tr('makan', 'food'),
+  'local_cafe': tr('kopi', 'coffee'),
+  'directions_car': tr('kendaraan', 'vehicle'),
+  'local_gas_station': tr('bahan bakar', 'fuel'),
+  'flight': tr('perjalanan', 'travel'),
+  'hotel': tr('penginapan', 'lodging'),
+  'shopping_bag': tr('belanja', 'shopping'),
+  'checkroom': tr('pakaian', 'clothes'),
+  'devices': tr('elektronik', 'electronics'),
+  'spa': tr('kecantikan', 'beauty'),
+  'smoking_rooms': tr('rokok dan vape', 'smoking and vaping'),
+  'receipt_long': tr('tagihan', 'bills'),
+  'home': tr('rumah', 'home'),
+  'medical_services': tr('kesehatan', 'health'),
+  'fitness_center': tr('olahraga', 'sports'),
+  'sports_esports': tr('gim', 'games'),
+  'movie': tr('hiburan', 'entertainment'),
+  'school': tr('pendidikan', 'education'),
+  'card_giftcard': tr('hadiah', 'gift'),
+  'volunteer_activism': tr('donasi', 'donation'),
+  'child_care': tr('bayi dan anak', 'baby and kids'),
+  'pets': tr('hewan', 'pets'),
+  'savings': tr('tabungan', 'savings'),
+  'swap_horiz': tr('transfer', 'transfer'),
+  'autorenew': tr('langganan', 'subscriptions'),
+  'more_horiz': tr('lainnya', 'other'),
 };
 
-const categorySwatches = <({String hex, String label})>[
-  (hex: '#D9822B', label: 'jingga'),
-  (hex: '#C4473A', label: 'merah'),
-  (hex: '#C74375', label: 'merah muda'),
-  (hex: '#8E5BA8', label: 'ungu'),
-  (hex: '#5866C4', label: 'nila'),
-  (hex: '#3B7EA1', label: 'biru'),
-  (hex: '#2F9E9E', label: 'toska'),
-  (hex: '#5B8C3A', label: 'hijau'),
-  (hex: '#8C8422', label: 'zaitun'),
-  (hex: '#9C6B45', label: 'cokelat'),
-  (hex: '#6B7B8C', label: 'abu kebiruan'),
-  (hex: '#8A8578', label: 'abu'),
+List<({String hex, String label})> get categorySwatches => [
+  (hex: '#D9822B', label: tr('jingga', 'orange')),
+  (hex: '#C4473A', label: tr('merah', 'red')),
+  (hex: '#C74375', label: tr('merah muda', 'pink')),
+  (hex: '#8E5BA8', label: tr('ungu', 'purple')),
+  (hex: '#5866C4', label: tr('nila', 'indigo')),
+  (hex: '#3B7EA1', label: tr('biru', 'blue')),
+  (hex: '#2F9E9E', label: tr('toska', 'teal')),
+  (hex: '#5B8C3A', label: tr('hijau', 'green')),
+  (hex: '#8C8422', label: tr('zaitun', 'olive')),
+  (hex: '#9C6B45', label: tr('cokelat', 'brown')),
+  (hex: '#6B7B8C', label: tr('abu kebiruan', 'blue gray')),
+  (hex: '#8A8578', label: tr('abu', 'gray')),
 ];
 
 IconData categoryIcon(Category? c) => categoryIcons[c?.icon] ?? Icons.label_outline;
 
-String categoryName(Category? c) => c?.name ?? 'Tanpa kategori';
+String categoryName(Category? c) => c?.name ?? tr('Tanpa kategori', 'No category');
 
 /// Warna dari DB, diterangkan pada tema gelap agar tetap kontras.
 Color categoryColor(Category? c, Brightness brightness) {
@@ -139,7 +140,7 @@ class CategoryPicker extends StatelessWidget {
           if (onCreate != null)
             ActionChip(
               avatar: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Kategori baru'),
+              label: Text(tr('Kategori baru', 'New category')),
               onPressed: onCreate,
             ),
         ],

@@ -1,3 +1,4 @@
+import '../sync/errors.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import 'auth_provider.dart';
 import 'language_switch.dart';
 import 'register_screen.dart';
 import 'registration.dart';
+import '../core/language.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
@@ -63,20 +65,20 @@ class LoginScreen extends StatelessWidget {
                             color: cs.surfaceContainer,
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: Text(auth.notice!, style: tt.titleMedium),
+                          child: Text(relocalize(auth.notice!), style: tt.titleMedium),
                         ),
                       ),
                       const SizedBox(height: 24),
                     ],
                     Entrance(
                       child: Text(
-                        'Pengeluaran tercatat otomatis dari email m\u2060-\u2060banking.',
+                        tr('Pengeluaran tercatat otomatis dari email m\u2060-\u2060banking.', 'Your spending, recorded automatically from m\u2060-\u2060banking emails.'),
                         style: tt.displayMedium?.copyWith(fontSize: 36, height: 1.12),
                       ),
                     ),
                     const SizedBox(height: 32),
                     Text(
-                      'Mendukung Livin\' Mandiri, wondr BNI, dan blu BCA Digital.',
+                      tr('Mendukung Livin\' Mandiri, wondr BNI, dan blu BCA Digital.', "Works with Livin' Mandiri, wondr BNI, and blu BCA Digital."),
                       style: tt.bodyMedium?.copyWith(
                         color: cs.onSurfaceVariant,
                       ),
@@ -88,7 +90,7 @@ class LoginScreen extends StatelessWidget {
                     const SizedBox(height: 24),
                     PressableScale(
                       child: GoogleButton(
-                        label: 'Masuk dengan Google',
+                        label: tr('Masuk dengan Google', 'Sign in with Google'),
                         busy: auth.isLoading,
                         onPressed: () => authenticate(
                           context,
@@ -105,11 +107,11 @@ class LoginScreen extends StatelessWidget {
                       onPressed: auth.isLoading
                           ? null
                           : () => _openRegister(context),
-                      child: const Text('Daftar dengan Google'),
+                      child: Text(tr('Daftar dengan Google', 'Sign up with Google')),
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Email dibaca di perangkatmu. Isi email tidak disimpan di server.',
+                      tr('Email dibaca di perangkatmu. Isi email tidak disimpan di server.', 'Emails are read on your phone. Their content is never stored on a server.'),
                       style: tt.labelMedium?.copyWith(
                         color: cs.onSurfaceVariant,
                       ),
@@ -190,12 +192,12 @@ class GoogleButton extends StatelessWidget {
         ),
       ),
       icon: busy
-          ? const SizedBox(
+          ? SizedBox(
               width: 20,
               height: 20,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                semanticsLabel: 'Memproses',
+                semanticsLabel: tr('Memproses', 'Working'),
               ),
             )
           : Image.asset(
@@ -267,7 +269,7 @@ class _SampleCards extends StatelessWidget {
                 Bank.mandiri,
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    Text('Contoh', style: small),
+                    Text(tr('Contoh', 'Sample'), style: small),
                     Expanded(
                         child: Text(' · QRIS · Mandiri · 19:07',
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: small)),

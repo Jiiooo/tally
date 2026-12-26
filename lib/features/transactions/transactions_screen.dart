@@ -14,6 +14,7 @@ import '../../data/models.dart';
 import '../../parsers/bank_parser.dart';
 import '../quick_entry/quick_add_menu.dart';
 import 'transaction_tile.dart';
+import '../../core/language.dart';
 
 class TransactionsScreen extends StatefulWidget {
   const TransactionsScreen({super.key, this.onMenu});
@@ -46,7 +47,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     return HideFabOnScroll(
       fab: QuickAddFab(heroTag: 'add-transactions', ledger: ledger),
       builder: (context, fab) => Scaffold(
-        appBar: AppBar(title: const Text('Transaksi')),
+        appBar: AppBar(title: Text(tr('Transaksi', 'Transactions'))),
         floatingActionButton: fab,
         body: LedgerBody(ledger: ledger, builder: (context) => _list(context, ledger)),
       ),
@@ -61,7 +62,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         ledger.transactions, const {Bank.mandiri, Bank.bni, Bank.blu, Bank.jago});
     // Filter yang sumbernya sudah tidak punya transaksi (dihapus) dilepas.
     final bank = sources.contains(_bank) ? _bank : null;
-    final allSources = sources.every((b) => b.isBank) ? 'Semua bank' : 'Semua sumber';
+    final allSources = sources.every((b) => b.isBank) ? tr('Semua bank', 'All banks') : tr('Semua sumber', 'All sources');
     // Sama untuk kategori yang sudah dihapus.
     final categoryId = ledger.category(_categoryId)?.id;
     final shown = [
@@ -108,12 +109,12 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 onChanged: (_) => setState(() {}),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Cari merchant atau penerima',
+                  hintText: tr('Cari merchant atau penerima', 'Search merchant or recipient'),
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: query.isEmpty
                       ? null
                       : IconButton(
-                          tooltip: 'Hapus pencarian',
+                          tooltip: tr('Hapus pencarian', 'Clear search'),
                           icon: const Icon(Icons.close),
                           onPressed: () => setState(_search.clear),
                         ),
@@ -125,9 +126,9 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(spacing: 8, children: [
                 _FilterMenu<DateTime>(
-                  label: month == _allMonths ? 'Semua bulan' : month.monthLabel,
+                  label: month == _allMonths ? tr('Semua bulan', 'All months') : month.monthLabel,
                   values: [_allMonths, ...months],
-                  labelOf: (m) => m == _allMonths ? 'Semua bulan' : m.monthLabel,
+                  labelOf: (m) => m == _allMonths ? tr('Semua bulan', 'All months') : m.monthLabel,
                   active: _month != null,
                   onMenu: widget.onMenu,
                   onSelected: (m) => setState(() => _month = m),
@@ -142,11 +143,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 ),
                 _FilterMenu<String?>(
                   label: categoryId == null
-                      ? 'Semua kategori'
+                      ? tr('Semua kategori', 'All categories')
                       : categoryName(ledger.category(categoryId)),
                   values: [null, for (final c in ledger.categories) c.id],
                   labelOf: (id) =>
-                      id == null ? 'Semua kategori' : categoryName(ledger.category(id)),
+                      id == null ? tr('Semua kategori', 'All categories') : categoryName(ledger.category(id)),
                   active: categoryId != null,
                   onMenu: widget.onMenu,
                   onSelected: (id) => setState(() => _categoryId = id),
@@ -157,19 +158,19 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 48),
                 child: ledger.transactions.isEmpty
-                    ? const SyncAwareEmpty(
+                    ? SyncAwareEmpty(
                         idle: EmptyState(
                             icon: Icons.receipt_long_outlined,
-                            title: 'Belum ada transaksi',
+                            title: tr('Belum ada transaksi', 'No transactions yet'),
                             message:
-                                'Sinkronkan Gmail di Pengaturan, atau catat sendiri lewat tombol tambah.',
+                                tr('Sinkronkan Gmail di Pengaturan, atau catat sendiri lewat tombol tambah.', 'Sync Gmail in Settings, or add one with the plus button.'),
                             action: GuideButton()))
                     : EmptyState(
                         icon: Icons.search_off,
-                        title: 'Tidak ada yang cocok',
+                        title: tr('Tidak ada yang cocok', 'Nothing matches'),
                         message: filtered
-                            ? 'Ubah pencarian atau filter untuk melihat transaksi lain.'
-                            : 'Belum ada transaksi di bulan ini.'),
+                            ? tr('Ubah pencarian atau filter untuk melihat transaksi lain.', 'Change the search or filters to see other transactions.')
+                            : tr('Belum ada transaksi di bulan ini.', 'No transactions this month.')),
               ),
           ]);
         }

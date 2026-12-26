@@ -35,7 +35,7 @@ class SyncController extends ChangeNotifier {
   /// Satu sinkron sekaligus, bersama run latar. null di tes yang tidak butuh.
   final IsolateLock? lock;
   final Duration lockWait;
-  static const busyMessage = 'Sinkron latar masih berjalan. Coba lagi sebentar.';
+  static String get busyMessage => syncBusyMessage;
 
   /// true bila run terakhir adalah sync manual yang berhasil.
   bool syncedByHand = false;
@@ -171,7 +171,7 @@ class SyncController extends ChangeNotifier {
     // Dibuang selagi menunggu (keluar akun): jangan jalankan untuk akun lama.
     if (lock != null && (release == null || _disposed)) {
       release?.call();
-      return const SyncResult(error: busyMessage);
+      return SyncResult(error: busyMessage);
     }
     try {
       return await _service.run(
@@ -186,7 +186,7 @@ class SyncController extends ChangeNotifier {
     try {
       await _switchAccount();
     } catch (e) {
-      result = SyncResult(error: 'Akun Gmail belum diganti. ${describeGmailAuthError(e)}');
+      result = SyncResult(error: '$gmailNotChangedMessage ${describeGmailAuthError(e)}');
       _notify();
       return;
     }

@@ -7,6 +7,7 @@ import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import 'swipe_category.dart';
 import 'transaction_detail_sheet.dart';
+import '../../core/language.dart';
 
 /// Nominal yang terbang dari daftar ke detail.
 class AmountHero extends StatelessWidget {
@@ -64,9 +65,9 @@ class TransactionTile extends StatelessWidget {
                             ?.copyWith(color: dim ? cs.onSurfaceVariant : null)),
                     const SizedBox(height: 2),
                     Text(meta, style: small),
-                    if (dim) Text('Transfer sendiri', style: small),
-                    if (txn.isRefund) Text('Uang masuk', style: small?.copyWith(color: cs.primary)),
-                    if (txn.fee > 0) Text('Termasuk biaya ${Fmt.rupiah(txn.fee)}', style: small),
+                    if (dim) Text(tr('Transfer sendiri', 'Own transfer'), style: small),
+                    if (txn.isRefund) Text(tr('Uang masuk', 'Money in'), style: small?.copyWith(color: cs.primary)),
+                    if (txn.fee > 0) Text(tr('Termasuk biaya ${Fmt.rupiah(txn.fee)}', 'Includes fee ${Fmt.rupiah(txn.fee)}'), style: small),
                     if (txn.coveredNote(Fmt.rupiah) case final note?) Text(note, style: small),
                   ],
                 ),

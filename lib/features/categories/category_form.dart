@@ -6,11 +6,12 @@ import '../../core/limits.dart';
 import '../../core/motion.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
+import '../../core/language.dart';
 
 /// Lembar "Kategori baru". Mengembalikan id kategori yang dibuat, null bila batal.
 Future<String?> showNewCategory(BuildContext context, LedgerController ledger) =>
     showModalBottomSheet<String>(
-      barrierLabel: 'Tutup',
+      barrierLabel: tr('Tutup', 'Close'),
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -20,7 +21,7 @@ Future<String?> showNewCategory(BuildContext context, LedgerController ledger) =
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Kategori baru', style: Theme.of(context).textTheme.titleLarge),
+            Text(tr('Kategori baru', 'New category'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 16),
             CategoryForm(
               ledger: ledger,
@@ -93,14 +94,14 @@ class _CategoryFormState extends State<CategoryForm> {
     final muted = theme.textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant);
     final typed = _name.text.trim();
     final preview = Category(
-        id: '', name: typed.isEmpty ? 'Nama kategori' : typed, icon: _icon, color: _color);
+        id: '', name: typed.isEmpty ? tr('Nama kategori', 'Category name') : typed, icon: _icon, color: _color);
     final invalid = _locked || typed.isEmpty
         ? null
         : widget.ledger.categoryNameError(typed, exceptId: widget.category?.id);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       MergeSemantics(
         child: Semantics(
-          label: 'Pratinjau',
+          label: tr('Pratinjau', 'Preview'),
           child: Row(children: [
             CategoryAvatar(preview),
             const SizedBox(width: 12),
@@ -117,21 +118,21 @@ class _CategoryFormState extends State<CategoryForm> {
         autofocus: widget.category == null,
         textCapitalization: TextCapitalization.sentences,
         onChanged: (_) => setState(() => _error = null),
-        decoration: InputDecoration(labelText: 'Nama', errorText: invalid, errorMaxLines: 3),
+        decoration: InputDecoration(labelText: tr('Nama', 'Name'), errorText: invalid, errorMaxLines: 3),
       ),
       if (_locked)
         Text(
-            'Lainnya menampung transaksi yang belum punya kategori, jadi namanya tetap dan '
-            'tidak bisa dihapus.',
+            tr('Lainnya menampung transaksi yang belum punya kategori, jadi namanya tetap dan '
+            'tidak bisa dihapus.', "Other holds transactions that don't have a category, so its name is fixed and it can't be deleted."),
             style: muted),
       const SizedBox(height: 16),
-      Semantics(header: true, child: Text('Ikon', style: theme.textTheme.titleMedium)),
+      Semantics(header: true, child: Text(tr('Ikon', 'Icon'), style: theme.textTheme.titleMedium)),
       const SizedBox(height: 8),
       Wrap(spacing: 4, runSpacing: 4, children: [
         for (final MapEntry(:key, value: icon) in categoryIcons.entries)
           _Choice(
             key: ValueKey('icon-$key'),
-            label: 'Ikon ${categoryIconLabels[key]}',
+            label: tr('Ikon ${categoryIconLabels[key]}', 'Icon ${categoryIconLabels[key]}'),
             selected: key == _icon,
             onTap: () => setState(() => _icon = key),
             fill: key == _icon ? cs.primaryContainer : cs.surfaceContainer,
@@ -140,13 +141,13 @@ class _CategoryFormState extends State<CategoryForm> {
           ),
       ]),
       const SizedBox(height: 16),
-      Semantics(header: true, child: Text('Warna', style: theme.textTheme.titleMedium)),
+      Semantics(header: true, child: Text(tr('Warna', 'Color'), style: theme.textTheme.titleMedium)),
       const SizedBox(height: 8),
       Wrap(spacing: 4, runSpacing: 4, children: [
         for (final s in categorySwatches)
           _Choice(
             key: ValueKey('color-${s.hex}'),
-            label: 'Warna ${s.label}',
+            label: tr('Warna ${s.label}', 'Color ${s.label}'),
             selected: s.hex == _color,
             onTap: () => setState(() => _color = s.hex),
             fill: categoryColor(
@@ -165,7 +166,7 @@ class _CategoryFormState extends State<CategoryForm> {
       PressableScale(
         child: FilledButton(
           onPressed: _saving || (!_locked && (typed.isEmpty || invalid != null)) ? null : _save,
-          child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
+          child: Text(_saving ? tr('Menyimpan…', 'Saving…') : tr('Simpan', 'Save')),
         ),
       ),
     ]);

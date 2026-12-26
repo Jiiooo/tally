@@ -9,6 +9,7 @@ import '../../core/state_views.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import '../manual/manual_form_sheet.dart';
+import '../../core/language.dart';
 
 class ReviewScreen extends StatelessWidget {
   const ReviewScreen({super.key});
@@ -17,13 +18,13 @@ class ReviewScreen extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final error = await ledger.resolveFailure(f.id);
     messenger.showSnackBar(SnackBar(
-      content: Text(error ?? 'Ditandai selesai.'),
+      content: Text(error ?? tr('Ditandai selesai.', 'Marked as done.')),
       // Snackbar beraksi defaultnya menetap; biarkan hilang sendiri.
       persist: false,
       action: error != null
           ? null
           : SnackBarAction(
-              label: 'Urungkan',
+              label: tr('Urungkan', 'Undo'),
               onPressed: () async {
                 final failed = await ledger.reopenFailure(f.id);
                 if (failed != null) messenger.showSnackBar(SnackBar(content: Text(failed)));
@@ -38,21 +39,21 @@ class ReviewScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     return Scaffold(
-      appBar: AppBar(title: const Text('Perlu dicek')),
+      appBar: AppBar(title: Text(tr('Perlu dicek', 'To review'))),
       body: LedgerBody(
         ledger: ledger,
         builder: (context) {
           final failures = ledger.failures;
           if (failures.isEmpty) {
-            return const CustomScrollView(slivers: [
+            return CustomScrollView(slivers: [
               SliverFillRemaining(
                 hasScrollBody: false,
                 child: SyncAwareEmpty(
-                  arriving: 'Email yang perlu dicek',
+                  arriving: tr('Email yang perlu dicek', 'Emails to review'),
                   idle: EmptyState(
                     icon: Icons.check_circle_outline,
-                    title: 'Semuanya beres',
-                    message: 'Tidak ada email yang perlu dicek.',
+                    title: tr('Semuanya beres', 'All clear'),
+                    message: tr('Tidak ada email yang perlu dicek.', 'No emails to review.'),
                   ),
                 ),
               ),
@@ -64,8 +65,10 @@ class ReviewScreen extends StatelessWidget {
             itemBuilder: (context, i) {
               if (i == 0) {
                 return Text(
-                    '${failures.length} email belum bisa dibaca otomatis. Buka di Gmail bila '
-                    'perlu, lalu catat manual atau tandai selesai.',
+                    tr('${failures.length} email belum bisa dibaca otomatis. Buka di Gmail bila '
+'perlu, lalu catat manual atau tandai selesai.',
+'${plural(failures.length, 'email')} couldn\'t be read automatically. Open '
+'in Gmail if needed, then add manually or mark as done.'),
                     style: theme.textTheme.bodyMedium?.copyWith(color: muted));
               }
               final f = failures[i - 1];
@@ -86,7 +89,7 @@ class ReviewScreen extends StatelessWidget {
                       color: theme.colorScheme.surfaceContainerLow,
                       borderRadius: BorderRadius.circular(24)),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(f.subject, style: theme.textTheme.titleMedium),
+                    Text(f.displaySubject, style: theme.textTheme.titleMedium),
                     const SizedBox(height: 4),
                     Row(children: [
                       Container(
@@ -104,13 +107,13 @@ class ReviewScreen extends StatelessWidget {
                         child: FilledButton(
                           style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                           onPressed: () => showManualForm(context, ledger, failure: f),
-                          child: const Text('Catat manual'),
+                          child: Text(tr('Catat manual', 'Add manually')),
                         ),
                       ),
                       TextButton(
                         style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
                         onPressed: () => _resolve(context, ledger, f),
-                        child: const Text('Tandai selesai'),
+                        child: Text(tr('Tandai selesai', 'Mark as done')),
                       ),
                     ]),
                   ]),

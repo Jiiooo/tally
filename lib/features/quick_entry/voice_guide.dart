@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'quick_services.dart';
+import '../../core/language.dart';
 
 /// Nama menu pengaturan suara persis seperti di HP, menurut bahasa sistem.
 typedef VoiceMenuNames = ({
@@ -27,7 +28,8 @@ VoiceMenuNames voiceMenuNames(String languageCode) => isIndonesian(languageCode)
         download: 'Download',
       );
 
-const _language = 'Bahasa Indonesia (Indonesia)';
+/// Paket suara yang diunduh mengikuti bahasa aplikasi; nama menu mengikuti HP.
+String get _language => tr('Bahasa Indonesia (Indonesia)', 'English (United States)');
 
 /// Panduan memasang paket suara Indonesia offline: empat langkah bergambar, tombol
 /// ke pengaturan Android, lalu coba lagi atau isi manual.
@@ -62,16 +64,19 @@ class VoiceGuide extends StatelessWidget {
     final muted = tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant);
     // Bahasa HP, bukan bahasa aplikasi: nama menu ada di pengaturan Android.
     final names = voiceMenuNames(View.of(context).platformDispatcher.locale.languageCode);
-    final search = 'cari “${names.voiceInput}”, lalu ketuk roda gigi di kanannya.';
+    final search = tr('cari “${names.voiceInput}”, lalu ketuk roda gigi di kanannya.',
+        'search for “${names.voiceInput}”, then tap the gear on its right.');
 
     final steps = <(String, Widget)>[
       (
         switch (page) {
           VoiceSettingsPage.voiceInput =>
-            'Di halaman “${names.assistantPage}”, ketuk roda gigi di kanan '
+            tr('Di halaman “${names.assistantPage}”, ketuk roda gigi di kanan '
                 '“${names.voiceInput}”.',
-          VoiceSettingsPage.settings => 'Di Pengaturan, $search',
-          VoiceSettingsPage.none => 'Buka Pengaturan HP, $search',
+            'On the “${names.assistantPage}” page, tap the gear to the right of '
+            '“${names.voiceInput}”.'),
+          VoiceSettingsPage.settings => tr('Di Pengaturan, $search', 'In Settings, $search'),
+          VoiceSettingsPage.none => tr('Buka Pengaturan HP, $search', 'Open your phone\'s Settings, $search'),
         },
         _Row(
           title: names.voiceInput,
@@ -80,22 +85,24 @@ class VoiceGuide extends StatelessWidget {
         ),
       ),
       (
-        'Ketuk “${names.addLanguage}”.',
+        tr('Ketuk “${names.addLanguage}”.', 'Tap “${names.addLanguage}”.'),
         _Row(
           leading: const TapTarget(order: 1, child: Icon(Icons.add_rounded)),
           title: names.addLanguage,
         ),
       ),
       (
-        'Pilih “$_language”. Gulir bila belum terlihat.',
-        const _Row(
+        tr('Pilih “$_language”. Gulir bila belum terlihat.',
+            'Choose “$_language”. Scroll if you can\'t see it.'),
+        _Row(
           title: _language,
           subtitle: '37 MB',
           trailing: TapTarget(order: 2, child: Icon(Icons.touch_app_rounded)),
         ),
       ),
       (
-        'Ketuk “${names.download}”, tunggu selesai, lalu kembali ke Tally.',
+        tr('Ketuk “${names.download}”, tunggu selesai, lalu kembali ke Tally.',
+            'Tap “${names.download}”, wait for it to finish, then come back to Tally.'),
         Align(
           alignment: Alignment.centerRight,
           child: TapTarget(order: 3, child: Text(names.download.toUpperCase())),
@@ -122,25 +129,25 @@ class VoiceGuide extends StatelessWidget {
                   child: Semantics(
                     header: true,
                     liveRegion: true,
-                    child: Text('Unduh paket suara Indonesia dulu', style: tt.titleLarge),
+                    child: Text(tr('Unduh paket suara Indonesia dulu', 'Download the English voice pack first'), style: tt.titleLarge),
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   // U+2060 di sekitar tanda hubung: "Wi-Fi" tidak dipotong dua baris.
-                  'Supaya suaramu dikenali di HP. Sekitar 37 MB, cukup sekali. '
-                  'Pakai Wi\u2060-\u2060Fi.',
+                  tr('Supaya suaramu dikenali di HP. Sekitar 37 MB, cukup sekali. '
+                  'Pakai Wi\u2060-\u2060Fi.', 'So your phone can recognise your voice. About 37 MB, only once. Use Wi\u2060-\u2060Fi.'),
                   style: muted,
                 ),
                 if (stillMissing)
-                  const _Note('Paketnya belum terpasang. Unduhan mungkin masih berjalan.'),
+                  _Note(tr('Paketnya belum terpasang. Unduhan mungkin masih berjalan.', "The pack isn't installed yet. It may still be downloading.")),
                 if (page == VoiceSettingsPage.none)
-                  const _Note('Pengaturan tidak bisa dibuka dari Tally.'),
+                  _Note(tr('Pengaturan tidak bisa dibuka dari Tally.', "Tally couldn't open Settings.")),
                 const SizedBox(height: 24),
                 for (final (i, (text, picture)) in steps.indexed)
                   _Step(number: i + 1, text: text, picture: picture),
                 if (code != null)
-                  Text('Kode: $code', style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
+                  Text(tr('Kode: $code', 'Code: $code'), style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
                 const SizedBox(height: 8),
                 Text(privacy, style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant)),
               ],
@@ -159,7 +166,7 @@ class VoiceGuide extends StatelessWidget {
                 FilledButton(
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                   onPressed: onOpenSettings,
-                  child: const Text('Buka pengaturan suara', textAlign: TextAlign.center),
+                  child: Text(tr('Buka pengaturan suara', 'Open voice settings'), textAlign: TextAlign.center),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -168,7 +175,7 @@ class VoiceGuide extends StatelessWidget {
                       child: OutlinedButton(
                         style: secondary,
                         onPressed: onRetry,
-                        child: const Text('Coba lagi', textAlign: TextAlign.center),
+                        child: Text(tr('Coba lagi', 'Try again'), textAlign: TextAlign.center),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -176,7 +183,7 @@ class VoiceGuide extends StatelessWidget {
                       child: OutlinedButton(
                         style: secondary,
                         onPressed: onManual,
-                        child: const Text('Isi manual', textAlign: TextAlign.center),
+                        child: Text(tr('Isi manual', 'Fill in manually'), textAlign: TextAlign.center),
                       ),
                     ),
                   ],
@@ -248,7 +255,7 @@ class _Step extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(text, semanticsLabel: 'Langkah $number. $text', style: tt.bodyMedium),
+                  child: Text(text, semanticsLabel: tr('Langkah $number. $text', 'Step $number. $text'), style: tt.bodyMedium),
                 ),
                 const SizedBox(height: 8),
                 // Kalimat di atas sudah menyebut semuanya; gambar dilewati TalkBack.

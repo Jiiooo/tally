@@ -19,6 +19,7 @@ import '../sync/sync_controller.dart';
 import 'floating_dock.dart';
 import 'motion.dart';
 import 'update/update_controller.dart';
+import 'language.dart';
 
 /// Shell navigasi bawah: Ringkasan, Transaksi, Perlu dicek, Pengaturan.
 class AppShell extends StatefulWidget {
@@ -283,10 +284,10 @@ class _AppShellState extends State<AppShell> with SingleTickerProviderStateMixin
               selectedIndex: _index,
               onSelected: _select,
               items: [
-                const DockItem(icon: Icons.space_dashboard_outlined, label: 'Ringkasan'),
-                const DockItem(icon: Icons.receipt_long_outlined, label: 'Transaksi'),
-                DockItem(icon: Icons.fact_check_outlined, label: 'Perlu dicek', badge: pending),
-                const DockItem(icon: Icons.settings_outlined, label: 'Pengaturan'),
+                DockItem(icon: Icons.space_dashboard_outlined, label: tr('Ringkasan', 'Overview')),
+                DockItem(icon: Icons.receipt_long_outlined, label: tr('Transaksi', 'Transactions')),
+                DockItem(icon: Icons.fact_check_outlined, label: tr('Perlu dicek', 'To review'), badge: pending),
+                DockItem(icon: Icons.settings_outlined, label: tr('Pengaturan', 'Settings')),
               ],
             ),
           ),

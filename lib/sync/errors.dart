@@ -8,6 +8,8 @@ import 'package:googleapis_auth/googleapis_auth.dart' show AccessDeniedException
 import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthRetryableFetchException, PostgrestException;
+import '../auth/account_deletion.dart';
+import '../core/language.dart';
 
 bool isAuthError(Object e) =>
     e is AccessDeniedException ||
@@ -45,10 +47,64 @@ bool isPermanentMessageError(Object e) => switch (e) {
       _ => !isAuthError(e) && !_isNetworkError(e),
     };
 
-const gmailNotAllowedMessage = 'Google menolak izinnya. Coba lagi, atau hubungi yang memberimu '
-    'Tally.';
+String get gmailNotAllowedMessage => tr(
+    'Google menolak izinnya. Coba lagi, atau hubungi yang memberimu Tally.',
+    'Google refused access. Try again, or ask the person who gave you Tally.');
 
-const gmailCancelledMessage = 'Izin Gmail belum diberikan. Coba lagi dan ikuti panduannya.';
+String get gmailCancelledMessage => tr('Izin Gmail belum diberikan. Coba lagi dan ikuti panduannya.',
+    "Gmail access wasn't allowed. Try again and follow the guide.");
+
+String get syncBusyMessage => tr('Sinkron latar masih berjalan. Coba lagi sebentar.',
+    'A background sync is still running. Try again in a moment.');
+
+String get accountUnverifiedMessage => tr('Akun tidak bisa diverifikasi. Keluar, lalu masuk lagi.',
+    "Couldn't verify the account. Sign out, then sign in again.");
+
+String get partlySavedMessage => tr('Sebagian email belum tersimpan dan akan dicoba lagi.',
+    "Some emails weren't saved and will be tried again.");
+
+String get gmailNotChangedMessage =>
+    tr('Akun Gmail belum diganti.', "The Gmail account wasn't changed.");
+
+String get _offlineMessage => tr('Tidak bisa terhubung. Periksa internet, lalu coba lagi.',
+    "Can't connect. Check your internet, then try again.");
+String get _authMessage => tr('Izin Google belum berhasil. Coba lagi dan izinkan akses.',
+    "Google access didn't work. Try again and allow access.");
+String get _quotaMessage => tr(
+    'Batas jumlah data akun sudah tercapai. Hapus sebagian, lalu coba lagi.',
+    'Your account reached its data limit. Delete some, then try again.');
+String get _serverMessage =>
+    tr('Server sedang bermasalah. Coba lagi nanti.', 'The server is having trouble. Try again later.');
+String get _unknownMessage =>
+    tr('Terjadi kesalahan. Coba lagi.', 'Something went wrong. Try again.');
+
+/// Menerjemahkan pesan tetap yang sudah tersimpan (hasil sinkron, galat muat,
+/// pemberitahuan di layar Masuk) ke bahasa sekarang, agar ikut berganti.
+String relocalize(String message) {
+  final current = appLanguage;
+  final other = current == AppLanguage.id ? AppLanguage.en : AppLanguage.id;
+  for (final text in <String Function()>[
+    () => gmailNotAllowedMessage,
+    () => gmailCancelledMessage,
+    () => syncBusyMessage,
+    () => accountUnverifiedMessage,
+    () => partlySavedMessage,
+    () => gmailNotChangedMessage,
+    () => _offlineMessage,
+    () => _authMessage,
+    () => _quotaMessage,
+    () => _serverMessage,
+    () => _unknownMessage,
+    () => accountDeletedMessage,
+    () => accountGoneMessage,
+  ]) {
+    appLanguage = other;
+    final old = text();
+    appLanguage = current;
+    message = message.replaceAll(old, text());
+  }
+  return message;
+}
 
 /// Untuk kegagalan saat meminta izin Gmail: ditolak Google (access_denied/403)
 /// atau dialognya ditutup.
@@ -68,14 +124,14 @@ String describeGmailAuthError(Object e) {
 /// (bisa memuat data); hanya jenisnya.
 String describeError(Object e) {
   debugPrint('error: ${e.runtimeType}');
-  if (_isNetworkError(e)) return 'Tidak bisa terhubung. Periksa internet, lalu coba lagi.';
-  if (isAuthError(e)) return 'Izin Google belum berhasil. Coba lagi dan izinkan akses.';
+  if (_isNetworkError(e)) return _offlineMessage;
+  if (isAuthError(e)) return _authMessage;
   // P0001 = trigger batas baris per akun (migrasi 0500).
   if (e is PostgrestException && e.code == 'P0001') {
-    return 'Batas jumlah data akun sudah tercapai. Hapus sebagian, lalu coba lagi.';
+    return _quotaMessage;
   }
   if (e is PostgrestException || e is DetailedApiRequestError) {
-    return 'Server sedang bermasalah. Coba lagi nanti.';
+    return _serverMessage;
   }
-  return 'Terjadi kesalahan. Coba lagi.';
+  return _unknownMessage;
 }

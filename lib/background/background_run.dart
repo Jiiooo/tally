@@ -123,7 +123,8 @@ class BackgroundRun {
     }
   }
 
-  static const _offline = 'Tidak bisa terhubung. Periksa internet, lalu coba lagi.';
+  static String get _offline => tr('Tidak bisa terhubung. Periksa internet, lalu coba lagi.',
+      "Can't connect. Check your internet, then try again.");
 
   /// Refresh hanya bila token hampir habis. Sesi tidak pernah dibuang di sini.
   Future<({Session? session, bool retry})> _fresh(Session session) async {
@@ -228,7 +229,7 @@ class BackgroundRun {
     if (result.needsAuth) {
       await _record(
         userId,
-        LastRun(now(), RunStatus.problem, message: 'Izin Google belum berhasil. Dicoba lagi.'),
+        LastRun(now(), RunStatus.problem, message: tr('Izin Google belum berhasil. Dicoba lagi.', "Google access didn't work. Tally will try again.")),
       );
       return false;
     }

@@ -7,6 +7,7 @@ import '../../data/budget.dart';
 import '../../data/ledger_controller.dart';
 import '../../data/models.dart';
 import 'budget_section.dart';
+import '../../core/language.dart';
 
 Future<void> showBudgetSheet(
   BuildContext context,
@@ -15,7 +16,7 @@ Future<void> showBudgetSheet(
   required double current,
   required double previous,
 }) => showModalBottomSheet<void>(
-  barrierLabel: 'Tutup',
+  barrierLabel: tr('Tutup', 'Close'),
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
@@ -112,12 +113,14 @@ class _BudgetSheetState extends State<BudgetSheet> {
         shrinkWrap: true,
         padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
-          Text('Anggaran ${widget.category.name}', style: theme.textTheme.titleLarge),
+          Text(tr('Anggaran ${widget.category.name}', '${widget.category.name} budget'), style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(
             keepAmounts(
-              'Bulan ini ${Fmt.rupiah(widget.current)} · '
-              'bulan lalu ${Fmt.rupiah(widget.previous)}',
+              tr('Bulan ini ${Fmt.rupiah(widget.current)} · '
+'bulan lalu ${Fmt.rupiah(widget.previous)}',
+'This month ${Fmt.rupiah(widget.current)} · '
+'last month ${Fmt.rupiah(widget.previous)}'),
             ),
             style: muted,
           ),
@@ -131,7 +134,7 @@ class _BudgetSheetState extends State<BudgetSheet> {
             style: theme.textTheme.headlineMedium,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
-              labelText: 'Batas per bulan',
+              labelText: tr('Batas per bulan', 'Monthly limit'),
               prefixText: 'Rp ',
               // Memperlihatkan arti "1,5jt" sebelum disimpan.
               // Tidak diulang bila kolom sudah berisi angkanya.
@@ -139,7 +142,7 @@ class _BudgetSheetState extends State<BudgetSheet> {
                   ? null
                   : '= ${Fmt.rupiah(value)}',
               errorText: text.isNotEmpty && value == null
-                  ? 'Isi nominal, misalnya 1.500.000, 1,5jt, atau 500rb.'
+                  ? tr('Isi nominal, misalnya 1.500.000, 1,5jt, atau 500rb.', 'Enter an amount, for example 1.500.000, 1,5jt, or 500rb.')
                   : null,
               errorMaxLines: 3,
             ),
@@ -166,7 +169,7 @@ class _BudgetSheetState extends State<BudgetSheet> {
               onPressed: value == null || _saving
                   ? null
                   : () => _run(() => widget.ledger.setBudget(id, value)),
-              child: Text(_saving ? 'Menyimpan…' : 'Simpan'),
+              child: Text(_saving ? tr('Menyimpan…', 'Saving…') : tr('Simpan', 'Save')),
             ),
           ),
           if (_existing != null) ...[
@@ -178,7 +181,7 @@ class _BudgetSheetState extends State<BudgetSheet> {
               ),
               onPressed: _saving ? null : () => _run(() => widget.ledger.removeBudget(id)),
               icon: const Icon(Icons.delete_outline),
-              label: const Text('Hapus anggaran'),
+              label: Text(tr('Hapus anggaran', 'Delete budget')),
             ),
           ],
         ],

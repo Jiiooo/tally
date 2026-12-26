@@ -7,6 +7,7 @@ import '../../data/csv_export.dart';
 import '../../data/ledger_repository.dart';
 import '../../data/top_up.dart';
 import '../../sync/errors.dart';
+import '../../core/language.dart';
 
 /// Menyimpan berkas; false bila dibatalkan. Diganti palsu di tes.
 typedef SaveFile =
@@ -16,7 +17,8 @@ typedef SaveFile =
       required Uint8List bytes,
     });
 
-const exportEmptyMessage = 'Tidak ada transaksi untuk diekspor di periode ini.';
+String get exportEmptyMessage => tr('Tidak ada transaksi untuk diekspor di periode ini.',
+    'No transactions to export for this period.');
 
 /// Lembar pilih periode. Data dibaca ulang dari server, bukan dari layar.
 Future<void> openExport(
@@ -36,7 +38,7 @@ Future<void> openExport(
   if (saved != null) {
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$saved transaksi disimpan ke CSV.')));
+      ..showSnackBar(SnackBar(content: Text(tr('$saved transaksi disimpan ke CSV.', '${plural(saved, 'transaction')} saved to CSV.'))));
   }
 }
 
@@ -83,9 +85,9 @@ class _ExportSheetState extends State<_ExportSheet> {
       }
     } on PlatformException catch (e) {
       message = switch (e.code) {
-        'busy' => 'Pemilih berkas masih terbuka. Selesaikan dulu.',
-        'no_picker' => 'HP ini tidak punya aplikasi untuk memilih tempat menyimpan.',
-        _ => 'Berkas gagal disimpan. Coba lagi, atau pilih tempat lain.',
+        'busy' => tr('Pemilih berkas masih terbuka. Selesaikan dulu.', 'The file picker is still open. Finish there first.'),
+        'no_picker' => tr('HP ini tidak punya aplikasi untuk memilih tempat menyimpan.', 'This phone has no app for choosing where to save.'),
+        _ => tr('Berkas gagal disimpan. Coba lagi, atau pilih tempat lain.', "Couldn't save the file. Try again or pick another place."),
       };
     } catch (e) {
       message = describeError(e);
@@ -107,9 +109,9 @@ class _ExportSheetState extends State<_ExportSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(header: true, child: Text('Ekspor ke CSV', style: theme.textTheme.titleLarge)),
+            Semantics(header: true, child: Text(tr('Ekspor ke CSV', 'Export to CSV'), style: theme.textTheme.titleLarge)),
             const SizedBox(height: 8),
-            const Text('Pilih periode, lalu pilih tempat menyimpan berkasnya.'),
+            Text(tr('Pilih periode, lalu pilih tempat menyimpan berkasnya.', 'Choose a period, then choose where to save the file.')),
             const SizedBox(height: 16),
             for (final period in ExportPeriod.values) ...[
               OutlinedButton(
@@ -121,9 +123,9 @@ class _ExportSheetState extends State<_ExportSheet> {
             ],
             if (_busy != null) ...[
               const SizedBox(height: 8),
-              const LinearProgressIndicator(semanticsLabel: 'Menyiapkan data'),
+              LinearProgressIndicator(semanticsLabel: tr('Menyiapkan data', 'Preparing data')),
               const SizedBox(height: 8),
-              const Text('Menyiapkan data…'),
+              Text(tr('Menyiapkan data…', 'Preparing data…')),
             ],
             if (_message != null) ...[
               const SizedBox(height: 8),
