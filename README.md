@@ -1,84 +1,93 @@
-# Tally (expense_tracker)
+# Tally
 
-Aplikasi Android (Flutter) pencatat pengeluaran non-tunai otomatis dari email notifikasi m-banking di Gmail. Rencana lengkap: [PLAN.md](PLAN.md). Desain: [DESIGN.md](DESIGN.md).
+**Pengeluaran tercatat sendiri.** Aplikasi Android yang membaca email notifikasi bank di Gmail, lalu mencatat pengeluaran non-tunai tanpa perlu mengetik satu per satu.
 
-Status: M1–M5 selesai (desain, scaffold, login, migrasi, Gmail client, parser, sync saat app dibuka + manual, sinkron latar opsional dengan notifikasi, UI Ringkasan, Transaksi, Perlu dicek, tambah manual, Pengaturan). Fixture parser di `test/fixtures/` berasal dari email asli dengan PII disamarkan.
+[Unduh untuk Android](https://jiiooo.github.io/tally-site/unduh.html) · [Situs](https://jiiooo.github.io/tally-site/) · [Kebijakan privasi](https://jiiooo.github.io/tally-site/privacy.html)
 
-## Setup manual
+<p>
+  <img src="docs/gambar/ringkasan.png" width="24%" alt="Ringkasan bulan ini: total pengeluaran, kartu per bank, dan grafik harian">
+  <img src="docs/gambar/ringkasan-bawah.png" width="24%" alt="Tagihan rutin dan anggaran per kategori">
+  <img src="docs/gambar/transaksi.png" width="24%" alt="Daftar transaksi per hari dengan filter">
+  <img src="docs/gambar/tren.png" width="24%" alt="Tren enam bulan, total dan per kategori">
+</p>
 
-### 1. Supabase (project BARU)
-1. Buat project baru di supabase.com (jangan pakai project Pod Tracker).
-2. SQL editor → jalankan semua file di `supabase/migrations/` berurutan (atau `supabase db push`). Migrasi membuat tabel, RLS, dan trigger seed 8 kategori default untuk user baru.
-3. Authentication → Providers → **Google**: aktifkan, isi Web Client ID & secret (langkah 2), dan centang *Skip nonce check* bila `signInWithIdToken` menolak nonce.
-4. Salin **Project URL** dan **anon key** (Settings → API).
+<sub>Semua data di gambar adalah contoh fiktif.</sub>
 
-### 2. Google Cloud
-1. Buat project, aktifkan **Gmail API**.
-2. OAuth consent screen: User type External, tambahkan scope `.../auth/gmail.readonly`. Project baru mulai di mode **Testing**: daftarkan emailmu sebagai Test user (izinnya kedaluwarsa tiap 7 hari), atau pindahkan ke **In production** seperti project ini (lihat "Menambah pengguna").
-3. Credentials → buat **OAuth client ID tipe Web** (ini `GOOGLE_WEB_CLIENT_ID`, juga dipakai di Supabase).
-4. Buat **OAuth client ID tipe Android**: package `com.jiiooo.expense_tracker`, SHA-1 debug dan release:
-   ```bash
-   keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep SHA1
-   ```
+## Masalah yang diselesaikan
 
-### Signing release
-Build release gagal bila `android/key.properties` belum ada; debug key tidak pernah dipakai.
+Mencatat pengeluaran manual jarang bertahan lama. Padahal bank sudah mengirim email untuk hampir setiap transaksi. Tally memakai email itu sebagai sumbernya: Livin' by Mandiri, wondr by BNI, dan blu by BCA Digital.
 
-1. Buat kunci sekali saja, di terminal:
-   ```bash
-   bash tool/buat_kunci_rilis.sh
-   ```
-   Skrip menanyakan password (minimal 8 karakter, ASCII), membuat `~/keys/tally-release.jks` dan `android/key.properties`, lalu mencetak SHA-1 dan SHA-256. Berkas yang sudah ada tidak ditimpa. Path bisa diganti lewat `TALLY_KEYSTORE` dan `TALLY_KEY_PROPERTIES`.
+## Fitur
 
-   **Cadangkan file `.jks` dan passwordnya.** Bila salah satunya hilang, update tidak bisa dipasang di atas app lama. `android/key.properties` menyimpan password apa adanya dan tidak masuk git.
+- **Otomatis dari email bank**, saat dibuka atau kira-kira tiap jam di latar belakang, dengan notifikasi.
+- **Catat cepat** lewat teks ("Kopi 20rb gopay"), foto struk, atau suara. Struk dan suara diproses di HP.
+- **Tagihan rutin** dikenali sendiri dari pola pembayaran, lalu diingatkan sebelum tanggalnya.
+- **Anggaran** per kategori, **tren** antarbulan, dan kategori buatan sendiri dengan aturan per merchant.
+- **Top-up dompet digital tidak terhitung dua kali** dengan belanja dari dompet yang sama.
+- **Ekspor dan impor CSV**, serta hapus akun langsung dari aplikasi.
 
-   Tanpa skrip: jalankan `keytool` sendiri (ia menanyakan password). Bila tidak ada di `PATH`, pakai `~/.local/share/android-studio/jbr/bin/keytool`.
-   ```bash
-   mkdir -p ~/keys
-   keytool -genkeypair -keystore ~/keys/tally-release.jks -alias tally -keyalg RSA -keysize 2048 -validity 10000
-   ```
-   Lalu salin `android/key.properties.example` ke `android/key.properties` dan isi.
-2. Di Google Cloud, buat **OAuth client ID Android baru** (package `com.jiiooo.expense_tracker`, SHA-1 dari langkah 1) agar login Google berjalan di build release. SHA-1 bisa dilihat lagi dengan:
-   ```bash
-   keytool -list -v -keystore ~/keys/tally-release.jks -alias tally | grep SHA1
-   ```
-3. Build APK untuk ponsel:
-   ```bash
-   flutter build apk --release --target-platform android-arm64 --dart-define-from-file=env.json --split-debug-info=symbols
-   ```
-   APK hanya memuat ABI yang disebut di `--target-platform` (build gagal bila ada ABI lain); untuk emulator pakai `android-x64`. Pustaka native dikompres, jadi file yang dibagikan kecil tetapi ukuran terpasang lebih besar. Simpan folder `symbols/` dari tiap rilis untuk membaca stack trace: `flutter symbolize -i <stack.txt> -d symbols/app.android-arm64.symbols`.
+## Cara kerja
 
-APK release tidak bisa dipasang menimpa versi debug (kunci berbeda): hapus app debug dulu.
-
-### Mengumumkan versi baru
-Aplikasi tidak memperbarui dirinya. Ia membaca `https://jiiooo.github.io/tally-site/version.json` paling banyak sekali per 24 jam dan menampilkan kartu bila `build` di sana lebih besar dari yang terpasang. Sesudah APK baru bisa diunduh, perbarui berkas itu di repo `tally-site`:
-
-```json
-{"build": 21, "versi": "1.10.0", "catatan": ["Panduan untuk pengguna baru"], "halaman": "https://jiiooo.github.io/tally-site/unduh.html"}
+```mermaid
+flowchart LR
+  G[Gmail, hanya baca] -->|email bank| P[Parser di HP]
+  P -->|hasil urai saja| S[(Supabase + RLS)]
+  P -->|gagal dibaca| R[Perlu dicek]
+  S --> U[Ringkasan, anggaran, tagihan, tren]
 ```
 
-`build` = angka sesudah `+` di `pubspec.yaml`. Paling banyak 3 catatan, masing-masing 120 karakter; seluruh berkas paling besar 16 KB; `halaman` harus di bawah `https://jiiooo.github.io/tally-site/`. Naikkan `build` hanya sesudah APK-nya benar-benar tersedia.
+Bagian yang paling banyak dipikirkan:
 
-### 3. Konfigurasi lokal (`--dart-define`)
-Salin `env.example.json` ke `env.json` (sudah di-.gitignore) dan isi, lalu:
-```bash
-flutter run --dart-define-from-file=env.json
-flutter build apk --debug --dart-define-from-file=env.json
+- **Isi email tidak pernah meninggalkan HP.** Token Gmail hanya ada di memori perangkat; server hanya menerima nominal, merchant, dan waktu.
+- **Email palsu ditolak.** Pengirim harus lolos pemeriksaan DKIM/DMARC dari Gmail, dan email harus memang ditujukan ke akun yang tersambung.
+- **Data tiap pengguna terpisah di database**, lewat Row Level Security, hak kolom, dan batas jumlah baris. Bukan hanya disaring di aplikasi.
+- **Sinkron ulang tidak menggandakan data** dan tidak menimpa perubahan pengguna.
+- **Aplikasi dan sinkron latar berbagi sesi dengan aman.** Refresh token sekali pakai diperbarui di bawah kunci antar-isolate, supaya pengguna tidak tiba-tiba keluar.
+
+## Teknologi
+
+| Bagian | Dipakai |
+|---|---|
+| Aplikasi | Flutter, Dart, `provider` |
+| Backend | Supabase (Postgres, RLS, Auth) |
+| Akses email | Gmail API, `google_sign_in` |
+| Latar belakang | WorkManager |
+| Struk dan suara | ML Kit di perangkat, pengenal suara Android |
+| Native | Plugin Kotlin sendiri untuk notifikasi dan pemilih berkas (`packages/`) |
+
+Struktur kode:
+
 ```
-Tanpa define, app menampilkan pesan "Konfigurasi belum diisi".
+lib/parsers/      email bank menjadi transaksi (fungsi murni)
+lib/sync/         ambil, urai, simpan
+lib/background/   sinkron latar, kunci antar-isolate, notifikasi
+lib/data/         aturan anggaran, tagihan, tren, CSV, dan akses database
+lib/features/     layar
+supabase/         migrasi database
+```
 
-### 4. Bank Jago
-Belum ada contoh email transaksi Jago. Aktifkan notifikasi email transaksi di aplikasi Jago, lalu tambahkan fixture asli sebelum parser dibuat (jangan menebak format).
+Sistem desainnya, "Midnight Cards", dijelaskan di [DESIGN.md](DESIGN.md).
 
-## Menambah pengguna
-OAuth consent screen sudah **In production** tanpa verifikasi Google, jadi pengguna tidak perlu didaftarkan sebagai test user.
-1. Mereka memasang APK, ketuk **Daftar dengan Google**, lalu di Pengaturan ketuk **Sinkronkan** dan izinkan akses Gmail.
-2. Google menampilkan peringatan aplikasi belum diverifikasi; mereka harus melewatinya untuk melanjutkan.
+## Menjalankan
 
-Batasnya **100 pengguna** seumur project. Untuk lebih dari itu, scope `gmail.readonly` (restricted) wajib lolos **verifikasi Google** termasuk penilaian keamanan **CASA**.
+Butuh Flutter dan project Supabase serta Google Cloud milikmu sendiri. Langkahnya ada di [docs/SETUP.md](docs/SETUP.md).
 
-## Perintah
 ```bash
 flutter analyze
-flutter test
+flutter test                                          # lebih dari 1.100 tes, tanpa jaringan
+flutter run --dart-define-from-file=env.json
 ```
+
+## Batasan
+
+- Belum diverifikasi Google, jadi ada peringatan saat memberi izin Gmail dan batas 100 pengguna.
+- Hanya Android 64-bit. Parser Bank Jago belum ada, karena belum ada contoh emailnya.
+- Tally tidak berafiliasi dengan bank mana pun.
+
+## Lisensi
+
+Kode Tally memakai lisensi [MIT](LICENSE). Pengecualian: fon Bricolage Grotesque dan Plus Jakarta Sans memakai SIL Open Font License (`assets/fonts/`), dan logo "G" di tombol masuk milik Google.
+
+## In English
+
+Tally is an Android app (Flutter + Supabase) that turns bank notification emails in Gmail into an expense log. Emails are parsed on the device and never uploaded; only the parsed result is stored, isolated per user with Postgres Row Level Security. It also handles recurring bills, budgets, trends, receipt photos and voice entry. The interface is in Indonesian.
