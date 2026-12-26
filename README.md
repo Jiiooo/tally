@@ -167,7 +167,7 @@ sequenceDiagram
 - 🛂 **Forged emails are rejected.** The sender must pass the DKIM/DMARC result that Gmail adds, and the signed `To` header must be your address, so someone else's real bank email cannot be replayed into your log.
 - 🧱 **Isolation in the database,** not just in the app: Row Level Security on every table, column-level grants, length checks and row limits per user.
 - 🔑 **No session clashes.** Supabase refresh tokens work once, so the app and the background worker refresh them under a shared lock.
-- 🕵️ **No analytics or ads.** Details are in the [privacy policy](https://jiiooo.github.io/tally-site/privacy.html) (Indonesian, with an English summary).
+- 🕵️ **No analytics or ads.** The ML Kit library may send technical usage data to Google, but never the receipt photo or its text. Details are in the [privacy policy](https://jiiooo.github.io/tally-site/privacy.html) (Indonesian, with an English summary).
 
 > [!WARNING]
 > Google has not verified this app, so granting Gmail access shows a "Google hasn't verified this app" screen. Continue only if you trust the build you installed, or build it yourself with your own keys.
