@@ -15,6 +15,17 @@ bool get isEnglish => appLanguage == AppLanguage.en;
 /// terjemahan yang terlewat tidak bisa lolos kompilasi.
 String tr(String id, String en) => isEnglish ? en : id;
 
+/// Menjalankan [read] seolah bahasanya [language]. Hanya untuk kode sinkron.
+T inLanguage<T>(AppLanguage language, T Function() read) {
+  final current = appLanguage;
+  appLanguage = language;
+  try {
+    return read();
+  } finally {
+    appLanguage = current;
+  }
+}
+
 /// "1 transaction", "3 transactions". Hanya untuk teks bahasa Inggris.
 String plural(int n, String one, [String? many]) => '$n ${n == 1 ? one : many ?? '${one}s'}';
 

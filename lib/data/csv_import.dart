@@ -128,18 +128,32 @@ final _time = RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$');
 // numeric(14,2): paling banyak 12 angka di depan titik.
 final _number = RegExp(r'^\d{1,12}(\.\d{1,2})?$');
 
-final _banks = {for (final b in Bank.selectable) b.label: b};
-final _types = {for (final t in TxType.values) t.label: t};
-const _directions = {'Keluar': Direction.out, 'Masuk': Direction.inbound};
-const _yesNo = {'Ya': true, 'Tidak': false};
+/// Kata-kata satu bahasa di berkas ekspor.
+typedef _Words = ({
+  List<String> header,
+  Map<String, Bank> banks,
+  Map<String, TxType> types,
+  Map<String, Direction> directions,
+  Map<String, bool> yesNo,
+});
+
+_Words _words(AppLanguage language) => inLanguage(language, () => (
+      header: csvHeader,
+      banks: {for (final b in Bank.selectable) b.label: b},
+      types: {for (final t in TxType.values) t.label: t},
+      directions: {csvOut: Direction.out, csvIn: Direction.inbound},
+      yesNo: {csvYes: true, csvNo: false},
+    ));
 
 /// Null bila baris tidak sah. [latest] = tanggal WIB paling akhir yang diterima.
-ImportRow? _row(List<String> cells, DateTime latest) {
-  if (cells.length != csvHeader.length) return null;
-  final c = {for (var i = 0; i < cells.length; i++) csvHeader[i]: cells[i]};
+ImportRow? _row(List<String> cells, DateTime latest, _Words words) {
+  // Kolom dibaca lewat nama Indonesianya, apa pun bahasa berkasnya.
+  final columns = inLanguage(AppLanguage.id, () => csvHeader);
+  if (cells.length != columns.length) return null;
+  final c = {for (var i = 0; i < cells.length; i++) columns[i]: cells[i]};
   final date = _date.firstMatch(c['Tanggal']!), time = _time.firstMatch(c['Jam']!);
-  final bank = _banks[c['Sumber']], type = _types[c['Jenis']];
-  final direction = _directions[c['Arah']], internal = _yesNo[c['Transfer internal']];
+  final bank = words.banks[c['Sumber']], type = words.types[c['Jenis']];
+  final direction = words.directions[c['Arah']], internal = words.yesNo[c['Transfer internal']];
   final amount = c['Nominal']!, fee = c['Biaya']!;
   if (date == null || time == null || bank == null || type == null) return null;
   if (direction == null || internal == null) return null;
@@ -190,14 +204,18 @@ ParsedCsv parseCsv(Uint8List bytes, DateTime now) {
     throw CsvImportError(notTallyFileMessage);
   }
   final records = _records(text);
-  if (records == null || records.isEmpty || records.first.join(',') != csvHeader.join(',')) {
-    throw CsvImportError(notTallyFileMessage);
-  }
+  if (records == null || records.isEmpty) throw CsvImportError(notTallyFileMessage);
+  // Berkas bahasa mana pun diterima, apa pun bahasa aplikasi sekarang.
+  final words = AppLanguage.values
+      .map(_words)
+      .where((w) => records.first.join(',') == w.header.join(','))
+      .firstOrNull;
+  if (words == null) throw CsvImportError(notTallyFileMessage);
   final data = records.sublist(1);
   if (data.length > maxImportRows) throw CsvImportError(tooManyRowsMessage);
   if (data.isEmpty) throw CsvImportError(emptyFileMessage);
   final latest = DateTime.utc(now.year, now.month, now.day + 1);
-  final rows = <ImportRow>[for (final r in data) ?_row(r, latest)];
+  final rows = <ImportRow>[for (final r in data) ?_row(r, latest, words)];
   return (rows: rows, unreadable: data.length - rows.length);
 }
 
@@ -237,8 +255,12 @@ String newCategoryName(String name) => clip(name, maxCategoryName)!.trim();
 Category? matchCategory(Iterable<Category> categories, String name) {
   for (final wanted in [_fold(name), _fold(newCategoryName(name))]) {
     for (final c in categories) {
-      if (_fold(c.name) == wanted) return c;
+      if (c.allNames.any((n) => _fold(n) == wanted)) return c;
     }
+  }
+  // Label Inggris kategori bawaan yang sejak ekspor sudah diganti namanya.
+  for (final MapEntry(key: key, value: names) in systemCategoryNames.entries) {
+    if (_fold(names.en) == _fold(name)) return systemCategory(categories, key);
   }
   return null;
 }

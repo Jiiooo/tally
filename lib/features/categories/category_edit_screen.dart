@@ -50,7 +50,7 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
     setState(() => _deleting = true);
     final error = await ledger.deleteCategory(category.id, target);
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(SnackBar(content: Text(error ?? tr('${category.name} dihapus', '${category.name} deleted'))));
+    messenger.showSnackBar(SnackBar(content: Text(error ?? tr('${category.label} dihapus', '${category.label} deleted'))));
     if (!mounted) return;
     // Sudah hilang (juga bila hanya muat ulang yang gagal): kembali ke daftar.
     if (error == null || ledger.category(category.id) == null) {
@@ -167,9 +167,9 @@ class _CategoryEditScreenState extends State<CategoryEditScreen> {
 'Rapikan kategori.',
 'This name is kept in Other on purpose. Remove it to see it again in '
 'Tidy categories.')
-                        : tr('Nama yang memuat kata ini masuk ke ${category.name}. Menghapus '
+                        : tr('Nama yang memuat kata ini masuk ke ${category.label}. Menghapus '
 'aturan tidak mengubah transaksi yang sudah ada.',
-'Names containing this word go to ${category.name}. Removing a '
+'Names containing this word go to ${category.label}. Removing a '
 'rule doesn\'t change existing transactions.'),
             style: muted),
         for (final r in rules)
@@ -246,7 +246,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
             'Moves ${plural(widget.transactions, 'transaction')} and $rules.');
     return AlertDialog(
       scrollable: true,
-      title: Text(tr('Hapus ${widget.category.name}?', 'Delete ${widget.category.name}?')),
+      title: Text(tr('Hapus ${widget.category.label}?', 'Delete ${widget.category.label}?')),
       content: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(tr('$moved Anggaran kategori ini, bila ada, ikut dihapus. Tidak bisa diurungkan.',
           "$moved This category's budget, if any, is deleted too. This can't be undone.")),
@@ -258,7 +258,7 @@ class _DeleteDialogState extends State<_DeleteDialog> {
           decoration: InputDecoration(labelText: tr('Pindahkan ke', 'Move to')),
           items: [
             for (final c in widget.targets)
-              DropdownMenuItem(value: c.id, child: Text(c.name)),
+              DropdownMenuItem(value: c.id, child: Text(c.label)),
           ],
           onChanged: (v) => setState(() => _target = v),
         ),

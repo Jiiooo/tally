@@ -120,6 +120,18 @@ class Txn {
   }
 }
 
+/// Nama bawaan per `system_key`: yang tersimpan (Indonesia) dan tampilan Inggris.
+const systemCategoryNames = <String, ({String id, String en})>{
+  'food': (id: 'Makan & Minum', en: 'Food & Drinks'),
+  'transport': (id: 'Transportasi', en: 'Transport'),
+  'shopping': (id: 'Belanja', en: 'Shopping'),
+  'bills': (id: 'Tagihan & Pulsa', en: 'Bills & Phone Credit'),
+  'transfer': (id: 'Transfer', en: 'Transfers'),
+  'entertainment': (id: 'Hiburan', en: 'Entertainment'),
+  'subscriptions': (id: 'Langganan', en: 'Subscriptions'),
+  'other': (id: 'Lainnya', en: 'Other'),
+};
+
 class Category {
   const Category(
       {required this.id, required this.name, this.icon, this.color, this.systemKey});
@@ -143,6 +155,19 @@ class Category {
   final String? systemKey;
 
   bool get isFallback => systemKey == fallbackKey;
+
+  /// Nama Inggris bila ini kategori bawaan yang belum diganti namanya. Database
+  /// tetap menyimpan nama Indonesia; ini hanya tampilan.
+  String? get defaultEnglishName {
+    final names = systemCategoryNames[systemKey];
+    return names != null && name == names.id ? names.en : null;
+  }
+
+  /// Nama untuk ditampilkan.
+  String get label => isEnglish ? defaultEnglishName ?? name : name;
+
+  /// Semua nama yang menunjuk kategori ini, di bahasa mana pun.
+  List<String> get allNames => [name, ?defaultEnglishName];
 }
 
 /// Kategori bawaan dengan kunci [key], null bila sudah dihapus.

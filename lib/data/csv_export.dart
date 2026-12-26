@@ -35,27 +35,34 @@ enum ExportPeriod {
   String fileName(DateTime now) => switch (this) {
     month => 'tally-${DateFormat('yyyy-MM').format(now)}.csv',
     year => 'tally-${now.year}.csv',
-    all => 'tally-semua.csv',
+    all => tr('tally-semua.csv', 'tally-all.csv'),
   };
 }
 
-const csvHeader = [
-  'Tanggal',
-  'Jam',
-  'Sumber',
-  'Jenis',
-  'Arah',
-  'Nama',
-  'Kategori',
-  'Nominal',
-  'Biaya',
-  'Dihitung',
-  'Transfer internal',
-  'Mata uang asing',
-  'No referensi',
-  'Catatan',
-  'Asal',
+/// Judul kolom menurut bahasa sekarang. Impor mengenali bahasa berkas dari sini.
+List<String> get csvHeader => [
+  tr('Tanggal', 'Date'),
+  tr('Jam', 'Time'),
+  tr('Sumber', 'Source'),
+  tr('Jenis', 'Type'),
+  tr('Arah', 'Direction'),
+  tr('Nama', 'Name'),
+  tr('Kategori', 'Category'),
+  tr('Nominal', 'Amount'),
+  tr('Biaya', 'Fee'),
+  tr('Dihitung', 'Counted'),
+  tr('Transfer internal', 'Internal transfer'),
+  tr('Mata uang asing', 'Foreign currency'),
+  tr('No referensi', 'Reference no'),
+  tr('Catatan', 'Note'),
+  tr('Asal', 'Origin'),
 ];
+
+/// Nilai tetap di dalam sel, menurut bahasa sekarang.
+String get csvOut => tr('Keluar', 'Out');
+String get csvIn => tr('Masuk', 'In');
+String get csvYes => tr('Ya', 'Yes');
+String get csvNo => tr('Tidak', 'No');
 
 /// Baris periode itu, terbaru dulu. [all] harus seluruh riwayat yang sudah lewat
 /// `applyTopUps`, agar top-up yang terpakai sama dengan di aplikasi.
@@ -103,7 +110,7 @@ String _number(double value) {
 }
 
 Uint8List buildCsv(List<Txn> rows, List<Category> categories) {
-  final names = {for (final c in categories) c.id: c.name};
+  final names = {for (final c in categories) c.id: c.label};
   final date = DateFormat('yyyy-MM-dd'), clock = DateFormat('HH:mm');
   final out = StringBuffer('\uFEFF${csvHeader.join(',')}\r\n');
   for (final t in rows) {
@@ -113,14 +120,14 @@ Uint8List buildCsv(List<Txn> rows, List<Category> categories) {
         clock.format(t.occurredAt),
         _text(t.bank.label),
         _text(t.type.label),
-        t.direction == Direction.out ? 'Keluar' : 'Masuk',
+        t.direction == Direction.out ? csvOut : csvIn,
         _text(t.merchant),
         _text(names[t.categoryId]),
         _number(t.amount),
         _number(t.fee),
         // Aturan total yang sama dengan seluruh aplikasi, untuk satu baris.
         _number(netTotal([t])),
-        t.isInternal ? 'Ya' : 'Tidak',
+        t.isInternal ? csvYes : csvNo,
         _text(t.foreignAmount),
         _text(t.referenceNo),
         _text(t.note),

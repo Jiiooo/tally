@@ -82,7 +82,7 @@ class UpdateBody extends StatelessWidget {
             ),
           ],
         ),
-        for (final note in info.notes) ...[const SizedBox(height: 6), Text(note)],
+        for (final note in info.localizedNotes) ...[const SizedBox(height: 6), Text(note)],
         if (primary != null || later != null) ...[
           const SizedBox(height: 12),
           if (stacked || primary == null || later == null) ...[

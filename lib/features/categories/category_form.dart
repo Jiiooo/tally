@@ -48,7 +48,9 @@ class CategoryForm extends StatefulWidget {
 }
 
 class _CategoryFormState extends State<CategoryForm> {
-  late final _name = TextEditingController(text: widget.category?.name ?? '');
+  /// Isian awal ubah: label yang terlihat, bukan selalu nama tersimpan.
+  late final _prefill = widget.category?.label ?? '';
+  late final _name = TextEditingController(text: _prefill);
   late String _icon = widget.category?.icon ?? 'more_horiz';
   late String _color = widget.category?.color ?? categorySwatches.first.hex;
   bool _saving = false;
@@ -76,7 +78,11 @@ class _CategoryFormState extends State<CategoryForm> {
           await widget.ledger.createCategory(name: _name.text, icon: _icon, color: _color);
     } else {
       error = await widget.ledger
-          .updateCategory(old, name: _name.text, icon: _icon, color: _color);
+          // Isian tidak disentuh: nama tersimpan tidak diganti terjemahannya.
+          .updateCategory(old,
+              name: _name.text == _prefill ? old.name : _name.text,
+              icon: _icon,
+              color: _color);
     }
     if (!mounted) return;
     setState(() {

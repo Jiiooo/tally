@@ -279,7 +279,7 @@ class _VoiceScreenState extends State<VoiceScreen>
       _fail(_silent);
       return;
     }
-    final draft = parseQuickText(text);
+    final draft = parseQuickText(text, english: isEnglish);
     if (draft.amount == null) {
       _partial = draft;
       _fail((

@@ -72,7 +72,7 @@ class _Row extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       onTap: onTap,
-      label: tr('${category.name}, $count transaksi', '${category.name}, ${plural(count, 'transaction')}'),
+      label: tr('${category.label}, $count transaksi', '${category.label}, ${plural(count, 'transaction')}'),
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -82,7 +82,7 @@ class _Row extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(category.name, style: theme.textTheme.titleMedium),
+                Text(category.label, style: theme.textTheme.titleMedium),
                 Text(tr('$count transaksi', plural(count, 'transaction')),
                     style: theme.textTheme.labelMedium?.copyWith(color: muted)),
               ]),

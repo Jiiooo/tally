@@ -10,6 +10,7 @@ import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import '../../quick_entry/ocr_rows.dart';
+import '../../core/language.dart';
 
 enum PhotoSource { camera, gallery }
 
@@ -128,7 +129,14 @@ bool isIndonesian(String localeId) {
 /// Bila bahasa sistem juga Indonesia, plugin (7.5.0) memakai ulang intent yang dibuat
 /// tanpa EXTRA_PREFER_OFFLINE karena tagnya sama persis. Tag BCP 47 tidak peka huruf
 /// besar/kecil, jadi "id_id" tetap Indonesia tetapi memaksa intent offline yang baru.
-String listenLocaleId(String systemLocale) => isIndonesian(systemLocale) ? 'id_id' : 'id_ID';
+///
+/// [english]: aplikasi berbahasa Inggris, jadi mendengarkan "en_US" dengan
+/// siasat yang sama.
+String listenLocaleId(String systemLocale, {bool english = false}) {
+  if (!english) return isIndonesian(systemLocale) ? 'id_id' : 'id_ID';
+  final language = systemLocale.split(RegExp('[-_]')).first.toLowerCase();
+  return language == 'en' ? 'en_us' : 'en_US';
+}
 
 enum SpeechIssue { unavailable, noPermission, noOffline }
 
@@ -191,7 +199,7 @@ class DeviceSpeech implements SpeechPort {
       onDevice: true,
       partialResults: true,
       listenMode: ListenMode.dictation,
-      localeId: listenLocaleId(_systemLocale()),
+      localeId: listenLocaleId(_systemLocale(), english: isEnglish),
       listenFor: const Duration(seconds: 30),
       pauseFor: const Duration(seconds: 3),
     ),

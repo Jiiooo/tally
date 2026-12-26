@@ -80,7 +80,7 @@ List<({String hex, String label})> get categorySwatches => [
 
 IconData categoryIcon(Category? c) => categoryIcons[c?.icon] ?? Icons.label_outline;
 
-String categoryName(Category? c) => c?.name ?? tr('Tanpa kategori', 'No category');
+String categoryName(Category? c) => c?.label ?? tr('Tanpa kategori', 'No category');
 
 /// Warna dari DB, diterangkan pada tema gelap agar tetap kontras.
 Color categoryColor(Category? c, Brightness brightness) {
@@ -133,7 +133,7 @@ class CategoryPicker extends StatelessWidget {
             ChoiceChip(
               showCheckmark: true,
               avatar: c.id == selected ? null : Icon(categoryIcon(c), size: 18),
-              label: Text(c.name),
+              label: Text(c.label),
               selected: c.id == selected,
               onSelected: (_) => onSelected(c.id),
             ),

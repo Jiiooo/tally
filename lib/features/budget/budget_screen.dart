@@ -154,7 +154,7 @@ class _CategoryLimit extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       label:
-          '${category.name}, ${limit == null ? tr('anggaran belum diatur', 'no budget set') : tr('anggaran $amount', 'budget $amount')}, '
+          '${category.label}, ${limit == null ? tr('anggaran belum diatur', 'no budget set') : tr('anggaran $amount', 'budget $amount')}, '
           '${tr('bulan ini $now, bulan lalu $before', 'this month $now, last month $before')}',
       child: InkWell(
         onTap: onTap,
@@ -168,7 +168,7 @@ class _CategoryLimit extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(category.name, style: theme.textTheme.titleMedium),
+                    Text(category.label, style: theme.textTheme.titleMedium),
                     Text(
                       keepAmounts(amount),
                       style: limit == null

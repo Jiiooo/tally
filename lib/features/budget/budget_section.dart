@@ -94,8 +94,8 @@ class BudgetRow extends StatelessWidget {
     return Semantics(
       container: true,
       excludeSemantics: true,
-      label: tr('${category.name}, $spent dari $limit, $spoken',
-          '${category.name}, $spent of $limit, $spoken'),
+      label: tr('${category.label}, $spent dari $limit, $spoken',
+          '${category.label}, $spent of $limit, $spoken'),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
@@ -109,7 +109,7 @@ class BudgetRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(category.name),
+                      Text(category.label),
                       Text.rich(
                         TextSpan(
                           children: [

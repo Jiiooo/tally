@@ -1,3 +1,5 @@
+import '../../core/language.dart';
+
 import 'dart:convert';
 
 const updateSite = 'https://jiiooo.github.io/tally-site/';
@@ -10,11 +12,17 @@ const snoozeUpdateFor = Duration(days: 7);
 
 /// Isi `version.json` yang sudah disaring.
 class UpdateInfo {
-  const UpdateInfo({required this.build, required this.version, required this.notes, this.page});
+  const UpdateInfo({required this.build, required this.version, required this.notes, this.notesEn, this.page});
 
   final int build;
   final String version;
   final List<String> notes;
+
+  /// `catatan_en`, opsional; null bila tidak ada atau bentuknya salah.
+  final List<String>? notesEn;
+
+  /// Catatan sesuai bahasa; bahasa Inggris jatuh ke [notes] bila perlu.
+  List<String> get localizedNotes => isEnglish && (notesEn?.isNotEmpty ?? false) ? notesEn! : notes;
 
   /// Halaman cara memperbarui; null bila alamatnya tidak lolos [isSitePage].
   final String? page;
@@ -41,7 +49,11 @@ UpdateInfo? parseUpdate(List<int> bytes) {
       return UpdateInfo(
         build: build,
         version: version,
-        notes: raw.cast<String>().map(_clean).where((n) => n.isNotEmpty).take(3).toList(),
+        notes: _notes(raw),
+        notesEn: switch (json['catatan_en']) {
+          final List<Object?> en when en.every((n) => n is String) => _notes(en),
+          _ => null,
+        },
         page: page is String && isSitePage(page) ? page : null,
       );
     }
@@ -50,6 +62,9 @@ UpdateInfo? parseUpdate(List<int> bytes) {
   }
   return null;
 }
+
+List<String> _notes(List<Object?> raw) =>
+    raw.cast<String>().map(_clean).where((n) => n.isNotEmpty).take(3).toList();
 
 /// Karakter kendali, pemisah baris, dan pembalik arah tulisan dibuang.
 bool _hidden(int c) =>

@@ -192,8 +192,8 @@ class _TransactionDetailSheetState extends State<TransactionDetailSheet> {
               controlAffinity: ListTileControlAffinity.leading,
               value: _rule && canBeRule(merchant),
               onChanged: canBeRule(merchant) ? (v) => setState(() => _rule = v!) : null,
-              title: Text(tr('Selalu kategorikan $merchant sebagai ${category.name}',
-                        'Always put $merchant in ${category.name}')),
+              title: Text(tr('Selalu kategorikan $merchant sebagai ${category.label}',
+                        'Always put $merchant in ${category.label}')),
               subtitle: Text(canBeRule(merchant)
                   ? tr('Berlaku juga untuk transaksi lama yang kategorinya belum kamu ubah.', "Also applies to older transactions whose category you haven't changed.")
                   : tr('Nama terlalu pendek untuk dijadikan aturan (minimal $minRuleLength karakter).',

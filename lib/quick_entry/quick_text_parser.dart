@@ -61,6 +61,9 @@ const _incomeWords = {
   'komisi',
 };
 
+const _englishIncomeWords = {'salary', 'income', 'received', 'bonus'};
+const _englishConnectors = {'with', 'using', 'from', 'at', 'on', 'by', 'in', 'to'};
+
 const _connectors = {'pakai', 'pake', 'via', 'dengan', 'lewat', 'dari', 'ke', 'di', 'pada', 'dgn'};
 
 class QuickDraft {
@@ -110,11 +113,14 @@ bool _isPlainDana(List<String> tokens, int i) {
           const {'transfer', 'kirim'}.contains(at(i - 1)));
 }
 
-QuickDraft parseQuickText(String input) {
+/// [english] menambah kata bilangan, kata pemasukan, dan kata sambung Inggris.
+QuickDraft parseQuickText(String input, {bool english = false}) {
+  final connectors = {..._connectors, if (english) ..._englishConnectors};
+  final incomeWords = {..._incomeWords, if (english) ..._englishIncomeWords};
   // Suara sering menulis "go pay" / "shopee pay" terpisah.
   final text = input.trim().replaceAll(_spaces, ' ').replaceAllMapped(
       RegExp(r'\b(go|shopee) pay\b', caseSensitive: false), (m) => '${m[1]}pay');
-  final span = pickAmount(text);
+  final span = pickAmount(text, english: english);
 
   // Buang nominal, lalu kata sumber beserta kata sambung tepat di depannya.
   var rest = span == null ? text : '${text.substring(0, span.start)} ${text.substring(span.end)}';
@@ -134,13 +140,13 @@ QuickDraft parseQuickText(String input) {
     if (found?.bank?.isBank == false && (paidDirectly || _isPlainDana(tokens, i))) found = null;
     if (found != null) {
       source ??= found;
-      if (kept.isNotEmpty && _connectors.contains(kept.last.toLowerCase())) kept.removeLast();
+      if (kept.isNotEmpty && connectors.contains(kept.last.toLowerCase())) kept.removeLast();
       continue;
     }
-    if (_incomeWords.contains(lower)) income = true;
+    if (incomeWords.contains(lower)) income = true;
     kept.add(t);
   }
-  while (kept.isNotEmpty && _connectors.contains(kept.last.toLowerCase())) {
+  while (kept.isNotEmpty && connectors.contains(kept.last.toLowerCase())) {
     kept.removeLast();
   }
   var merchant = kept.join(' ').trim();

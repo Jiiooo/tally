@@ -168,7 +168,10 @@ String budgetAlertMessage(List<BudgetAlert> alerts, String Function(String categ
 /// nominal aplikasi ("1.500.000", "1,5jt", "500rb", "dua juta").
 double? parseBudgetAmount(String input) {
   final s = input.trim();
-  for (final a in [...digitAmounts(s), ...spokenAmounts(s)]) {
+  for (final a in [
+    ...digitAmounts(s, english: isEnglish),
+    ...spokenAmounts(s, english: isEnglish),
+  ]) {
     if (a.start != 0 || a.end != s.length) continue;
     final value = toCents(a.value) / 100;
     return value > 0 && value <= maxBudget ? value : null;

@@ -28,7 +28,7 @@ class _QuickTextFieldState extends State<QuickTextField> {
   Future<void> _submit() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
-    final draft = parseQuickText(text);
+    final draft = parseQuickText(text, english: isEnglish);
     if (draft.amount == null) {
       setState(() => _error = tr('Nominal tidak terbaca. Contoh: Kopi 20rb gopay', "Couldn't read the amount. Example: Coffee 20k gopay"));
       return;

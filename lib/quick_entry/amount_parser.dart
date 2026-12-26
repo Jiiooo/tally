@@ -17,10 +17,16 @@ class AmountSpan {
 const _maxAmount = 1e12;
 const _minPlain = 100.0;
 
-final _digits = RegExp(
-  r'(?<![a-z0-9.,])(rp\.?\s*)?(\d+(?:[.,]\d+)*)(?:\s*(rb|ribu|k|jt|juta)(?![a-z]))?',
+RegExp _amountPattern(String suffixes) => RegExp(
+  r'(?<![a-z0-9.,])(rp\.?\s*)?(\d+(?:[.,]\d+)*)(?:\s*(' '$suffixes' r')(?![a-z]))?',
   caseSensitive: false,
 );
+
+final _digits = _amountPattern('rb|ribu|k|jt|juta');
+
+/// "m" berarti juta hanya dalam bahasa Inggris; dalam bahasa Indonesia bisa
+/// berarti miliar, jadi tetap diabaikan.
+final _digitsEnglish = _amountPattern('rb|ribu|k|jt|juta|thousand|million|m');
 
 double? _decimal(String s, {required bool hasSuffix}) {
   final dot = s.contains('.'), comma = s.contains(',');
@@ -44,16 +50,17 @@ double? _decimal(String s, {required bool hasSuffix}) {
 }
 
 double _multiplier(String? suffix) => switch (suffix?.toLowerCase()) {
-  'rb' || 'ribu' || 'k' => 1e3,
-  'jt' || 'juta' => 1e6,
+  'rb' || 'ribu' || 'k' || 'thousand' => 1e3,
+  'jt' || 'juta' || 'million' || 'm' => 1e6,
   _ => 1,
 };
 
 /// Semua nominal angka di [text] ("20rb", "1,5jt", "Rp 20.000", "20000").
 /// Angka polos di bawah 100 diabaikan (jumlah porsi, tanggal, jam).
-List<AmountSpan> digitAmounts(String text) {
+/// [english] menambah sufiks "thousand", "million", dan "m".
+List<AmountSpan> digitAmounts(String text, {bool english = false}) {
   final out = <AmountSpan>[];
-  for (final m in _digits.allMatches(text)) {
+  for (final m in (english ? _digitsEnglish : _digits).allMatches(text)) {
     final suffix = m.group(3);
     final prefixed = m.group(1) != null;
     final base = _decimal(m.group(2)!, hasSuffix: suffix != null);
@@ -161,24 +168,102 @@ double? spokenNumber(List<String> words) {
   return value > 0 && value < _maxAmount ? value : null;
 }
 
+const _englishUnits = {
+  'zero': 0, 'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6,
+  'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10, 'eleven': 11, 'twelve': 12,
+  'thirteen': 13, 'fourteen': 14, 'fifteen': 15, 'sixteen': 16,
+  'seventeen': 17, 'eighteen': 18, 'nineteen': 19,
+};
+const _englishTens = {
+  'twenty': 20, 'thirty': 30, 'forty': 40, 'fifty': 50, 'sixty': 60,
+  'seventy': 70, 'eighty': 80, 'ninety': 90,
+};
+const _englishScales = {'thousand': 1e3, 'million': 1e6};
+final _englishNumberWords = {
+  ..._englishUnits.keys,
+  ..._englishTens.keys,
+  ..._englishScales.keys,
+  'hundred',
+  'and',
+  'a',
+  'half',
+  'point',
+};
+
+/// Seperti [spokenNumber] untuk bilangan Inggris: "one hundred and fifty
+/// thousand", "one point five million", "half a million".
+double? spokenEnglishNumber(List<String> words) {
+  var total = 0.0, section = 0.0;
+  String at(int i) => i < words.length ? words[i] : '';
+  bool scale(String w) => w == 'hundred' || _englishScales.containsKey(w);
+  for (var i = 0; i < words.length; i++) {
+    final w = words[i];
+    if (_englishUnits[w] case final unit?) {
+      final rest = section % 100;
+      // "five five" atau "twelve three" bukan satu bilangan.
+      if (rest != 0 && (rest < 20 || rest % 10 != 0 || unit > 9)) return null;
+      section += unit;
+    } else if (_englishTens[w] case final ten?) {
+      if (section % 100 != 0) return null;
+      section += ten;
+    } else if (_englishScales[w] case final value?) {
+      total += (section == 0 ? 1 : section) * value;
+      section = 0;
+    } else if (w == 'hundred') {
+      section = (section == 0 ? 1 : section) * 100;
+    } else if (w == 'half') {
+      section += 0.5;
+      // "half a million": "a" sesudahnya tidak menambah apa pun.
+      if (at(i + 1) == 'a') i++;
+    } else if (w == 'a' && (scale(at(i + 1)) || at(i + 1) == 'half')) {
+      if (at(i + 1) != 'half') section += 1;
+    } else if (w == 'point') {
+      var place = 0.1;
+      var digits = 0;
+      while ((_englishUnits[at(i + 1)] ?? 10) < 10) {
+        section += _englishUnits[words[++i]]! * place;
+        place /= 10;
+        digits++;
+      }
+      if (digits == 0) return null;
+    } else if (w == 'and' && (total > 0 || section > 0) && i + 1 < words.length) {
+      continue;
+    } else {
+      return null;
+    }
+  }
+  final value = total + section;
+  return value > 0 && value < _maxAmount ? value : null;
+}
+
 final _word = RegExp(r'[a-zA-Z]+');
 
 /// Nominal yang diucapkan dalam kata ("dua puluh ribu", "satu setengah juta").
 /// Hanya barisan kata bilangan yang bernilai minimal 100.
-List<AmountSpan> spokenAmounts(String text) {
+/// [english] juga membaca bilangan Inggris.
+List<AmountSpan> spokenAmounts(String text, {bool english = false}) => [
+  ..._spoken(text, _numberWords, spokenNumber),
+  if (english) ..._spoken(text, _englishNumberWords, spokenEnglishNumber),
+];
+
+List<AmountSpan> _spoken(
+  String text,
+  Set<String> numberWords,
+  double? Function(List<String>) parse,
+) {
   final words = [
     for (final m in _word.allMatches(text)) (m.start, m.end, m.group(0)!.toLowerCase()),
   ];
   final out = <AmountSpan>[];
   var i = 0;
   while (i < words.length) {
-    if (!_numberWords.contains(words[i].$3)) {
+    if (!numberWords.contains(words[i].$3) || words[i].$3 == 'and' || words[i].$3 == 'point') {
       i++;
       continue;
     }
     var j = i;
     while (j < words.length &&
-        _numberWords.contains(words[j].$3) &&
+        numberWords.contains(words[j].$3) &&
         // Hanya spasi di antara kata, tanpa tanda baca atau angka.
         (j == i || text.substring(words[j - 1].$2, words[j].$1).trim().isEmpty)) {
       j++;
@@ -187,7 +272,7 @@ List<AmountSpan> spokenAmounts(String text) {
     var end = j;
     double? value;
     while (end > i) {
-      value = spokenNumber([for (var k = i; k < end; k++) words[k].$3]);
+      value = parse([for (var k = i; k < end; k++) words[k].$3]);
       if (value != null) break;
       end--;
     }
@@ -208,8 +293,11 @@ List<AmountSpan> spokenAmounts(String text) {
 
 /// Nominal yang paling mungkin: yang pertama bertanda jelas, bila tidak ada,
 /// angka polos terbesar. null bila tidak ada.
-AmountSpan? pickAmount(String text) {
-  final all = [...digitAmounts(text), ...spokenAmounts(text)]
+AmountSpan? pickAmount(String text, {bool english = false}) {
+  final all = [
+    ...digitAmounts(text, english: english),
+    ...spokenAmounts(text, english: english),
+  ]
     ..sort((a, b) => a.start.compareTo(b.start));
   for (final s in all) {
     if (s.explicit) return s;
@@ -219,4 +307,5 @@ AmountSpan? pickAmount(String text) {
 }
 
 /// Hanya nilainya; lihat [pickAmount].
-double? parseSpokenOrTypedAmount(String text) => pickAmount(text)?.value;
+double? parseSpokenOrTypedAmount(String text, {bool english = false}) =>
+    pickAmount(text, english: english)?.value;

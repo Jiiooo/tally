@@ -61,7 +61,7 @@ class _BudgetSheetState extends State<BudgetSheet> {
 
   /// "1,5" + juta -> "1,5jt"; sufiks lama diganti.
   void _suffix(String suffix) {
-    final number = _amount.text.trim().replaceFirst(RegExp(r'\s*(rb|ribu|k|jt|juta)$'), '');
+    final number = _amount.text.trim().replaceFirst(RegExp(isEnglish ? r'\s*(rb|ribu|k|jt|juta|thousand|million|m)$' : r'\s*(rb|ribu|k|jt|juta)$'), '');
     if (number.isEmpty) return;
     final text = '$number$suffix';
     setState(
@@ -113,7 +113,7 @@ class _BudgetSheetState extends State<BudgetSheet> {
         shrinkWrap: true,
         padding: EdgeInsets.fromLTRB(16, 0, 16, 24 + MediaQuery.paddingOf(context).bottom),
         children: [
-          Text(tr('Anggaran ${widget.category.name}', '${widget.category.name} budget'), style: theme.textTheme.titleLarge),
+          Text(tr('Anggaran ${widget.category.label}', '${widget.category.label} budget'), style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(
             keepAmounts(
@@ -142,7 +142,7 @@ class _BudgetSheetState extends State<BudgetSheet> {
                   ? null
                   : '= ${Fmt.rupiah(value)}',
               errorText: text.isNotEmpty && value == null
-                  ? tr('Isi nominal, misalnya 1.500.000, 1,5jt, atau 500rb.', 'Enter an amount, for example 1.500.000, 1,5jt, or 500rb.')
+                  ? tr('Isi nominal, misalnya 1.500.000, 1,5jt, atau 500rb.', 'Enter an amount, for example 1.500.000, 1,5m, or 500k.')
                   : null,
               errorMaxLines: 3,
             ),
@@ -151,7 +151,10 @@ class _BudgetSheetState extends State<BudgetSheet> {
           Wrap(
             spacing: 8,
             children: [
-              for (final (label, suffix) in const [('ribu', 'rb'), ('juta', 'jt')])
+              for (final (label, suffix) in [
+                (tr('ribu', 'thousand'), tr('rb', 'k')),
+                (tr('juta', 'million'), tr('jt', 'm')),
+              ])
                 ActionChip(
                   label: Text(label),
                   materialTapTargetSize: MaterialTapTargetSize.padded,

@@ -260,7 +260,8 @@ class LedgerController extends ChangeNotifier {
           'Use $maxCategoryName characters at most.');
     }
     final taken = categories
-        .any((c) => c.id != exceptId && c.name.trim().toLowerCase() == wanted);
+        .any((c) =>
+            c.id != exceptId && c.allNames.any((n) => n.trim().toLowerCase() == wanted));
     return taken ? _duplicateName : null;
   }
 

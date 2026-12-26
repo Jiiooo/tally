@@ -96,7 +96,8 @@ class VoiceGuide extends StatelessWidget {
             'Choose “$_language”. Scroll if you can\'t see it.'),
         _Row(
           title: _language,
-          subtitle: '37 MB',
+          // Ukuran paket Inggris berbeda-beda: hanya yang Indonesia disebut.
+          subtitle: isEnglish ? null : '37 MB',
           trailing: TapTarget(order: 2, child: Icon(Icons.touch_app_rounded)),
         ),
       ),
@@ -136,7 +137,7 @@ class VoiceGuide extends StatelessWidget {
                 Text(
                   // U+2060 di sekitar tanda hubung: "Wi-Fi" tidak dipotong dua baris.
                   tr('Supaya suaramu dikenali di HP. Sekitar 37 MB, cukup sekali. '
-                  'Pakai Wi\u2060-\u2060Fi.', 'So your phone can recognise your voice. About 37 MB, only once. Use Wi\u2060-\u2060Fi.'),
+                  'Pakai Wi\u2060-\u2060Fi.', 'So your phone can recognise your voice. You only download it once. Use Wi\u2060-\u2060Fi.'),
                   style: muted,
                 ),
                 if (stillMissing)

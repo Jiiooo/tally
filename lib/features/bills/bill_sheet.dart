@@ -165,7 +165,7 @@ class _BillSheetState extends State<BillSheet> {
                     ? null
                     : '= ${Fmt.rupiah(amount)}',
                 errorText: amountText.isNotEmpty && amount == null
-                    ? tr('Isi nominal, misalnya 150.000 atau 150rb.', 'Enter an amount, for example 150.000 or 150rb.')
+                    ? tr('Isi nominal, misalnya 150.000 atau 150rb.', 'Enter an amount, for example 150.000 or 150k.')
                     : null,
                 errorMaxLines: 3,
               ),
