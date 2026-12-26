@@ -33,7 +33,7 @@ const _allowed = <String, Set<String>>{
   'lib/data/csv_import.dart': {'Tanggal', 'Sumber', 'Nominal', 'Biaya', 'Kategori', 'Nama', 'Mata uang asing', 'Catatan'},
   // Nilai basis data dan nama kategori bawaan (diterjemahkan hanya saat tampil).
   'lib/data/models.dart': {
-    'Makan & Minum', 'Belanja', 'Tagihan & Pulsa', 'Hiburan', 'Langganan', 'Lainnya', '(tidak bisa dibaca)',
+    'Makan & Minum', 'Belanja', 'Tagihan & Pulsa', 'Hiburan', 'Langganan', 'Lainnya', '(tidak bisa dibaca)', '(tanpa subjek)',
   },
   'lib/sync/sync_service.dart': {'(tidak bisa dibaca)'},
   // Nama tombol di layar Google dan HP: mengikuti bahasa HP, bukan bahasa aplikasi.

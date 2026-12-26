@@ -50,6 +50,21 @@ void main() {
     });
   });
 
+  test('kategori buatan lama yang sama dengan label Inggris tetap bisa diubah dan diimpor', () async {
+    const own = Category(id: 'own', name: 'Food & Drinks');
+    final ledger = LedgerController(FakeLedger()..cats = const [food, own], now: () => fakeNow);
+    await ledger.load();
+    expect(ledger.categoryNameError('Food & Drinks', exceptId: 'own'), isNull);
+    expect(matchCategory(ledger.categories, 'Food & Drinks')?.id, 'own');
+    expect(matchCategory(ledger.categories, 'Makan & Minum')?.id, 'food');
+  });
+
+  test('penanda tanpa subjek ikut bahasa sesudah dibaca', () {
+    final failure = ParseFailure.fromRow({'id': 'f', 'gmail_message_id': 'g'});
+    appLanguage = AppLanguage.en;
+    expect(failure.displaySubject, '(no subject)');
+  });
+
   group('CSV dua bahasa', () {
     final rows = sampleTransactions().take(4).toList();
 

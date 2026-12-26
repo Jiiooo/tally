@@ -188,7 +188,7 @@ class ParseFailure {
         id: r['id'] as String,
         gmailMessageId: r['gmail_message_id'] as String,
         sender: r['sender'] as String? ?? '',
-        subject: r['subject'] as String? ?? tr('(tanpa subjek)', '(no subject)'),
+        subject: r['subject'] as String? ?? _noSubject,
         receivedAt: r['received_at'] == null
             ? null
             : toWib(DateTime.parse(r['received_at'] as String)),
@@ -211,8 +211,13 @@ class ParseFailure {
 
   /// Subjek untuk ditampilkan. Penanda "tidak terbaca" tersimpan di database
   /// dalam bahasa Indonesia; hanya tampilannya yang mengikuti bahasa.
-  String get displaySubject =>
-      subject == '(tidak bisa dibaca)' ? tr('(tidak bisa dibaca)', "(couldn't be read)") : subject;
+  String get displaySubject => switch (subject) {
+    '(tidak bisa dibaca)' => tr('(tidak bisa dibaca)', "(couldn't be read)"),
+    _noSubject => tr('(tanpa subjek)', '(no subject)'),
+    _ => subject,
+  };
+
+  static const _noSubject = '(tanpa subjek)';
 }
 
 class ManualEntry {

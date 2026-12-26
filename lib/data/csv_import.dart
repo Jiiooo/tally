@@ -25,7 +25,7 @@ String get emptyFileMessage => tr('Berkas ini tidak berisi transaksi.',
 String get fileTooLargeMessage => tr('Berkas ini terlalu besar. Paling besar 5 MB.',
     "This file is too large. 5 MB at most.");
 String get tooManyRowsMessage => tr('Berkas ini terlalu panjang. Paling banyak 10.000 transaksi.',
-    "This file is too long. 10.000 transactions at most.");
+    "This file is too long. 10,000 transactions at most.");
 
 /// Berkas ditolak seluruhnya; [message] kalimat tetap untuk UI.
 class CsvImportError implements Exception {
@@ -253,9 +253,12 @@ String newCategoryName(String name) => clip(name, maxCategoryName)!.trim();
 /// Kategori yang sudah ada untuk [name]: nama utuh dulu, lalu nama yang dipotong
 /// (kategori yang dibuat impor sebelumnya).
 Category? matchCategory(Iterable<Category> categories, String name) {
-  for (final wanted in [_fold(name), _fold(newCategoryName(name))]) {
-    for (final c in categories) {
-      if (c.allNames.any((n) => _fold(n) == wanted)) return c;
+  // Nama tersimpan didahulukan dari label Inggris kategori bawaan.
+  for (final names in [(Category c) => [c.name], (Category c) => c.allNames]) {
+    for (final wanted in [_fold(name), _fold(newCategoryName(name))]) {
+      for (final c in categories) {
+        if (names(c).any((n) => _fold(n) == wanted)) return c;
+      }
     }
   }
   // Label Inggris kategori bawaan yang sejak ekspor sudah diganti namanya.

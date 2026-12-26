@@ -259,9 +259,13 @@ class LedgerController extends ChangeNotifier {
       return tr('Paling panjang $maxCategoryName huruf.',
           'Use $maxCategoryName characters at most.');
     }
-    final taken = categories
-        .any((c) =>
-            c.id != exceptId && c.allNames.any((n) => n.trim().toLowerCase() == wanted));
+    // Nama yang tidak diubah selalu boleh: kategori buatan lama bisa sama dengan
+    // label Inggris kategori bawaan.
+    if (categories.any((c) => c.id == exceptId && c.name.trim().toLowerCase() == wanted)) {
+      return null;
+    }
+    final taken = categories.any(
+        (c) => c.id != exceptId && c.allNames.any((n) => n.trim().toLowerCase() == wanted));
     return taken ? _duplicateName : null;
   }
 
