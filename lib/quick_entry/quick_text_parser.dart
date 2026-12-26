@@ -143,7 +143,9 @@ QuickDraft parseQuickText(String input, {bool english = false}) {
       if (kept.isNotEmpty && connectors.contains(kept.last.toLowerCase())) kept.removeLast();
       continue;
     }
-    if (incomeWords.contains(lower)) income = true;
+    // "income tax" itu pengeluaran.
+    final tax = lower == 'income' && i + 1 < tokens.length && tokens[i + 1].toLowerCase() == 'tax';
+    if (incomeWords.contains(lower) && !tax) income = true;
     kept.add(t);
   }
   while (kept.isNotEmpty && connectors.contains(kept.last.toLowerCase())) {

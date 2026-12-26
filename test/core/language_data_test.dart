@@ -65,6 +65,25 @@ void main() {
     expect(failure.displaySubject, '(no subject)');
   });
 
+  test('ekspor tidak mencampur kategori yang labelnya kembar', () {
+    appLanguage = AppLanguage.en;
+    const own = Category(id: 'own', name: 'Food & Drinks');
+    final rows = sampleTransactions().take(1).toList();
+    final parsed = parseCsv(buildCsv(rows, const [food, own]), fakeNow);
+    expect(matchCategory(const [food, own], parsed.rows.single.categoryName!)?.id, 'food');
+  });
+
+  test('bilangan Inggris di nama, meter, setengah, dan "income tax"', () {
+    double? amount(String s) => pickAmount(s, english: true)?.value;
+    expect(amount('lunch at Hundred Acre 25000'), 25000);
+    expect(amount('Million Coffee 25000'), 25000);
+    expect(amount('cable 3 m 45000'), 45000);
+    expect(amount('rent 2m'), 2000000);
+    expect(amount('a million and a half'), 1500000);
+    expect(parseQuickText('income tax 500000', english: true).income, isFalse);
+    expect(parseQuickText('income 500000', english: true).income, isTrue);
+  });
+
   group('CSV dua bahasa', () {
     final rows = sampleTransactions().take(4).toList();
 

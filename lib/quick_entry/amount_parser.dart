@@ -26,7 +26,10 @@ final _digits = _amountPattern('rb|ribu|k|jt|juta');
 
 /// "m" berarti juta hanya dalam bahasa Inggris; dalam bahasa Indonesia bisa
 /// berarti miliar, jadi tetap diabaikan.
-final _digitsEnglish = _amountPattern('rb|ribu|k|jt|juta|thousand|million|m');
+final _digitsEnglish = _amountPattern(
+  // "m" hanya bila menempel pada angka: "cable 3 m" itu meter.
+  r'rb|ribu|k|jt|juta|thousand|million|(?<=\d)m',
+);
 
 double? _decimal(String s, {required bool hasSuffix}) {
   final dot = s.contains('.'), comma = s.contains(',');
@@ -193,7 +196,7 @@ final _englishNumberWords = {
 /// Seperti [spokenNumber] untuk bilangan Inggris: "one hundred and fifty
 /// thousand", "one point five million", "half a million".
 double? spokenEnglishNumber(List<String> words) {
-  var total = 0.0, section = 0.0;
+  var total = 0.0, section = 0.0, lastScale = 0.0;
   String at(int i) => i < words.length ? words[i] : '';
   bool scale(String w) => w == 'hundred' || _englishScales.containsKey(w);
   for (var i = 0; i < words.length; i++) {
@@ -207,10 +210,14 @@ double? spokenEnglishNumber(List<String> words) {
       if (section % 100 != 0) return null;
       section += ten;
     } else if (_englishScales[w] case final value?) {
-      total += (section == 0 ? 1 : section) * value;
+      // Tanpa bilangan atau "a" di depannya itu nama ("Million Coffee").
+      if (section == 0) return null;
+      total += section * value;
+      lastScale = value;
       section = 0;
     } else if (w == 'hundred') {
-      section = (section == 0 ? 1 : section) * 100;
+      if (section == 0) return null;
+      section *= 100;
     } else if (w == 'half') {
       section += 0.5;
       // "half a million": "a" sesudahnya tidak menambah apa pun.
@@ -232,6 +239,8 @@ double? spokenEnglishNumber(List<String> words) {
       return null;
     }
   }
+  // "a million and a half" = satu setengah juta.
+  if (section == 0.5 && total > 0) section = lastScale / 2;
   final value = total + section;
   return value > 0 && value < _maxAmount ? value : null;
 }

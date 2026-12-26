@@ -49,7 +49,7 @@ class CategoryForm extends StatefulWidget {
 
 class _CategoryFormState extends State<CategoryForm> {
   /// Isian awal ubah: label yang terlihat, bukan selalu nama tersimpan.
-  late final _prefill = widget.category?.label ?? '';
+  late String _prefill = widget.category?.label ?? '';
   late final _name = TextEditingController(text: _prefill);
   late String _icon = widget.category?.icon ?? 'more_horiz';
   late String _color = widget.category?.color ?? categorySwatches.first.hex;
@@ -89,6 +89,8 @@ class _CategoryFormState extends State<CategoryForm> {
       _saving = false;
       // Tersimpan di server tetapi muat ulang gagal tetap punya id.
       _error = error;
+      // Sesudah tersimpan, isian ini titik awal berikutnya.
+      if (error == null) _prefill = _name.text;
     });
     if (error == null && id != null) widget.onSaved(id);
   }
@@ -101,7 +103,10 @@ class _CategoryFormState extends State<CategoryForm> {
     final typed = _name.text.trim();
     final preview = Category(
         id: '', name: typed.isEmpty ? tr('Nama kategori', 'Category name') : typed, icon: _icon, color: _color);
-    final invalid = _locked || typed.isEmpty
+    // Isian yang tidak disentuh tidak diperiksa: label Inggrisnya bisa kembar
+    // dengan kategori buatan lama.
+    final untouched = widget.category != null && _name.text == _prefill;
+    final invalid = _locked || typed.isEmpty || untouched
         ? null
         : widget.ledger.categoryNameError(typed, exceptId: widget.category?.id);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
