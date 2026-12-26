@@ -201,7 +201,11 @@ double? spokenEnglishNumber(List<String> words) {
   bool scale(String w) => w == 'hundred' || _englishScales.containsKey(w);
   for (var i = 0; i < words.length; i++) {
     final w = words[i];
-    if (_englishUnits[w] case final unit?) {
+    if (int.tryParse(w) case final digits? when at(i + 1) == 'hundred') {
+      // "5 hundred thousand", "15 hundred".
+      if (section % 100 != 0) return null;
+      section += digits;
+    } else if (_englishUnits[w] case final unit?) {
       final rest = section % 100;
       // "five five" atau "twelve three" bukan satu bilangan.
       if (rest != 0 && (rest < 20 || rest % 10 != 0 || unit > 9)) return null;
@@ -247,32 +251,42 @@ double? spokenEnglishNumber(List<String> words) {
 
 final _word = RegExp(r'[a-zA-Z]+');
 
+/// Seperti [_word], ditambah angka satu atau dua digit tepat sebelum "hundred".
+final _wordEnglish = RegExp(
+  r'[a-z]+|(?<![a-z0-9.,])\d{1,2}(?=\s*hundred(?![a-z]))',
+  caseSensitive: false,
+);
+
 /// Nominal yang diucapkan dalam kata ("dua puluh ribu", "satu setengah juta").
 /// Hanya barisan kata bilangan yang bernilai minimal 100.
 /// [english] juga membaca bilangan Inggris.
 List<AmountSpan> spokenAmounts(String text, {bool english = false}) => [
   ..._spoken(text, _numberWords, spokenNumber),
-  if (english) ..._spoken(text, _englishNumberWords, spokenEnglishNumber),
+  if (english) ..._spoken(text, _englishNumberWords, spokenEnglishNumber, _wordEnglish),
 ];
 
 List<AmountSpan> _spoken(
   String text,
   Set<String> numberWords,
-  double? Function(List<String>) parse,
-) {
+  double? Function(List<String>) parse, [
+  RegExp? pattern,
+]) {
   final words = [
-    for (final m in _word.allMatches(text)) (m.start, m.end, m.group(0)!.toLowerCase()),
+    for (final m in (pattern ?? _word).allMatches(text))
+      (m.start, m.end, m.group(0)!.toLowerCase()),
   ];
+  // Pola Inggris hanya meloloskan angka yang berada sebelum "hundred".
+  bool isNumber(String w) => numberWords.contains(w) || int.tryParse(w) != null;
   final out = <AmountSpan>[];
   var i = 0;
   while (i < words.length) {
-    if (!numberWords.contains(words[i].$3) || words[i].$3 == 'and' || words[i].$3 == 'point') {
+    if (!isNumber(words[i].$3) || words[i].$3 == 'and' || words[i].$3 == 'point') {
       i++;
       continue;
     }
     var j = i;
     while (j < words.length &&
-        numberWords.contains(words[j].$3) &&
+        isNumber(words[j].$3) &&
         // Hanya spasi di antara kata, tanpa tanda baca atau angka.
         (j == i || text.substring(words[j - 1].$2, words[j].$1).trim().isEmpty)) {
       j++;
@@ -300,16 +314,96 @@ List<AmountSpan> _spoken(
   return out;
 }
 
-/// Nominal yang paling mungkin: yang pertama bertanda jelas, bila tidak ada,
-/// angka polos terbesar. null bila tidak ada.
+final _trailingScale = RegExp(
+  r'(?<![a-z])(rb|ribu|seribu|k|thousand|jt|juta|sejuta|million|m|miliar)(\s*rupiah)?$',
+  caseSensitive: false,
+);
+
+/// Skala yang menutup [amount] ("2 juta" -> 1e6), atau null bila tidak ditutup skala.
+double? _scaleOf(String text, AmountSpan amount) {
+  final word = _trailingScale.firstMatch(text.substring(amount.start, amount.end))?.group(1);
+  return switch (word?.toLowerCase()) {
+    null => null,
+    'rb' || 'ribu' || 'seribu' || 'k' || 'thousand' => 1e3,
+    'miliar' => 1e9,
+    _ => 1e6,
+  };
+}
+
+final _gap = RegExp(r'\s+');
+final _gapEnglish = RegExp(r'\s+(and\s+)?', caseSensitive: false);
+final _bareTail = RegExp(r'([1-9]\d\d)(\s+rupiah)?$', caseSensitive: false);
+final _bareScale = RegExp(r'(ribu|juta|miliar)(?![a-z])', caseSensitive: false);
+
+/// Bagian lanjutan tepat sesudah [head] ("2 juta" lalu "500 ribu"), atau null.
+/// Posisinya mengacu ke [text].
+AmountSpan? _nextPart(String text, AmountSpan head, {required bool english}) {
+  final scale = _scaleOf(text, head);
+  final gap = (english ? _gapEnglish : _gap).matchAsPrefix(text, head.end);
+  if (scale == null || gap == null) return null;
+  final rest = text.substring(gap.end);
+  AmountSpan at(AmountSpan s) =>
+      AmountSpan(gap.end + s.start, gap.end + s.end, s.value, explicit: true);
+
+  // Angka polos hanya sebagai ratusan penutup: "25 thousand 500".
+  if (_bareTail.matchAsPrefix(rest) case final m? when scale == 1e3) {
+    return at(AmountSpan(0, m.end, double.parse(m[1]!), explicit: true));
+  }
+  // Dibaca dari potongan teks: di teks utuh "juta lima ratus ribu" terbaca sendiri.
+  for (final s in [
+    // Awalan "Rp" tanpa sufiks bukan lanjutan.
+    ...digitAmounts(rest, english: english).where((s) => _scaleOf(rest, s) != null),
+    if (_bareScale.matchAsPrefix(rest) == null)
+      ...spokenAmounts(rest, english: english),
+  ]) {
+    if (s.start == 0 && s.explicit && s.value < scale) return at(s);
+  }
+  return null;
+}
+
+/// [head] beserta semua lanjutannya sebagai satu nominal.
+AmountSpan _joined(String text, AmountSpan head, {required bool english}) {
+  var whole = head;
+  var last = head;
+  for (var next = _nextPart(text, head, english: english);
+      next != null;
+      next = _nextPart(text, last, english: english)) {
+    last = next;
+    whole = AmountSpan(head.start, next.end, whole.value + next.value, explicit: true);
+  }
+  return whole;
+}
+
+final _attachedM = RegExp(r'\dm$', caseSensitive: false);
+
+/// "3m" dibaca meter bila teksnya punya nominal lain ("cable 3m 45000"),
+/// kecuali bagian tepat sesudahnya melanjutkannya ("2m 500k").
+bool _isMetres(String text, AmountSpan m, List<AmountSpan> all) {
+  if (!_attachedM.hasMatch(text.substring(m.start, m.end))) return false;
+  final next = _nextPart(text, m, english: true);
+  if (next != null && next.value >= 1e5) return false;
+  return all.any(
+    (o) => (o.end <= m.start || o.start >= m.end) && (o.explicit || o.value >= 1000),
+  );
+}
+
+/// Nominal yang paling mungkin: yang pertama bertanda jelas (beserta bagian
+/// lanjutannya), bila tidak ada, angka polos terbesar. null bila tidak ada.
 AmountSpan? pickAmount(String text, {bool english = false}) {
-  final all = [
+  var all = [
     ...digitAmounts(text, english: english),
     ...spokenAmounts(text, english: english),
   ]
     ..sort((a, b) => a.start.compareTo(b.start));
+  if (english) {
+    final found = all;
+    all = [
+      for (final s in found)
+        if (!_isMetres(text, s, found)) s,
+    ];
+  }
   for (final s in all) {
-    if (s.explicit) return s;
+    if (s.explicit) return _joined(text, s, english: english);
   }
   if (all.isEmpty) return null;
   return all.reduce((a, b) => b.value > a.value ? b : a);
