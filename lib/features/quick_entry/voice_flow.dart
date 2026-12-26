@@ -30,7 +30,7 @@ String get _retryThenGuide => tr('Coba lagi. Bila terulang, ikuti panduan paket 
 
 String get _privacy => tr(
     'Tally meminta HP mengenali suara secara offline dan tidak menyimpan rekamannya.',
-    'Tally asks your phone to recognise speech offline and keeps no recording.');
+    'Tally asks your phone to recognize speech offline and keeps no recording.');
 
 /// null berarti paket suara offline belum ada: tampilkan panduan memasangnya.
 _Failure? _issueFailure(SpeechIssue issue) => switch (issue) {
@@ -51,7 +51,7 @@ _Failure get _silent => (
 );
 
 /// Pengenal berhenti tanpa hasil dan tanpa kesalahan.
-_Failure get _noResult => (what: tr('Pengenal suara berhenti tanpa hasil.', 'The speech recogniser stopped with no result.'), fix: _retryThenGuide);
+_Failure get _noResult => (what: tr('Pengenal suara berhenti tanpa hasil.', 'The speech recognizer stopped with no result.'), fix: _retryThenGuide);
 
 /// Kode dari plugin speech_to_text (`SpeechRecognizer.ERROR_*` di Android).
 /// null berarti panduan paket suara, seperti [_issueFailure].
@@ -64,7 +64,7 @@ _Failure? _errorFailure(String code) => switch (code) {
   'error_network' ||
   'error_network_timeout' => _issueFailure(SpeechIssue.noOffline),
   'error_busy' || 'error_too_many_requests' => (
-    what: tr('Pengenal suara masih sibuk.', 'The speech recogniser is still busy.'),
+    what: tr('Pengenal suara masih sibuk.', 'The speech recognizer is still busy.'),
     fix: tr('Tunggu sebentar, lalu coba lagi.', 'Wait a moment, then try again.'),
   ),
   'error_audio_error' => (
@@ -454,7 +454,7 @@ class _VoiceScreenState extends State<VoiceScreen>
                                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                                 onPressed: () => setState(() => _phase = _VoicePhase.guide),
                                 child: Text(
-                                  tr('Suara tidak dikenali? Lihat panduan', 'Speech not recognised? See the guide'),
+                                  tr('Suara tidak dikenali? Lihat panduan', 'Speech not recognized? See the guide'),
                                   textAlign: TextAlign.center,
                                 ),
                               ),

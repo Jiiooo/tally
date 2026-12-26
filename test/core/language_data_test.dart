@@ -79,6 +79,10 @@ void main() {
     expect(amount('Million Coffee 25000'), 25000);
     expect(amount('cable 3 m 45000'), 45000);
     expect(amount('rent 2m'), 2000000);
+    // "m" hanya juta bila menempel; kata "million" boleh berspasi.
+    expect(amount('cable 5 m 20k gopay'), 20000);
+    expect(amount('rent 1.5m'), 1500000);
+    expect(amount('rent 5 million'), 5000000);
     expect(amount('a million and a half'), 1500000);
     expect(parseQuickText('income tax 500000', english: true).income, isFalse);
     expect(parseQuickText('income 500000', english: true).income, isTrue);

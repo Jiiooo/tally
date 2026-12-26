@@ -137,7 +137,7 @@ class VoiceGuide extends StatelessWidget {
                 Text(
                   // U+2060 di sekitar tanda hubung: "Wi-Fi" tidak dipotong dua baris.
                   tr('Supaya suaramu dikenali di HP. Sekitar 37 MB, cukup sekali. '
-                  'Pakai Wi\u2060-\u2060Fi.', 'So your phone can recognise your voice. You only download it once. Use Wi\u2060-\u2060Fi.'),
+                  'Pakai Wi\u2060-\u2060Fi.', 'So your phone can recognize your voice. You only download it once. Use Wi\u2060-\u2060Fi.'),
                   style: muted,
                 ),
                 if (stillMissing)
