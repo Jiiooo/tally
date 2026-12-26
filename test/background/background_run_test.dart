@@ -7,6 +7,7 @@ import 'package:expense_tracker/background/background_run.dart';
 import 'package:expense_tracker/background/background_state.dart';
 import 'package:expense_tracker/background/isolate_lock.dart';
 import 'package:expense_tracker/background/notices.dart';
+import 'package:expense_tracker/core/language.dart';
 import 'package:expense_tracker/auth/account_deletion.dart';
 import 'package:expense_tracker/data/bill_watch.dart';
 import 'package:expense_tracker/data/bills.dart';
@@ -197,6 +198,13 @@ void main() {
     expect(await syncLock.isHeld(), isFalse);
     // Token masih lama berlakunya: tidak di-refresh.
     expect(server.calls, 0);
+  });
+
+  test('bahasa dibaca ulang dari HP tiap run: notifikasi berbahasa Inggris', () async {
+    addTearDown(() => appLanguage = AppLanguage.id);
+    (await SharedPreferences.getInstance()).setString(languageKey, 'en');
+    expect(await run().run(), isTrue);
+    expect(notifier.shown.single.publicTitle, 'You have new transactions');
   });
 
   test('run berikutnya tanpa email baru: diam', () async {

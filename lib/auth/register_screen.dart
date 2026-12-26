@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/language_controller.dart';
 import '../core/motion.dart';
 import '../core/tally_logo.dart';
 import 'auth_provider.dart';
+import 'language_switch.dart';
 import 'login_screen.dart';
 import 'registration.dart';
 
@@ -19,6 +21,7 @@ class RegisterScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final busy = context.watch<AuthProvider>().isLoading;
+    final language = context.watch<LanguageController?>();
 
     Widget point(IconData icon, String title, String body) => Container(
           margin: const EdgeInsets.only(top: 12),
@@ -53,7 +56,15 @@ class RegisterScreen extends StatelessWidget {
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Align(alignment: Alignment.centerLeft, child: DrawnTallyLogo(size: 56)),
+                OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  overflowAlignment: OverflowBarAlignment.end,
+                  overflowSpacing: 8,
+                  children: [
+                    const DrawnTallyLogo(size: 56),
+                    if (language != null) LanguageSwitch(controller: language),
+                  ],
+                ),
                 const SizedBox(height: 20),
                 Semantics(
                   header: true,

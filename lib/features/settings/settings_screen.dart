@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../auth/auth_provider.dart';
 import '../../background/background_controller.dart';
+import '../../core/language_controller.dart';
 import '../../core/motion.dart';
 import '../../core/tally_logo.dart';
 import '../../core/theme_controller.dart';
@@ -19,6 +20,7 @@ import '../import/import_sheet.dart';
 import 'about_section.dart';
 import 'background_section.dart';
 import 'delete_account_screen.dart';
+import 'language_section.dart';
 import 'sync_section.dart';
 import 'theme_section.dart';
 
@@ -86,6 +88,7 @@ class SettingsScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final themeController = context.watch<ThemeController?>();
     final background = context.watch<BackgroundController?>();
+    final language = context.watch<LanguageController?>();
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
       body: ListView(
@@ -125,6 +128,10 @@ class SettingsScreen extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 16),
+          if (language != null) ...[
+            Entrance(delay: 40, child: _Panel(children: [LanguageSection(controller: language)])),
+            const SizedBox(height: 16),
+          ],
           const Entrance(delay: 80, child: _Panel(children: [SyncSection()])),
           const SizedBox(height: 16),
           if (background != null) ...[

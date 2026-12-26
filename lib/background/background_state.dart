@@ -2,13 +2,14 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/language.dart';
 import '../data/budget_watch.dart';
 
 /// Hasil run latar terakhir. Hanya waktu, status, jumlah, dan pesan tetap.
 enum RunStatus { ok, problem, needsGmail, mismatch, needsOpen }
 
 class LastRun {
-  const LastRun(this.at, this.status, {this.count = 0, this.message});
+  const LastRun(this.at, this.status, {this.count = 0, this.message, this.language});
 
   final DateTime at;
   final RunStatus status;
@@ -19,10 +20,15 @@ class LastRun {
   /// Pesan tetap dari `describeError`; tidak pernah teks exception.
   final String? message;
 
+  /// Bahasa saat [message] ditulis; catatan lama tidak punya (Indonesia).
+  final AppLanguage? language;
+
   /// Satu kalimat untuk Pengaturan.
   String get summary => switch (status) {
     RunStatus.ok => count == 0 ? 'Tidak ada transaksi baru' : '$count transaksi baru',
-    RunStatus.problem => message ?? 'Gagal. Dicoba lagi nanti.',
+    RunStatus.problem => (language ?? AppLanguage.id) == appLanguage && message != null
+        ? message!
+        : tr('Gagal. Dicoba lagi nanti.', "Didn't work. Tally will try again later."),
     RunStatus.needsGmail => 'Izin Gmail perlu diperbarui',
     RunStatus.mismatch => 'Akun Gmail tidak cocok dengan akun Tally',
     RunStatus.needsOpen => 'Sesi habis. Buka Tally untuk memperbaruinya',
@@ -171,6 +177,7 @@ class BackgroundState {
         'status': run.status.name,
         'count': run.count,
         'message': run.message,
+        'lang': (run.language ?? appLanguage).name,
       }),
     );
     if (run.status == RunStatus.ok) await p.setString(_ok, _text(run.at));
@@ -216,6 +223,7 @@ class BackgroundState {
         RunStatus.values.byName(map['status'] as String),
         count: map['count'] as int,
         message: map['message'] as String?,
+        language: AppLanguage.values.asNameMap()[map['lang']],
       );
     } catch (_) {
       return null;

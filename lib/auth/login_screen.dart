@@ -5,11 +5,13 @@ import 'package:provider/provider.dart';
 
 import '../core/bank_style.dart';
 import '../core/formatters.dart';
+import '../core/language_controller.dart';
 import '../core/motion.dart';
 import '../core/splash/splash_target.dart';
 import '../core/tally_logo.dart';
 import '../parsers/bank_parser.dart';
 import 'auth_provider.dart';
+import 'language_switch.dart';
 import 'register_screen.dart';
 import 'registration.dart';
 
@@ -21,6 +23,7 @@ class LoginScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final auth = context.watch<AuthProvider>();
+    final language = context.watch<LanguageController?>();
 
     return Scaffold(
       body: SafeArea(
@@ -35,11 +38,21 @@ class LoginScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(children: [
-                      const SplashTarget(child: DrawnTallyLogo(size: 52)),
-                      const SizedBox(width: 12),
-                      Text('Tally', style: tt.headlineMedium),
-                    ]),
+                    // Huruf besar di layar sempit: pilihan bahasa turun ke
+                    // baris sendiri, tetap di kanan.
+                    OverflowBar(
+                      alignment: MainAxisAlignment.spaceBetween,
+                      overflowAlignment: OverflowBarAlignment.end,
+                      overflowSpacing: 8,
+                      children: [
+                        Row(mainAxisSize: MainAxisSize.min, children: [
+                          const SplashTarget(child: DrawnTallyLogo(size: 52)),
+                          const SizedBox(width: 12),
+                          Text('Tally', style: tt.headlineMedium),
+                        ]),
+                        if (language != null) LanguageSwitch(controller: language),
+                      ],
+                    ),
                     const SizedBox(height: 32),
                     if (auth.notice != null) ...[
                       Semantics(

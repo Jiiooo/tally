@@ -26,6 +26,7 @@ void backgroundDispatcher() {
       DartPluginRegistrant.ensureInitialized();
       if (!Env.isConfigured) return true;
       await initializeDateFormatting('id_ID');
+      await initializeDateFormatting('en');
       // Batas keras, jauh di bawah 10 menit WorkManager.
       return await _runOnce(force: kDebugMode && input?['force'] == true)
           .timeout(const Duration(minutes: 6));

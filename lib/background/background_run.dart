@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show Session;
 
 import '../auth/session_store.dart';
 import '../core/category_style.dart';
+import '../core/language.dart';
 import '../core/wib.dart';
 import '../data/bill_watch.dart';
 import '../data/bills.dart';
@@ -84,6 +85,8 @@ class BackgroundRun {
   /// false = coba lagi nanti (back-off WorkManager). [force] hanya untuk debug:
   /// jalan walau aplikasi sedang tampil.
   Future<bool> run({bool force = false}) async {
+    // Notifikasi dibuat di sini, jadi bahasanya dibaca ulang tiap run.
+    await loadSavedLanguage();
     // Aplikasi yang tampil menyinkronkan sendiri.
     if (!force && await ui.isHeld()) return true;
     final session = await store.session();

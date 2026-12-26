@@ -9,6 +9,7 @@ library;
 import 'package:intl/intl.dart';
 
 import '../core/formatters.dart';
+import '../core/language.dart';
 import '../core/limits.dart';
 import 'categorizer.dart';
 import 'models.dart';
@@ -408,7 +409,7 @@ String? billAmountText(BillView v) {
   return 'sekitar ${v.bill.pattern == null ? _money(cents) : _estimate(cents)}';
 }
 
-String billDate(DateTime d) => DateFormat('d MMM', 'id_ID').format(d);
+String billDate(DateTime d) => DateFormat('d MMM', dateLocale).format(d);
 
 /// Keterangan di kanan baris; selalu kata-kata, tidak hanya warna.
 String billStatusText(BillView v) => switch (v.state) {

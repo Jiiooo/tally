@@ -1,4 +1,5 @@
 import '../core/formatters.dart';
+import '../core/language.dart';
 import '../data/bills.dart';
 import '../data/budget.dart';
 import '../data/dashboard_stats.dart';
@@ -7,13 +8,20 @@ import '../parsers/bank_parser.dart';
 
 /// Saluran Android; pengguna bisa mematikannya satu per satu di Pengaturan HP.
 enum NoticeChannel {
-  transactions('transaksi', 'Transaksi baru'),
-  budget('anggaran', 'Anggaran'),
-  bill('tagihan', 'Tagihan rutin');
+  transactions('transaksi'),
+  budget('anggaran'),
+  bill('tagihan');
 
-  const NoticeChannel(this.id, this.label);
+  const NoticeChannel(this.id);
+
+  /// Tetap; hanya nama tampilannya yang mengikuti bahasa.
   final String id;
-  final String label;
+
+  String get label => switch (this) {
+    transactions => tr('Transaksi baru', 'New transactions'),
+    budget => tr('Anggaran', 'Budget'),
+    bill => tr('Tagihan rutin', 'Recurring bills'),
+  };
 }
 
 /// Layar yang dibuka saat notifikasi diketuk (indeks tab di AppShell).
@@ -53,15 +61,17 @@ Notice? transactionsNotice(List<Txn> fresh, int toReview) {
     for (final t in fresh)
       if (!t.isInternal && !t.manual) t,
   ]..sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
-  final review = toReview == 0 ? null : '$toReview email perlu dicek';
+  final review = toReview == 0
+      ? null
+      : tr('$toReview email perlu dicek', '${plural(toReview, 'email')} to review');
   if (items.isEmpty) {
     if (review == null) return null;
     return Notice(
       channel: NoticeChannel.transactions,
       target: NoticeTarget.review,
       title: review,
-      body: 'Ketuk untuk melihatnya.',
-      publicTitle: 'Ada email yang perlu dicek',
+      body: tr('Ketuk untuk melihatnya.', 'Tap to have a look.'),
+      publicTitle: tr('Ada email yang perlu dicek', 'You have emails to review'),
     );
   }
   String line(Txn t) => t.isRefund
@@ -75,43 +85,48 @@ Notice? transactionsNotice(List<Txn> fresh, int toReview) {
   final title = single
       ? line(items.first)
       : total > 0
-      ? '${items.length} transaksi baru · ${Fmt.rupiah(total)}'
-      : '${items.length} transaksi baru';
+      ? '${_newCount(items.length)} · ${Fmt.rupiah(total)}'
+      : _newCount(items.length);
   final lines = [
     if (!single)
       for (final t in items.take(maxNoticeLines)) line(t),
-    if (rest > 0) '+$rest lainnya',
+    if (rest > 0) tr('+$rest lainnya', '+$rest more'),
     ?review,
   ];
   return Notice(
     channel: NoticeChannel.transactions,
     target: NoticeTarget.transactions,
     title: title,
-    body: single ? review ?? 'Transaksi baru' : line(items.first),
+    body: single ? review ?? tr('Transaksi baru', 'New transaction') : line(items.first),
     lines: lines,
-    publicTitle: 'Ada transaksi baru',
+    publicTitle: tr('Ada transaksi baru', 'You have new transactions'),
   );
 }
+
+String _newCount(int n) => tr('$n transaksi baru', plural(n, 'new transaction'));
 
 Notice budgetNotice(List<BudgetAlert> alerts, String Function(String categoryId) name) => Notice(
   channel: NoticeChannel.budget,
   target: NoticeTarget.dashboard,
-  title: 'Anggaran',
+  title: tr('Anggaran', 'Budget'),
   body: budgetAlertMessage(alerts, name),
-  publicTitle: 'Ada kabar anggaran',
+  publicTitle: tr('Ada kabar anggaran', 'You have a budget update'),
 );
 
 /// Satu notifikasi untuk semua yang segera jatuh tempo; [due] tidak kosong.
 Notice billNotice(List<BillView> due) {
   String when(BillView v) => switch (v.days) {
-    0 => 'hari ini',
-    1 => 'besok',
-    final days => '$days hari lagi',
+    0 => tr('hari ini', 'today'),
+    1 => tr('besok', 'tomorrow'),
+    final days => tr('$days hari lagi', 'in $days days'),
   };
   String about(BillView v) {
     final amount = billAmountText(v);
-    final date = 'perkiraan ${billDate(v.due!)}.';
-    return amount == null ? 'Perkiraan ${billDate(v.due!)}.' : 'S${amount.substring(1)}, $date';
+    final date = billDate(v.due!);
+    // billAmountText berawalan huruf kecil ("sekitar …", "about …").
+    return amount == null
+        ? tr('Perkiraan $date.', 'Expected $date.')
+        : '${amount[0].toUpperCase()}${amount.substring(1)}, ${tr('perkiraan $date.', 'expected $date.')}';
   }
 
   final single = due.length == 1;
@@ -119,21 +134,23 @@ Notice billNotice(List<BillView> due) {
     if (!single)
       for (final v in due.take(maxNoticeLines))
         [v.bill.name, when(v), ?billAmountText(v)].join(' · '),
-    if (due.length > maxNoticeLines) '+${due.length - maxNoticeLines} lainnya',
+    if (due.length > maxNoticeLines)
+      tr('+${due.length - maxNoticeLines} lainnya', '+${due.length - maxNoticeLines} more'),
   ];
   return Notice(
     channel: NoticeChannel.bill,
     target: NoticeTarget.dashboard,
     title: single
-        ? '${due.first.bill.name} jatuh tempo ${when(due.first)}'
-        : '${due.length} tagihan segera jatuh tempo',
+        ? tr('${due.first.bill.name} jatuh tempo ${when(due.first)}',
+            '${due.first.bill.name} is due ${when(due.first)}')
+        : tr('${due.length} tagihan segera jatuh tempo', '${due.length} bills due soon'),
     body: single ? about(due.first) : lines.first,
     lines: lines,
-    publicTitle: 'Ada tagihan yang jatuh tempo',
+    publicTitle: tr('Ada tagihan yang jatuh tempo', 'You have a bill coming due'),
   );
 }
 
-const gmailNoticeTitle = 'Izin Gmail perlu diperbarui';
+String get gmailNoticeTitle => tr('Izin Gmail perlu diperbarui', 'Gmail access needs updating');
 
 /// Dikirim paling banyak sekali sampai izinnya beres.
 Notice gmailNotice({required bool mismatch}) => Notice(
@@ -141,7 +158,8 @@ Notice gmailNotice({required bool mismatch}) => Notice(
   target: NoticeTarget.settings,
   title: gmailNoticeTitle,
   body: mismatch
-      ? 'Gmail yang terhubung bukan akun Tally. Buka Tally untuk menggantinya.'
-      : 'Buka Tally, lalu ketuk Sinkronkan.',
+      ? tr('Gmail yang terhubung bukan akun Tally. Buka Tally untuk menggantinya.',
+          "The connected Gmail isn't your Tally account. Open Tally to change it.")
+      : tr('Buka Tally, lalu ketuk Sinkronkan.', 'Open Tally, then tap Sync.'),
   publicTitle: gmailNoticeTitle,
 );

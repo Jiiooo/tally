@@ -14,6 +14,8 @@ import 'background/app_presence.dart';
 import 'background/background_controller.dart';
 import 'core/app_shell.dart';
 import 'core/env.dart';
+import 'core/language.dart';
+import 'core/language_controller.dart';
 import 'core/motion.dart';
 import 'core/splash/splash_overlay.dart';
 import 'core/theme.dart';
@@ -28,6 +30,7 @@ Future<void> main() async {
   TallyBinding.ensureInitialized();
   LicenseRegistry.addLicense(_fontLicenses);
   await initializeDateFormatting('id_ID');
+  await initializeDateFormatting('en');
   if (Env.isConfigured) {
     AppPresence().start();
     // Refresh token sekali pakai dan dipakai juga oleh sinkron latar: semua
@@ -41,8 +44,10 @@ Future<void> main() async {
       authOptions: FlutterAuthClientOptions(localStorage: GuardedSessionStorage(session)),
     );
   }
-  runApp(ChangeNotifierProvider.value(
-      value: await ThemeController.load(), child: const ExpenseTrackerApp()));
+  runApp(MultiProvider(providers: [
+    ChangeNotifierProvider.value(value: await ThemeController.load()),
+    ChangeNotifierProvider.value(value: await LanguageController.load()),
+  ], child: const ExpenseTrackerApp()));
 }
 
 Stream<LicenseEntry> _fontLicenses() async* {
@@ -59,7 +64,9 @@ class ExpenseTrackerApp extends StatelessWidget {
   const ExpenseTrackerApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LanguageRebuild(builder: _app);
+
+  Widget _app(BuildContext context) {
     return MaterialApp(
       title: 'Tally',
       debugShowCheckedModeBanner: false,
@@ -81,8 +88,9 @@ class ExpenseTrackerApp extends StatelessWidget {
           child: child!,
         ),
       ),
-      locale: const Locale('id', 'ID'),
-      supportedLocales: const [Locale('id', 'ID')],
+      // en_GB: jam 24 dan minggu mulai Senin, sama seperti Indonesia.
+      locale: isEnglish ? const Locale('en', 'GB') : const Locale('id', 'ID'),
+      supportedLocales: const [Locale('id', 'ID'), Locale('en', 'GB')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: Env.isConfigured
           // Splash di atas gerbang: hanya saat proses dimulai, tidak diulang saat
