@@ -63,4 +63,4 @@ supabase/.temp/
 supabase/.env*
 
 # QA lokal (bisa berisi data asli, jangan di-commit)
-docs/screenshots/
+docs/screenshots/*/
