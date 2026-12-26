@@ -110,4 +110,14 @@ Untuk orang yang sama sekali tidak teknis, sendirian saat pertama masuk. Layar p
 Kartu kabar di Ringkasan satu keluarga dengan `SyncWarning` (surfaceContainerLow, radius 24, ikon secondary). Paling banyak satu kartu sekaligus, urutannya: peringatan sinkron, versi baru, tawaran sinkron otomatis. Isinya "Tally X sudah ada", paling banyak tiga catatan, "Cara memperbarui" (membuka halaman situs, tidak pernah mengunduh) dan "Nanti saja" (7 hari, atau sampai ada build lebih baru). Panel "Tentang Tally" paling bawah di Pengaturan: versi, "Periksa versi baru" dengan jawaban di tempat, dan "Kebijakan privasi". Kegagalan pemeriksaan otomatis tidak pernah ditampilkan.
 
 ## 7. Aksesibilitas
-Kontras teks ≥ 4.5:1 di kedua tema, ikuti ukuran huruf sistem, status tidak hanya warna (panah + teks), nominal punya label Semantics nilai akhir (bukan nilai yang sedang menghitung). Format Rupiah `Rp 1.234.567`, tanggal Indonesia.
+Kontras teks ≥ 4.5:1 di kedua tema, ikuti ukuran huruf sistem, status tidak hanya warna (panah + teks), nominal punya label Semantics nilai akhir (bukan nilai yang sedang menghitung). Format Rupiah `Rp 1.234.567` di kedua bahasa, tanggal mengikuti bahasa aplikasi (§8).
+
+## 8. Bahasa (`lib/core/language.dart`)
+Indonesia (bawaan) atau Inggris, dipilih di Pengaturan (panel sesudah Akun) dan di kanan atas layar Masuk/Daftar (dua tombol teks ≥ 48dp; turun ke baris sendiri bila huruf besar). Berganti seketika tanpa kehilangan isian atau posisi layar.
+
+- Teks ditulis `tr('Indonesia', 'English')` di tempat pakainya. Jangan simpan hasil `tr` di `const`, `final` statis, atau `late final`: pakai getter.
+- Bahasa Inggris: sederhana, pendek, sentence case, tanpa tanda seru dan em dash. Istilah tetap: Overview, Transactions, To review, Settings, Recurring bills, Budget, Money in/out, Amount.
+- Tanggal Inggris "Tue, 15 Dec"; angka Rupiah tetap berpemisah Indonesia, singkatannya "Rp 850K" / "Rp 5,5M".
+- Kategori bawaan yang belum diganti namanya tampil dalam bahasa Inggris (`Category.label`); basis data tidak diubah. CSV mengikuti bahasa dan impor menerima keduanya.
+- Nama tombol di layar Google dan menu HP mengikuti bahasa HP.
+- Penjaga: `test/core/language_guard_test.dart` dan `test/features/english_screens_test.dart`.
