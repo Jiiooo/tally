@@ -41,11 +41,12 @@ class LoginScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // Huruf besar di layar sempit: pilihan bahasa turun ke
-                    // baris sendiri, tetap di kanan.
-                    OverflowBar(
-                      alignment: MainAxisAlignment.spaceBetween,
-                      overflowAlignment: OverflowBarAlignment.end,
-                      overflowSpacing: 8,
+                    // baris sendiri.
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 8,
                       children: [
                         Row(mainAxisSize: MainAxisSize.min, children: [
                           const SplashTarget(child: DrawnTallyLogo(size: 52)),

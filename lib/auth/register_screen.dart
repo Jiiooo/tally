@@ -57,10 +57,11 @@ class RegisterScreen extends StatelessWidget {
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                OverflowBar(
-                  alignment: MainAxisAlignment.spaceBetween,
-                  overflowAlignment: OverflowBarAlignment.end,
-                  overflowSpacing: 8,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
                   children: [
                     const DrawnTallyLogo(size: 56),
                     if (language != null) LanguageSwitch(controller: language),
