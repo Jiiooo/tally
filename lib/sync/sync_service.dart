@@ -8,6 +8,7 @@ import '../parsers/parser_registry.dart';
 import 'category_rule.dart';
 import 'errors.dart';
 import 'internal_rule.dart';
+import 'searched_senders.dart';
 
 typedef GmailConnector = Future<GmailClient?> Function({bool interactive});
 
@@ -38,12 +39,14 @@ class SyncService {
     required this.repository,
     GmailConnector? connect,
     this.registry = const ParserRegistry(),
+    this.searched = const SearchedSenders(),
     DateTime Function()? now,
   })  : _connect = connect ?? GmailClient.connect,
         _now = now ?? DateTime.now;
 
   final TransactionRepository repository;
   final ParserRegistry registry;
+  final SearchedSenders searched;
   final GmailConnector _connect;
   final DateTime Function() _now;
 
@@ -88,14 +91,30 @@ class SyncService {
       if (mine != theirs) return result(mismatch: gmail);
 
       final last = await repository.lastSyncedAt();
-      final after = last == null ? startedAt.subtract(firstWindow) : last.subtract(_overlap);
+      // Pengirim yang belum pernah dicari (bank baru) diambil sejauh sinkron
+      // pertama; sisanya sejak sinkron terakhir.
+      final done = await searched.read(repository.userId, syncedBefore: last != null);
+      final known = [for (final s in registry.senders) if (done.contains(s)) s];
+      final unseen = [for (final s in registry.senders) if (!done.contains(s)) s];
+      final since = startedAt.subtract(firstWindow);
+      final searches = [
+        if (last == null)
+          (registry.senders, since)
+        else ...[
+          if (known.isNotEmpty) (known, last.subtract(_overlap)),
+          if (unseen.isNotEmpty) (unseen, since),
+        ],
+      ];
       final context = _Context(
         account: gmail,
         rules: await repository.merchantRules(),
         categoryIds: await repository.categoryIds(),
         ownNames: [ownerName],
       );
-      final ids = await client.searchIds(GmailClient.bankQuery(registry.senders, after));
+      final ids = <String>{
+        for (final (senders, after) in searches)
+          ...await client.searchIds(GmailClient.bankQuery(senders, after)),
+      }.toList();
 
       final reader = client;
       for (var i = 0; i < ids.length; i += _batch) {
@@ -124,7 +143,10 @@ class SyncService {
       }
 
       // Checkpoint tidak maju bila ada email yang harus dicoba lagi.
-      if (messageError == null) await repository.saveLastSyncedAt(startedAt);
+      if (messageError == null) {
+        await repository.saveLastSyncedAt(startedAt);
+        await searched.save(repository.userId, {...done, ...registry.senders});
+      }
       await recomputeInternal(repository, ownerName);
       await recategorize(repository);
       if (messageError != null) {

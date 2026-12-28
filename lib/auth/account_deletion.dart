@@ -14,6 +14,7 @@ import '../features/guide/guide.dart' show guideDoneKey;
 import '../data/bill_watch.dart';
 import '../data/budget_watch.dart';
 import '../sync/errors.dart';
+import '../sync/searched_senders.dart';
 import '../core/language.dart';
 
 export '../sync/errors.dart' show accountDeletedMessage, accountGoneMessage;
@@ -116,6 +117,7 @@ Future<void> forgetAccountPreferences(
     await prefs.remove(BudgetWatch.baselineKey(userId));
     await prefs.remove(BillWatch.remindedKey(userId));
     await prefs.remove(guideDoneKey(userId));
+    await prefs.remove(SearchedSenders.key(userId));
   } finally {
     release?.call();
   }

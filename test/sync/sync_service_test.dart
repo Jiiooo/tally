@@ -8,6 +8,7 @@ import 'package:expense_tracker/sync/category_rule.dart';
 import 'package:expense_tracker/sync/internal_rule.dart';
 import 'package:expense_tracker/sync/sync_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:googleapis_auth/googleapis_auth.dart' show AccessDeniedException;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
@@ -146,6 +147,7 @@ void main() {
   late FakeRepo repo;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     gmail = FakeGmail(['livin_qris', 'livin_transfer', 'blu_masuk']);
     repo = FakeRepo();
   });

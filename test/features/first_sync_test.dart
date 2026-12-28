@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:expense_tracker/features/guide/guide.dart';
 
 import '../support/fake_ledger.dart';
 import '../sync/sync_service_test.dart' show FakeGmail, FakeRepo;
@@ -167,6 +169,8 @@ void main() {
   });
 
   testWidgets('butuh izin Gmail: teks kosong biasa', (tester) async {
+    // Tanpa catatan ini panduan terbuka sendiri dan menutupi teksnya.
+    SharedPreferences.setMockInitialValues({guideDoneKey(''): true});
     authorized = false;
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();

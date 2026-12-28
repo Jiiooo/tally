@@ -37,9 +37,13 @@ bool isPermanentMessageError(Object e) => switch (e) {
       // SQLSTATE 22 = data tidak sah, 23 = melanggar constraint. Kecuali 23503
       // (rujukan hilang): kategori dihapus selagi sinkron berjalan; run
       // berikutnya membaca kategori yang baru.
-      PostgrestException(:final code) => code != null &&
+      // Server yang belum dimigrasi menolak bank baru lewat
+      // transactions_bank_check: emailnya dicoba lagi sesudah migrasi, bukan
+      // dibuang ke "Perlu dicek".
+      PostgrestException(:final code, :final message) => code != null &&
           code.length == 5 &&
           code != '23503' &&
+          !(code == '23514' && message.contains('transactions_bank_check')) &&
           (code.startsWith('22') || code.startsWith('23')),
       DetailedApiRequestError(:final status) =>
         status != null && status >= 400 && status < 500 && !const {401, 403, 429}.contains(status),
