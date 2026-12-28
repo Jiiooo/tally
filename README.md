@@ -44,7 +44,7 @@ Logging expenses by hand rarely lasts. Indonesian banks already email you about 
 
 | | |
 |---|---|
-| 🏦 **Supported banks** | Livin' by Mandiri, wondr by BNI, blu by BCA Digital |
+| 🏦 **Supported banks** | Livin' by Mandiri, wondr by BNI, BRImo, myBCA and BCA credit cards, blu by BCA Digital, Bank Jago, SeaBank |
 | 🤖 **Automatic** | Syncs when you open the app and, if you turn it on, about once an hour in the background |
 | 📱 **On-device parsing** | Email content never leaves the phone; only the parsed result is stored |
 | ✍️ **Quick entry** | One line of text, a receipt photo, or your voice |
@@ -266,11 +266,12 @@ docs/                 # Setup guide and README assets
 ## 🚧 Roadmap & known limitations
 
 - [x] Mandiri, BNI and blu parsers with sender verification
+- [x] BRI, BCA, Jago and SeaBank parsers (BRI, BCA and Jago are based on masked public samples: [reports of misread emails](https://github.com/Jiiooo/tally/issues) are welcome)
 - [x] Background sync, budgets, trends and recurring bills
 - [x] CSV export and import, in-app account deletion
 - [x] First-time guide and new-version notice
 - [x] English and Indonesian interface
-- [ ] Bank Jago parser (waiting for a real sample email)
+- [ ] CIMB, OCBC, Permata and Jenius parsers (waiting for masked sample emails)
 - [ ] 32-bit Android build (the APK is 64-bit only)
 - [ ] Google verification: until then, at most 100 users can connect Gmail
 
