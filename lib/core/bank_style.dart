@@ -15,13 +15,14 @@ import 'language.dart';
           ? (fill: const Color(0xFFE6E8EC), ink: const Color(0xFF15171A))
           : (fill: const Color(0xFF23262C), ink: Colors.white),
       Bank.jago => (fill: const Color(0xFFF2B705), ink: const Color(0xFF1A1404)),
-      // Coklat, zaitun, dan merah bata: rona yang belum dipakai kartu lain.
+      // BRI dan BCA keluarga biru seperti banknya, tetapi nila tua dan biru baja:
+      // berbeda dari Mandiri dan DANA. SeaBank merah bata.
       Bank.bri => brightness == Brightness.dark
-          ? (fill: const Color(0xFFD6A57A), ink: const Color(0xFF24150A))
-          : (fill: const Color(0xFF7A4A22), ink: Colors.white),
+          ? (fill: const Color(0xFF8FA8FF), ink: const Color(0xFF0A1233))
+          : (fill: const Color(0xFF16296B), ink: Colors.white),
       Bank.bca => brightness == Brightness.dark
-          ? (fill: const Color(0xFF9DB35C), ink: const Color(0xFF141A04))
-          : (fill: const Color(0xFF4F6614), ink: Colors.white),
+          ? (fill: const Color(0xFFA9D7FF), ink: const Color(0xFF07192B))
+          : (fill: const Color(0xFF3F6E9E), ink: Colors.white),
       Bank.seabank => brightness == Brightness.dark
           ? (fill: const Color(0xFFF0685C), ink: const Color(0xFF1F0503))
           : (fill: const Color(0xFFB3261E), ink: Colors.white),

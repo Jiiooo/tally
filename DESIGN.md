@@ -26,7 +26,7 @@ Gelap adalah desain utama dan default. Di Pengaturan bisa dipilih "Gelap", "Tera
 
 Teks sekunder sengaja `#9BA0AA`, bukan `#8A8F98` dari brief, agar tetap ≥ 4.5:1 di atas input/chip.
 
-**Kartu bank** (`lib/core/bank_style.dart`, bukan warna/logo resmi): Semua lime, Mandiri `#2456E0` (teks putih), BNI `#FF7A45` (teks gelap), blu netral (`#E6E8EC` di gelap, `#23262C` di terang), Jago `#F2B705` (hanya muncul bila ada transaksinya). Semua pasangan teks/latar ≥ 4.5:1.
+**Kartu bank** (`lib/core/bank_style.dart`, bukan warna/logo resmi): Semua lime, Mandiri `#2456E0` (teks putih), BNI `#FF7A45` (teks gelap), blu netral (`#E6E8EC` di gelap, `#23262C` di terang), Jago `#F2B705`. BRI, BCA, dan SeaBank, gelap / terang: BRI `#8FA8FF` / `#16296B`, BCA `#A9D7FF` / `#3F6E9E`, SeaBank `#F0685C` / `#B3261E` (gelap berteks gelap, terang berteks putih). Kartu selain Semua hanya muncul bila ada transaksinya. Semua pasangan teks/latar ≥ 4.5:1.
 **Dompet digital** (hanya catatan manual; kartu/chip muncul bila ada transaksinya), gelap / terang: GoPay `#2FC7A0` / `#0A6E55`, OVO `#B69CFF` / `#5B34A8`, DANA `#5CCBF0` / `#08688F`, ShopeePay `#FF7FA8` / `#B4205A`. Gelap berteks gelap, terang berteks putih; tanpa logo. Sumber tak dikenal: abu-abu "Lainnya".
 
 **Top-up dompet** dari bank dihitung sebagai pengeluaran; belanja dari dompet yang sama di bulan yang sama mengurangi bagian top-up yang dihitung (`lib/data/top_up.dart`). Baris tetap menampilkan nominal asli, ditambah satu baris kecil "Rp 50.000 sudah tercatat sebagai belanja GoPay".

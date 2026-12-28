@@ -118,6 +118,7 @@ Future<void> forgetAccountPreferences(
     await prefs.remove(BillWatch.remindedKey(userId));
     await prefs.remove(guideDoneKey(userId));
     await prefs.remove(SearchedSenders.key(userId));
+    await prefs.remove(SearchedSenders.timeKey(userId));
   } finally {
     release?.call();
   }

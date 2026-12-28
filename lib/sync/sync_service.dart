@@ -97,11 +97,20 @@ class SyncService {
       final known = [for (final s in registry.senders) if (done.contains(s)) s];
       final unseen = [for (final s in registry.senders) if (!done.contains(s)) s];
       final since = startedAt.subtract(firstWindow);
+      final here = await searched.readTime(repository.userId);
+      // Bank baru: dari waktu yang lebih lama antara HP ini dan server, agar
+      // email di sela sinkron HP berversi lama tidak hilang. Dalam kasus langka
+      // itu email "Perlu dicek" yang sudah dihapus bisa muncul lagi; lebih baik
+      // daripada email hilang. Transaksi tidak ganda (ID pesan Gmail).
+      final own = last != null && here != null && here.isBefore(last) ? here : last;
+      DateTime from(String sender) =>
+          (legacySenders.contains(sender) ? last! : own!).subtract(_overlap);
       final searches = [
         if (last == null)
           (registry.senders, since)
         else ...[
-          if (known.isNotEmpty) (known, last.subtract(_overlap)),
+          for (final after in {for (final s in known) from(s)})
+            ([for (final s in known) if (from(s) == after) s], after),
           if (unseen.isNotEmpty) (unseen, since),
         ],
       ];
@@ -145,7 +154,7 @@ class SyncService {
       // Checkpoint tidak maju bila ada email yang harus dicoba lagi.
       if (messageError == null) {
         await repository.saveLastSyncedAt(startedAt);
-        await searched.save(repository.userId, {...done, ...registry.senders});
+        await searched.save(repository.userId, {...done, ...registry.senders}, startedAt);
       }
       await recomputeInternal(repository, ownerName);
       await recategorize(repository);
