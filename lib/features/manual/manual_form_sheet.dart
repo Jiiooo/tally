@@ -204,7 +204,9 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
   /// Sumber dana dan jenis: sebaris, atau bertumpuk bila huruf besar agar nama
   /// bank tidak terpotong di tengah kata.
   List<Widget> _sourceAndType(ThemeData theme) {
-    final stacked = MediaQuery.textScalerOf(context).scale(14) > 14 * 1.3;
+    // Setengah lebar tidak cukup untuk "Superbank" di layar sempit atau huruf besar.
+    final stacked = MediaQuery.textScalerOf(context).scale(14) > 14 * 1.15 ||
+        MediaQuery.sizeOf(context).width < 360;
     final source = SourceField(
       selected: _bank,
       used: {for (final t in widget.ledger.transactions) t.bank},

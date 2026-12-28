@@ -92,6 +92,19 @@ const _englishConnectors = {'with', 'using', 'from', 'at', 'on', 'by', 'in', 'to
 
 const _connectors = {'pakai', 'pake', 'via', 'dengan', 'lewat', 'dari', 'ke', 'di', 'pada', 'dgn'};
 
+/// Bank yang hanya untuk catatan manual (ditambahkan belakangan).
+bool _manualOnly(PaySource s) => const {
+      PaySource.cimb,
+      PaySource.ocbc,
+      PaySource.permata,
+      PaySource.jenius,
+      PaySource.superbank,
+      PaySource.danamon,
+      PaySource.uob,
+      PaySource.bsi,
+      PaySource.btn,
+    }.contains(s);
+
 /// "permata" juga kata biasa (batu permata, nama tempat): berarti bank hanya
 /// sesudah kata sambung pembayaran, atau sebagai kata terakhir sesudah kata lain.
 const _paymentWords = {'pakai', 'pake', 'via', 'dengan', 'dgn', 'lewat', 'dari'};
@@ -160,7 +173,8 @@ QuickDraft parseQuickText(String input, {bool english = false}) {
   final text = input.trim().replaceAll(_spaces, ' ').replaceAllMapped(
       RegExp(r'\b(go|shopee) pay\b', caseSensitive: false), (m) => '${m[1]}pay')
       .replaceAll(RegExp(r'\bsea bank\b', caseSensitive: false), 'seabank')
-      .replaceAll(RegExp(r'\bcimb niaga\b', caseSensitive: false), 'cimb');
+      .replaceAll(RegExp(r'\bcimb niaga\b', caseSensitive: false), 'cimb')
+      .replaceAll(RegExp(r'\bocto mobile\b', caseSensitive: false), 'octo');
   final span = pickAmount(text, english: english);
 
   // Buang nominal, lalu kata sumber beserta kata sambung tepat di depannya.
@@ -170,15 +184,28 @@ QuickDraft parseQuickText(String input, {bool english = false}) {
   final tokens = [for (final m in _wordPattern.allMatches(rest)) m.group(0)!];
   final kept = <String>[];
   var income = false;
+  bool afterPaymentWord(int i) {
+    final before = i == 0 ? '' : tokens[i - 1].toLowerCase();
+    return _paymentWords.contains(before) || (english && _englishPaymentWords.contains(before));
+  }
+
+  // Kata bank baru sering bagian nama ("KPR BTN", "anak jenius"). Bila sumber
+  // lama juga disebut, sumber lama tetap menang, kecuali kata barunya didahului
+  // kata pembayaran, atau yang lama dompet yang sedang diisi (top up).
+  final oldSources = [
+    for (final t in tokens)
+      if (_sourceWords[t.toLowerCase()] case final s? when !_manualOnly(s)) s,
+  ];
+  final toppingUp = RegExp(r'\b(top[ -]?up|isi)\b', caseSensitive: false).hasMatch(text) &&
+      oldSources.every((s) => s.bank?.isBank == false);
+
   PaySource? sourceAt(int i) {
     final lower = tokens[i].toLowerCase();
-    if (lower == 'permata' && !(i > 0 && i == tokens.length - 1)) {
-      final before = i == 0 ? '' : tokens[i - 1].toLowerCase();
-      final paying = _paymentWords.contains(before) ||
-          (english && _englishPaymentWords.contains(before));
-      if (!paying) return null;
-    }
-    return _sourceWords[lower];
+    final found = _sourceWords[lower];
+    if (found == null || !_manualOnly(found)) return found;
+    if (afterPaymentWord(i)) return found;
+    if (lower == 'permata' && !(i > 0 && i == tokens.length - 1)) return null;
+    return oldSources.isEmpty || toppingUp ? found : null;
   }
 
   // Bank atau tunai mengalahkan dompet digital: di "top up gopay 100rb bca" yang membayar BCA.

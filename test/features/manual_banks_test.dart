@@ -144,6 +144,21 @@ void main() {
       }
     });
 
+    test('sumber lama tidak direbut kata bank baru yang hanya bagian nama', () {
+      for (final (text, bank) in [
+        ('bayar kpr btn 3jt pakai bca', Bank.bca),
+        ('cicilan btn 3jt mandiri', Bank.mandiri),
+        ('gopay 50rb di toko permata', Bank.gopay),
+        ('anak jenius 50rb gopay', Bank.gopay),
+        ('buku jenius 80rb dana', Bank.dana),
+        ('top up gopay 100rb btn', Bank.btn),
+        ('gopay 50rb pakai jenius', Bank.jenius),
+      ]) {
+        expect(parseQuickText(text).bank, bank, reason: text);
+      }
+      expect(parseQuickText('kopi 20rb octo mobile').merchant, 'Kopi');
+    });
+
     test('"setengah" sebelum permata sebagai bank tetap terbaca', () {
       final d = parseQuickText('cicilan 1 juta setengah permata');
       expect((d.amount, d.bank), (1500000.0, Bank.permata));
