@@ -45,6 +45,7 @@ Logging expenses by hand rarely lasts. Indonesian banks already email you about 
 | | |
 |---|---|
 | 🏦 **Supported banks** | Livin' by Mandiri, wondr by BNI, BRImo, myBCA and BCA credit cards, blu by BCA Digital, Bank Jago, SeaBank |
+| ✍️ **Manual entry only** | CIMB Niaga, OCBC, Permata, Jenius, Superbank, Danamon, UOB, BSI, BTN (their emails are not read yet) |
 | 🤖 **Automatic** | Syncs when you open the app and, if you turn it on, about once an hour in the background |
 | 📱 **On-device parsing** | Email content never leaves the phone; only the parsed result is stored |
 | ✍️ **Quick entry** | One line of text, a receipt photo, or your voice |
@@ -271,6 +272,7 @@ docs/                 # Setup guide and README assets
 - [x] CSV export and import, in-app account deletion
 - [x] First-time guide and new-version notice
 - [x] English and Indonesian interface
+- [x] Nine more banks as sources for manual entries
 - [ ] CIMB, OCBC, Permata and Jenius parsers (waiting for masked sample emails)
 - [ ] 32-bit Android build (the APK is 64-bit only)
 - [ ] Google verification: until then, at most 100 users can connect Gmail

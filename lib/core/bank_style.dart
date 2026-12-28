@@ -43,7 +43,7 @@ import 'language.dart';
           ? (fill: const Color(0xFFD5CAF2), ink: const Color(0xFF0C051E))
           : (fill: const Color(0xFF8E42FF), ink: Colors.white),
       Bank.danamon => brightness == Brightness.dark
-          ? (fill: const Color(0xFF42FFFF), ink: const Color(0xFF051E1E))
+          ? (fill: const Color(0xFF4DE8DC), ink: const Color(0xFF051E1E))
           : (fill: const Color(0xFF155156), ink: Colors.white),
       Bank.uob => brightness == Brightness.dark
           ? (fill: const Color(0xFFFAA3F4), ink: const Color(0xFF1E051D))
@@ -52,7 +52,7 @@ import 'language.dart';
           ? (fill: const Color(0xFFFCC0C4), ink: const Color(0xFF1E0507))
           : (fill: const Color(0xFF5E0D33), ink: Colors.white),
       Bank.btn => brightness == Brightness.dark
-          ? (fill: const Color(0xFFFF33D6), ink: const Color(0xFF1E0519))
+          ? (fill: const Color(0xFFF55BD0), ink: const Color(0xFF1E0519))
           : (fill: const Color(0xFF931582), ink: Colors.white),
       // Dompet digital: terang di tema gelap, pekat di tema terang, sehingga
       // warnanya juga terbaca sebagai batang grafik di atas latar.
