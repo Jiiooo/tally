@@ -38,3 +38,8 @@ class ParserRegistry {
     return const Ignored('pengirim tidak dikenal');
   }
 }
+
+/// Diturunkan dari daftar parser, jadi tidak bisa berbeda dari yang dibaca.
+extension EmailSupport on Bank {
+  bool get emailsRead => const ParserRegistry().parsers.any((p) => p.bank == this);
+}

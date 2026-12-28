@@ -7,6 +7,9 @@ class JagoParser extends BankParser {
   const JagoParser();
 
   @override
+  Bank get bank => Bank.jago;
+
+  @override
   List<String> get senders => const ['noreply@jago.com'];
 
   static final _card = RegExp(

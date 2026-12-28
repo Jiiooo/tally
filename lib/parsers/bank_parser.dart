@@ -1,8 +1,9 @@
 /// Model dan antarmuka parser email bank. Semua parser adalah pure function.
 library;
 
-/// Sumber dana: bank (dibaca dari email) dan dompet digital (hanya catatan
-/// manual). [unknown] = nilai dari database yang belum dikenal versi ini;
+/// Sumber dana: bank dan dompet digital. Email hanya dibaca untuk bank yang
+/// punya parser (`emailsRead` di parser_registry.dart); selebihnya catatan
+/// manual. [unknown] = nilai dari database yang belum dikenal versi ini;
 /// tidak pernah ditulis dan tidak bisa dipilih.
 enum Bank {
   mandiri,
@@ -12,6 +13,15 @@ enum Bank {
   bri,
   bca,
   seabank,
+  cimb,
+  ocbc,
+  permata,
+  jenius,
+  superbank,
+  danamon,
+  uob,
+  bsi,
+  btn,
   gopay,
   ovo,
   dana,
@@ -26,6 +36,7 @@ enum Bank {
   /// Disebut satu per satu: urutan enum tidak menentukan jenis sumber.
   bool get isBank => switch (this) {
         mandiri || bni || blu || jago || bri || bca || seabank => true,
+        cimb || ocbc || permata || jenius || superbank || danamon || uob || bsi || btn => true,
         gopay || ovo || dana || shopeepay || unknown => false,
       };
 }
@@ -202,6 +213,9 @@ class ParseFailed extends ParserResult {
 
 abstract class BankParser {
   const BankParser();
+
+  /// Bank yang emailnya dibaca parser ini.
+  Bank get bank;
 
   List<String> get senders;
 

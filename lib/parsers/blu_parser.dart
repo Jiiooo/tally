@@ -5,6 +5,9 @@ class BluParser extends BankParser {
   const BluParser();
 
   @override
+  Bank get bank => Bank.blu;
+
+  @override
   List<String> get senders => const ['receipts@blubybcadigital.id'];
 
   @override

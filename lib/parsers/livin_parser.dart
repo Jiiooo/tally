@@ -5,6 +5,9 @@ class LivinParser extends BankParser {
   const LivinParser();
 
   @override
+  Bank get bank => Bank.mandiri;
+
+  @override
   List<String> get senders => const ['noreply.livin@bankmandiri.co.id'];
 
   @override

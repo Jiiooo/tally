@@ -5,6 +5,9 @@ class WondrParser extends BankParser {
   const WondrParser();
 
   @override
+  Bank get bank => Bank.bni;
+
+  @override
   List<String> get senders => const ['wondr@bni.co.id'];
 
   @override

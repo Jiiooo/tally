@@ -48,8 +48,8 @@ void main() {
     expect(sql, contains('before update of source on public.transactions'));
   });
 
-  test('migrasi dompet digital: semua sumber yang bisa dipilih diizinkan DB', () {
-    final sql = File('supabase/migrations/20261228000000_more_banks.sql').readAsStringSync();
+  test('migrasi bank catatan manual: semua sumber yang bisa dipilih diizinkan DB', () {
+    final sql = File('supabase/migrations/20261229000000_manual_banks.sql').readAsStringSync();
     expect(sql, contains('drop constraint transactions_bank_check,'));
     final allowed = RegExp(r'check \(bank in \(([^)]*)\)\)').firstMatch(sql)!.group(1)!;
     expect(allowed.split(',').map((v) => v.replaceAll("'", '')),

@@ -26,6 +26,34 @@ import 'language.dart';
       Bank.seabank => brightness == Brightness.dark
           ? (fill: const Color(0xFFF0685C), ink: const Color(0xFF1F0503))
           : (fill: const Color(0xFFB3261E), ink: Colors.white),
+      // Bank tanpa pembaca email (hanya catatan manual): sengaja bukan warna resmi.
+      Bank.cimb => brightness == Brightness.dark
+          ? (fill: const Color(0xFFDDF9D2), ink: const Color(0xFF0C1E05))
+          : (fill: const Color(0xFF308307), ink: Colors.white),
+      Bank.ocbc => brightness == Brightness.dark
+          ? (fill: const Color(0xFFBEEBEF), ink: const Color(0xFF051C1E))
+          : (fill: const Color(0xFF228087), ink: Colors.white),
+      Bank.permata => brightness == Brightness.dark
+          ? (fill: const Color(0xFFA35AF6), ink: const Color(0xFF11051E))
+          : (fill: const Color(0xFF480D5E), ink: Colors.white),
+      Bank.jenius => brightness == Brightness.dark
+          ? (fill: const Color(0xFFF1C49D), ink: const Color(0xFF1E1105))
+          : (fill: const Color(0xFF660C05), ink: Colors.white),
+      Bank.superbank => brightness == Brightness.dark
+          ? (fill: const Color(0xFFD5CAF2), ink: const Color(0xFF0C051E))
+          : (fill: const Color(0xFF8E42FF), ink: Colors.white),
+      Bank.danamon => brightness == Brightness.dark
+          ? (fill: const Color(0xFF42FFFF), ink: const Color(0xFF051E1E))
+          : (fill: const Color(0xFF155156), ink: Colors.white),
+      Bank.uob => brightness == Brightness.dark
+          ? (fill: const Color(0xFFFAA3F4), ink: const Color(0xFF1E051D))
+          : (fill: const Color(0xFFC91DC9), ink: Colors.white),
+      Bank.bsi => brightness == Brightness.dark
+          ? (fill: const Color(0xFFFCC0C4), ink: const Color(0xFF1E0507))
+          : (fill: const Color(0xFF5E0D33), ink: Colors.white),
+      Bank.btn => brightness == Brightness.dark
+          ? (fill: const Color(0xFFFF33D6), ink: const Color(0xFF1E0519))
+          : (fill: const Color(0xFF931582), ink: Colors.white),
       // Dompet digital: terang di tema gelap, pekat di tema terang, sehingga
       // warnanya juga terbaca sebagai batang grafik di atas latar.
       Bank.gopay => brightness == Brightness.dark
@@ -54,6 +82,8 @@ String bankCardName(Bank? bank) => switch (bank) {
       Bank.bri => 'BRImo',
       Bank.bca => 'myBCA',
       Bank.seabank => 'SeaBank',
+      Bank.cimb || Bank.ocbc || Bank.permata || Bank.jenius || Bank.superbank => bank.label,
+      Bank.danamon || Bank.uob || Bank.bsi || Bank.btn => bank.label,
       Bank.gopay || Bank.ovo || Bank.dana || Bank.shopeepay => bank.label,
       Bank.unknown => tr('Sumber lain', 'Other sources'),
     };

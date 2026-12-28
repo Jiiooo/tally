@@ -7,6 +7,9 @@ class BcaParser extends BankParser {
   const BcaParser();
 
   @override
+  Bank get bank => Bank.bca;
+
+  @override
   List<String> get senders => const ['bca@bca.co.id'];
 
   @override
@@ -103,6 +106,9 @@ class BcaParser extends BankParser {
 /// Notifikasi transaksi kartu kredit BCA.
 class BcaCardParser extends BankParser {
   const BcaCardParser();
+
+  @override
+  Bank get bank => Bank.bca;
 
   @override
   List<String> get senders =>

@@ -5,6 +5,9 @@ class SeabankParser extends BankParser {
   const SeabankParser();
 
   @override
+  Bank get bank => Bank.seabank;
+
+  @override
   List<String> get senders => const ['alerts@seabank.co.id'];
 
   @override

@@ -7,6 +7,9 @@ class BriParser extends BankParser {
   const BriParser();
 
   @override
+  Bank get bank => Bank.bri;
+
+  @override
   List<String> get senders => const ['bankbri@bri.co.id'];
 
   static const _known = ['pembelian', 'pembayaran', 'pemindahan', 'top up'];

@@ -114,7 +114,7 @@ void main() {
         {'Jam': '24:00'},
         {'Jam': '8:30'},
         {'Sumber': 'Lainnya'},
-        {'Sumber': 'Jenius'},
+        {'Sumber': 'LinkAja'},
         {'Jenis': 'Tunai'},
         {'Arah': 'Naik'},
         {'Arah': 'Masuk'},
