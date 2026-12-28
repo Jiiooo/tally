@@ -15,6 +15,15 @@ enum PaySource {
   bri('BRI', Bank.bri),
   bca('BCA', Bank.bca),
   seabank('SeaBank', Bank.seabank),
+  cimb('CIMB Niaga', Bank.cimb),
+  ocbc('OCBC', Bank.ocbc),
+  permata('Permata', Bank.permata),
+  jenius('Jenius', Bank.jenius),
+  superbank('Superbank', Bank.superbank),
+  danamon('Danamon', Bank.danamon),
+  uob('UOB', Bank.uob),
+  bsi('BSI', Bank.bsi),
+  btn('BTN', Bank.btn),
   gopay('GoPay', Bank.gopay),
   ovo('OVO', Bank.ovo),
   dana('DANA', Bank.dana),
@@ -48,6 +57,16 @@ const _sourceWords = <String, PaySource>{
   'mybca': PaySource.bca,
   'seabank': PaySource.seabank,
   'blu': PaySource.blu,
+  'cimb': PaySource.cimb,
+  'octo': PaySource.cimb,
+  'ocbc': PaySource.ocbc,
+  'permata': PaySource.permata,
+  'jenius': PaySource.jenius,
+  'superbank': PaySource.superbank,
+  'danamon': PaySource.danamon,
+  'uob': PaySource.uob,
+  'bsi': PaySource.bsi,
+  'btn': PaySource.btn,
   'jago': PaySource.jago,
   'tunai': PaySource.cash,
   'cash': PaySource.cash,
@@ -73,9 +92,15 @@ const _englishConnectors = {'with', 'using', 'from', 'at', 'on', 'by', 'in', 'to
 
 const _connectors = {'pakai', 'pake', 'via', 'dengan', 'lewat', 'dari', 'ke', 'di', 'pada', 'dgn'};
 
+/// "permata" juga kata biasa (batu permata, nama tempat): berarti bank hanya
+/// sesudah kata sambung pembayaran, atau sebagai kata terakhir sesudah kata lain.
+const _paymentWords = {'pakai', 'pake', 'via', 'dengan', 'dgn', 'lewat', 'dari'};
+const _englishPaymentWords = {'with', 'using', 'from', 'by'};
+
 /// Kata yang boleh mengikuti nominal tanpa mengubah artinya (lihat amount_parser.dart).
 bool isSourceOrConnector(String word, {required bool english}) =>
-    _sourceWords.containsKey(word) ||
+    // "permata" tidak selalu bank, jadi tidak ikut di sini.
+    (word != 'permata' && _sourceWords.containsKey(word)) ||
     _connectors.contains(word) ||
     (english && _englishConnectors.contains(word));
 
@@ -131,9 +156,11 @@ QuickDraft parseQuickText(String input, {bool english = false}) {
   final connectors = {..._connectors, if (english) ..._englishConnectors};
   final incomeWords = {..._incomeWords, if (english) ..._englishIncomeWords};
   // Suara sering menulis "go pay" / "shopee pay" / "sea bank" terpisah.
+  // "Niaga" adalah bagian nama CIMB, bukan nama merchant.
   final text = input.trim().replaceAll(_spaces, ' ').replaceAllMapped(
       RegExp(r'\b(go|shopee) pay\b', caseSensitive: false), (m) => '${m[1]}pay')
-      .replaceAll(RegExp(r'\bsea bank\b', caseSensitive: false), 'seabank');
+      .replaceAll(RegExp(r'\bsea bank\b', caseSensitive: false), 'seabank')
+      .replaceAll(RegExp(r'\bcimb niaga\b', caseSensitive: false), 'cimb');
   final span = pickAmount(text, english: english);
 
   // Buang nominal, lalu kata sumber beserta kata sambung tepat di depannya.
@@ -143,14 +170,25 @@ QuickDraft parseQuickText(String input, {bool english = false}) {
   final tokens = [for (final m in _wordPattern.allMatches(rest)) m.group(0)!];
   final kept = <String>[];
   var income = false;
+  PaySource? sourceAt(int i) {
+    final lower = tokens[i].toLowerCase();
+    if (lower == 'permata' && !(i > 0 && i == tokens.length - 1)) {
+      final before = i == 0 ? '' : tokens[i - 1].toLowerCase();
+      final paying = _paymentWords.contains(before) ||
+          (english && _englishPaymentWords.contains(before));
+      if (!paying) return null;
+    }
+    return _sourceWords[lower];
+  }
+
   // Bank atau tunai mengalahkan dompet digital: di "top up gopay 100rb bca" yang membayar BCA.
-  final paidDirectly = tokens.any((t) {
-    final s = _sourceWords[t.toLowerCase()];
+  final paidDirectly = Iterable<int>.generate(tokens.length).any((i) {
+    final s = sourceAt(i);
     return s != null && !(s.bank?.isBank == false);
   });
   for (final (i, t) in tokens.indexed) {
     final lower = t.toLowerCase();
-    var found = _sourceWords[lower];
+    var found = sourceAt(i);
     if (found?.bank?.isBank == false && (paidDirectly || _isPlainDana(tokens, i))) found = null;
     if (found != null) {
       source ??= found;

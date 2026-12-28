@@ -397,7 +397,9 @@ AmountSpan _withHalf(
     end = after.end;
   } else if (word == null
       ? after.end != text.length
-      : !isSourceOrConnector(word, english: english)) {
+      : !isSourceOrConnector(word, english: english) &&
+          // "permata" sebagai kata terakhir berarti bank.
+          !(word == 'permata' && text.substring(after.end).trim().isEmpty)) {
     return whole;
   }
   return AmountSpan(whole.start, end, whole.value + scale / 2, explicit: true);
