@@ -79,7 +79,7 @@ class LoginScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 32),
                     Text(
-                      tr('Mendukung Livin\' Mandiri, wondr BNI, dan blu BCA Digital.', "Works with Livin' Mandiri, wondr BNI, and blu BCA Digital."),
+                      tr('Mendukung Livin\' Mandiri, wondr BNI, BRImo, myBCA, blu, Jago, dan SeaBank.', "Works with Livin' Mandiri, wondr BNI, BRImo, myBCA, blu, Jago, and SeaBank."),
                       style: tt.bodyMedium?.copyWith(
                         color: cs.onSurfaceVariant,
                       ),

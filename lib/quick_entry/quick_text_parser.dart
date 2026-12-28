@@ -10,8 +10,11 @@ import '../core/language.dart';
 enum PaySource {
   mandiri('Mandiri', Bank.mandiri),
   bni('BNI', Bank.bni),
-  blu('blu (BCA)', Bank.blu),
+  blu('blu', Bank.blu),
   jago('Jago', Bank.jago),
+  bri('BRI', Bank.bri),
+  bca('BCA', Bank.bca),
+  seabank('SeaBank', Bank.seabank),
   gopay('GoPay', Bank.gopay),
   ovo('OVO', Bank.ovo),
   dana('DANA', Bank.dana),
@@ -39,7 +42,11 @@ const _sourceWords = <String, PaySource>{
   'livin': PaySource.mandiri,
   'bni': PaySource.bni,
   'wondr': PaySource.bni,
-  'bca': PaySource.blu,
+  'bri': PaySource.bri,
+  'brimo': PaySource.bri,
+  'bca': PaySource.bca,
+  'mybca': PaySource.bca,
+  'seabank': PaySource.seabank,
   'blu': PaySource.blu,
   'jago': PaySource.jago,
   'tunai': PaySource.cash,
@@ -123,9 +130,10 @@ bool _isPlainDana(List<String> tokens, int i) {
 QuickDraft parseQuickText(String input, {bool english = false}) {
   final connectors = {..._connectors, if (english) ..._englishConnectors};
   final incomeWords = {..._incomeWords, if (english) ..._englishIncomeWords};
-  // Suara sering menulis "go pay" / "shopee pay" terpisah.
+  // Suara sering menulis "go pay" / "shopee pay" / "sea bank" terpisah.
   final text = input.trim().replaceAll(_spaces, ' ').replaceAllMapped(
-      RegExp(r'\b(go|shopee) pay\b', caseSensitive: false), (m) => '${m[1]}pay');
+      RegExp(r'\b(go|shopee) pay\b', caseSensitive: false), (m) => '${m[1]}pay')
+      .replaceAll(RegExp(r'\bsea bank\b', caseSensitive: false), 'seabank');
   final span = pickAmount(text, english: english);
 
   // Buang nominal, lalu kata sumber beserta kata sambung tepat di depannya.

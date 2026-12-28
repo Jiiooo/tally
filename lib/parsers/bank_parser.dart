@@ -9,6 +9,9 @@ enum Bank {
   bni,
   blu,
   jago,
+  bri,
+  bca,
+  seabank,
   gopay,
   ovo,
   dana,
@@ -20,7 +23,11 @@ enum Bank {
 
   static final List<Bank> selectable = List.unmodifiable(values.where((b) => b != unknown));
 
-  bool get isBank => index <= jago.index;
+  /// Disebut satu per satu: urutan enum tidak menentukan jenis sumber.
+  bool get isBank => switch (this) {
+        mandiri || bni || blu || jago || bri || bca || seabank => true,
+        gopay || ovo || dana || shopeepay || unknown => false,
+      };
 }
 
 enum TxType { qris, transfer, bifast, topup, card, other, refund }

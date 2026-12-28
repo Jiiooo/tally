@@ -56,7 +56,7 @@ void main() {
             greaterThanOrEqualTo(4.5),
             reason: '$b',
           );
-          if (!b.isBank) {
+          if (!b.isBank || const {Bank.bri, Bank.bca, Bank.seabank}.contains(b)) {
             expect(
               contrast(c.fill, theme.colorScheme.surface),
               greaterThanOrEqualTo(3),
@@ -121,7 +121,7 @@ void main() {
     tester,
   ) async {
     await pump(tester, const DashboardScreen(), sampleTransactions());
-    expect(tester.widget<CardStack>(find.byType(CardStack)).count, 4);
+    expect(tester.widget<CardStack>(find.byType(CardStack)).count, 3);
     for (final b in [
       Bank.gopay,
       Bank.ovo,
@@ -137,7 +137,7 @@ void main() {
     'Ringkasan: hanya dompet digital yang punya transaksi yang tampil',
     (tester) async {
       await pump(tester, const DashboardScreen(), withWallets());
-      expect(tester.widget<CardStack>(find.byType(CardStack)).count, 6);
+      expect(tester.widget<CardStack>(find.byType(CardStack)).count, 5);
       expect(find.byKey(const ValueKey('tab-ovo')), findsNothing);
       await tester.ensureVisible(find.byKey(const ValueKey('tab-gopay')));
       await tester.tap(find.byKey(const ValueKey('tab-gopay')));
@@ -161,13 +161,38 @@ void main() {
     },
   );
 
+  testWidgets('tanpa transaksi: kartu dan filter hanya "Semua"', (tester) async {
+    await pump(tester, const DashboardScreen(), []);
+    expect(find.byKey(const ValueKey('tab-mandiri')), findsNothing);
+    await pump(tester, const TransactionsScreen(), []);
+    await tester.tap(find.text('Semua bank'));
+    await tester.pumpAndSettle();
+    for (final b in Bank.selectable) {
+      expect(find.text(b.label), findsNothing);
+    }
+  });
+
+  testWidgets('Ringkasan: bank baru tampil bila punya transaksi, urut enum', (tester) async {
+    await pump(tester, const DashboardScreen(), [
+      for (final b in [Bank.gopay, Bank.seabank, Bank.bri, Bank.bca])
+        txn(b.name, 1000, fakeNow, merchant: 'Toko Uji', bank: b),
+    ]);
+    expect(tester.widget<CardStack>(find.byType(CardStack)).count, 5);
+    expect(shownSources([
+      for (final b in [Bank.gopay, Bank.seabank, Bank.bri, Bank.bca]) txn(b.name, 1, fakeNow, bank: b),
+    ]), [Bank.bri, Bank.bca, Bank.seabank, Bank.gopay]);
+  });
+
   testWidgets(
-    'Transaksi tanpa dompet digital: filter tetap "Semua bank", empat bank',
+    'Transaksi tanpa dompet digital: "Semua bank", hanya bank yang dipakai',
     (tester) async {
       await pump(tester, const TransactionsScreen(), sampleTransactions());
       await tester.tap(find.text('Semua bank'));
       await tester.pumpAndSettle();
-      expect(find.text('Jago'), findsOneWidget);
+      expect(find.text('Mandiri'), findsWidgets);
+      expect(find.text('blu'), findsWidgets);
+      expect(find.text('BNI'), findsNothing);
+      expect(find.text('Jago'), findsNothing);
       expect(find.text('GoPay'), findsNothing);
     },
   );
@@ -236,7 +261,7 @@ void main() {
         txn('u', 1000, fakeNow, bank: Bank.unknown),
         ...sampleTransactions(),
       ]);
-      expect(tester.widget<CardStack>(find.byType(CardStack)).count, 5);
+      expect(tester.widget<CardStack>(find.byType(CardStack)).count, 4);
       await tester.ensureVisible(find.byKey(const ValueKey('tab-unknown')));
       await tester.tap(find.byKey(const ValueKey('tab-unknown')));
       await tester.pumpAndSettle();

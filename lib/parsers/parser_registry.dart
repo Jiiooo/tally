@@ -1,12 +1,24 @@
 import 'bank_parser.dart';
+import 'bca_parser.dart';
 import 'blu_parser.dart';
+import 'bri_parser.dart';
 import 'jago_parser.dart';
 import 'livin_parser.dart';
+import 'seabank_parser.dart';
 import 'wondr_parser.dart';
 
 class ParserRegistry {
   const ParserRegistry([
-    this.parsers = const [LivinParser(), WondrParser(), BluParser(), JagoParser()],
+    this.parsers = const [
+      LivinParser(),
+      WondrParser(),
+      BluParser(),
+      JagoParser(),
+      BriParser(),
+      BcaParser(),
+      BcaCardParser(),
+      SeabankParser(),
+    ],
   ]);
 
   final List<BankParser> parsers;

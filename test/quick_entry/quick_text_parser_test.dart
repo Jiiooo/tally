@@ -43,7 +43,7 @@ void main() {
 
   test('bank atau tunai mengalahkan dompet digital; "dana" biasa bukan DANA', () {
     for (final (input, source, merchant) in [
-      ('top up gopay 100rb bca', PaySource.blu, 'Top up gopay'),
+      ('top up gopay 100rb bca', PaySource.bca, 'Top up gopay'),
       ('transfer dana 500rb bni', PaySource.bni, 'Transfer dana'),
       ('isi ovo 50rb tunai', PaySource.cash, 'Isi ovo'),
       ('dana darurat 500rb', null, 'Dana darurat'),
@@ -57,7 +57,13 @@ void main() {
   test('bank dipetakan ke Bank di skema', () {
     expect(parseQuickText('listrik 200rb mandiri').bank, Bank.mandiri);
     expect(parseQuickText('listrik 200rb bni').bank, Bank.bni);
-    expect(parseQuickText('listrik 200rb bca').bank, Bank.blu);
+    expect(parseQuickText('listrik 200rb bca').bank, Bank.bca);
+    expect(parseQuickText('listrik 200rb mybca').bank, Bank.bca);
+    expect(parseQuickText('listrik 200rb bri').bank, Bank.bri);
+    expect(parseQuickText('listrik 200rb brimo').bank, Bank.bri);
+    expect(parseQuickText('listrik 200rb seabank').bank, Bank.seabank);
+    expect(parseQuickText('listrik 200rb Sea Bank').bank, Bank.seabank);
+    expect(parseQuickText('listrik 200rb Sea Bank').merchant, 'Listrik');
     expect(parseQuickText('listrik 200rb blu').bank, Bank.blu);
     expect(parseQuickText('listrik 200rb jago').bank, Bank.jago);
   });

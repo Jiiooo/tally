@@ -49,7 +49,7 @@ void main() {
   });
 
   test('migrasi dompet digital: semua sumber yang bisa dipilih diizinkan DB', () {
-    final sql = File('supabase/migrations/20261221000000_ewallet_sources.sql').readAsStringSync();
+    final sql = File('supabase/migrations/20261228000000_more_banks.sql').readAsStringSync();
     expect(sql, contains('drop constraint transactions_bank_check,'));
     final allowed = RegExp(r'check \(bank in \(([^)]*)\)\)').firstMatch(sql)!.group(1)!;
     expect(allowed.split(',').map((v) => v.replaceAll("'", '')),

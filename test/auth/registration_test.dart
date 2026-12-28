@@ -128,12 +128,12 @@ void main() {
 
     testWidgets('Masuk tidak mengiklankan bank tanpa parser', (tester) async {
       await pump(tester);
-      expect(find.textContaining('Jago'), findsNothing);
+      expect(find.textContaining('Jenius'), findsNothing);
     });
 
     testWidgets('bank yang didukung berupa satu kalimat, bukan chip', (tester) async {
       await pump(tester);
-      expect(find.text("Mendukung Livin' Mandiri, wondr BNI, dan blu BCA Digital."), findsOneWidget);
+      expect(find.text("Mendukung Livin' Mandiri, wondr BNI, BRImo, myBCA, blu, Jago, dan SeaBank."), findsOneWidget);
     });
 
     testWidgets('tombol Google memakai tanda G, bukan ikon akun', (tester) async {

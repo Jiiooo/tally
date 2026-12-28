@@ -80,18 +80,7 @@ class WondrParser extends BankParser {
     final i = lines.indexWhere((l) => l.toLowerCase() == 'penerima');
     if (i < 0 || i + 2 >= lines.length) return null;
     final wallet = _wallets[lines[i + 2].split('•').first.toLowerCase().replaceAll(RegExp(r'[\s-]'), '')];
-    return wallet == null ? null : (wallet: wallet, name: _walletName(lines[i + 1]));
-  }
-
-  /// Nama yang terbaca, atau null untuk nomor telepon dan akun tersamar
-  /// (`rXXXXn`), yang dianggap dompet sendiri.
-  static String? _walletName(String raw) {
-    final s = raw
-        .replaceFirst(RegExp(r'^(?:GoPay|GP|OVO|DANA|ShopeePay)-(?:DNID)?\s*', caseSensitive: false), '')
-        .trim();
-    final handle = RegExp(r'^[^\sX]*X{2,}[^\sX]+$').hasMatch(s);
-    final hidden = RegExp(r'^[X*•\s]*$').hasMatch(s);
-    return hidden || handle || RegExp(r'\d').hasMatch(s) ? null : s;
+    return wallet == null ? null : (wallet: wallet, name: walletOwnerName(lines[i + 1]));
   }
 
   /// `NAMA - SEABANK • 123` atau `NAMA -` -> `NAMA`.

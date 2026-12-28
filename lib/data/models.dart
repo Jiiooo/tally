@@ -241,6 +241,9 @@ class ParseFailure {
     if (sender.endsWith('bni.co.id')) return Bank.bni;
     if (sender.endsWith('blubybcadigital.id')) return Bank.blu;
     if (sender.endsWith('jago.com')) return Bank.jago;
+    if (sender.endsWith('bri.co.id')) return Bank.bri;
+    if (sender.endsWith('@bca.co.id') || sender.endsWith('klikbca.com')) return Bank.bca;
+    if (sender.endsWith('seabank.co.id')) return Bank.seabank;
     return null;
   }
 
@@ -285,6 +288,9 @@ extension BankLabel on Bank {
         Bank.bni => 'BNI',
         Bank.blu => 'blu',
         Bank.jago => 'Jago',
+        Bank.bri => 'BRI',
+        Bank.bca => 'BCA',
+        Bank.seabank => 'SeaBank',
         Bank.gopay => 'GoPay',
         Bank.ovo => 'OVO',
         Bank.dana => 'DANA',
@@ -293,10 +299,9 @@ extension BankLabel on Bank {
       };
 }
 
-/// Sumber yang ditawarkan sebagai kartu/filter: [always], ditambah sumber lain
-/// yang punya transaksi. Pengguna tanpa dompet digital tidak melihat perubahan.
-List<Bank> shownSources(Iterable<Txn> transactions, Set<Bank> always) {
-  final used = {...always, for (final t in transactions) t.bank};
+/// Sumber yang ditawarkan sebagai kartu/filter: yang punya transaksi, urut enum.
+List<Bank> shownSources(Iterable<Txn> transactions) {
+  final used = {for (final t in transactions) t.bank};
   return [for (final b in Bank.values) if (used.contains(b)) b];
 }
 

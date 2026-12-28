@@ -66,7 +66,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
     final banks = <Bank?>[
       null,
-      ...shownSources(ledger.transactions, const {Bank.mandiri, Bank.bni, Bank.blu}),
+      ...shownSources(ledger.transactions),
     ];
     final bank = banks.contains(_bank) ? _bank : null;
     void shift(int by) => setState(() => _month = DateTime(month.year, month.month + by));

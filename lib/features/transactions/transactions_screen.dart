@@ -58,8 +58,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final now = ledger.now();
     final month = _month ?? DateTime(now.year, now.month);
     final query = _search.text.trim().toLowerCase();
-    final sources = shownSources(
-        ledger.transactions, const {Bank.mandiri, Bank.bni, Bank.blu, Bank.jago});
+    final sources = shownSources(ledger.transactions);
     // Filter yang sumbernya sudah tidak punya transaksi (dihapus) dilepas.
     final bank = sources.contains(_bank) ? _bank : null;
     final allSources = sources.every((b) => b.isBank) ? tr('Semua bank', 'All banks') : tr('Semua sumber', 'All sources');

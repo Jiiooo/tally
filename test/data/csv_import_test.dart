@@ -114,7 +114,7 @@ void main() {
         {'Jam': '24:00'},
         {'Jam': '8:30'},
         {'Sumber': 'Lainnya'},
-        {'Sumber': 'BCA'},
+        {'Sumber': 'Jenius'},
         {'Jenis': 'Tunai'},
         {'Arah': 'Naik'},
         {'Arah': 'Masuk'},
@@ -195,6 +195,19 @@ void main() {
       expect((got.amount, got.fee, got.isInternal), (12.5, 1, true));
       expect(got.occurredAt, DateTime.utc(2026, 12, 1, 9, 5));
     }
+  });
+
+  test('ekspor lalu impor mengenal BRI, BCA, dan SeaBank', () {
+    const banks = [Bank.bri, Bank.bca, Bank.seabank];
+    final r = parseCsv(
+        buildCsv([
+          for (final b in banks)
+            Txn(id: b.name, bank: b, type: TxType.qris, amount: 1000,
+                occurredAt: DateTime.utc(2026, 12, 1, 9)),
+        ], cats),
+        now);
+    expect(r.unreadable, 0);
+    expect(r.rows.map((e) => e.bank), banks);
   });
 
   group('duplikat', () {

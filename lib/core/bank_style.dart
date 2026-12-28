@@ -15,6 +15,16 @@ import 'language.dart';
           ? (fill: const Color(0xFFE6E8EC), ink: const Color(0xFF15171A))
           : (fill: const Color(0xFF23262C), ink: Colors.white),
       Bank.jago => (fill: const Color(0xFFF2B705), ink: const Color(0xFF1A1404)),
+      // Coklat, zaitun, dan merah bata: rona yang belum dipakai kartu lain.
+      Bank.bri => brightness == Brightness.dark
+          ? (fill: const Color(0xFFD6A57A), ink: const Color(0xFF24150A))
+          : (fill: const Color(0xFF7A4A22), ink: Colors.white),
+      Bank.bca => brightness == Brightness.dark
+          ? (fill: const Color(0xFF9DB35C), ink: const Color(0xFF141A04))
+          : (fill: const Color(0xFF4F6614), ink: Colors.white),
+      Bank.seabank => brightness == Brightness.dark
+          ? (fill: const Color(0xFFF0685C), ink: const Color(0xFF1F0503))
+          : (fill: const Color(0xFFB3261E), ink: Colors.white),
       // Dompet digital: terang di tema gelap, pekat di tema terang, sehingga
       // warnanya juga terbaca sebagai batang grafik di atas latar.
       Bank.gopay => brightness == Brightness.dark
@@ -40,6 +50,9 @@ String bankCardName(Bank? bank) => switch (bank) {
       Bank.bni => 'wondr BNI',
       Bank.blu => 'blu BCA Digital',
       Bank.jago => 'Bank Jago',
+      Bank.bri => 'BRImo',
+      Bank.bca => 'myBCA',
+      Bank.seabank => 'SeaBank',
       Bank.gopay || Bank.ovo || Bank.dana || Bank.shopeepay => bank.label,
       Bank.unknown => tr('Sumber lain', 'Other sources'),
     };
