@@ -5,6 +5,7 @@ import 'package:expense_tracker/data/ledger_controller.dart';
 import 'package:expense_tracker/data/models.dart';
 import 'package:expense_tracker/features/dashboard/dashboard_screen.dart';
 import 'package:expense_tracker/features/manual/manual_form_sheet.dart';
+import 'package:expense_tracker/features/manual/source_picker.dart';
 import 'package:expense_tracker/features/quick_entry/quick_services.dart';
 import 'package:expense_tracker/features/quick_entry/receipt_flow.dart';
 import 'package:expense_tracker/features/quick_entry/voice_flow.dart';
@@ -221,7 +222,7 @@ void main() {
 
   group('lembar konfirmasi', () {
     Future<void> pickBank(WidgetTester tester, String label) async {
-      await tester.tap(find.byType(DropdownButtonFormField<Bank>));
+      await tester.tap(find.byType(SourceField));
       await tester.pumpAndSettle();
       await tester.tap(find.text(label).last);
       await tester.pumpAndSettle();
@@ -272,7 +273,7 @@ void main() {
       tester,
     ) async {
       await sheet(tester, parseQuickText('kopi 20rb'));
-      await tester.tap(find.byType(DropdownButtonFormField<Bank>));
+      await tester.tap(find.byType(SourceField));
       await tester.pumpAndSettle();
       for (final b in Bank.selectable) {
         expect(find.text(b.label), findsWidgets);
@@ -475,7 +476,7 @@ void main() {
       await tester.tap(find.byTooltip('Catat'));
       await tester.pumpAndSettle();
       expect(find.text('Periksa lalu simpan'), findsOneWidget);
-      await tester.tap(find.byType(DropdownButtonFormField<Bank>));
+      await tester.tap(find.byType(SourceField));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Mandiri').last);
       await tester.pumpAndSettle();

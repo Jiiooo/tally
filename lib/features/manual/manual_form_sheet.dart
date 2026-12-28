@@ -11,9 +11,11 @@ import '../../data/ledger_controller.dart';
 import '../../data/categorizer.dart';
 import '../../data/models.dart';
 import '../../parsers/bank_parser.dart';
+import '../../parsers/parser_registry.dart';
 import '../../quick_entry/quick_text_parser.dart';
 import '../../quick_entry/receipt_parser.dart';
 import '../categories/category_form.dart';
+import 'source_picker.dart';
 import '../../core/language.dart';
 
 /// Buka form tambah manual; [failure] mengisi awal dari email yang gagal dibaca,
@@ -199,6 +201,59 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
     }
   }
 
+  /// Sumber dana dan jenis: sebaris, atau bertumpuk bila huruf besar agar nama
+  /// bank tidak terpotong di tengah kata.
+  List<Widget> _sourceAndType(ThemeData theme) {
+    final stacked = MediaQuery.textScalerOf(context).scale(14) > 14 * 1.3;
+    final source = SourceField(
+      selected: _bank,
+      used: {for (final t in widget.ledger.transactions) t.bank},
+      onSelected: (v) => setState(() => _bank = v),
+    );
+    final type = _income
+        ? null
+        : DropdownButtonFormField<TxType>(
+            initialValue: _type,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: tr('Jenis', 'Type')),
+            items: [
+              for (final t in TxType.values) DropdownMenuItem(value: t, child: Text(t.label)),
+            ],
+            onChanged: (v) => setState(() => _type = v!),
+          );
+    final bank = _bank;
+    final note = bank != null && bank.isBank && !bank.emailsRead
+        ? Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              tr('Email ${bank.label} belum dibaca Tally. Catat sendiri tiap transaksi.',
+                  "Tally doesn't read ${bank.label} emails yet. Add each transaction yourself."),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        : null;
+    if (stacked) {
+      return [
+        source,
+        ?note,
+        // Jarak lebih: label Jenis yang besar menonjol ke atas isiannya.
+        if (type != null) ...[const SizedBox(height: 24), type],
+      ];
+    }
+    return [
+      Row(
+        spacing: 12,
+        children: [
+          Expanded(child: source),
+          if (type != null) Expanded(child: type),
+        ],
+      ),
+      ?note,
+    ];
+  }
+
   /// Mengecil hanya bila huruf sangat besar tidak muat.
   static Widget _oneLine(String text) =>
       FittedBox(fit: BoxFit.scaleDown, child: Text(text, softWrap: false));
@@ -302,36 +357,7 @@ class _ManualFormSheetState extends State<ManualFormSheet> {
             decoration: InputDecoration(labelText: tr('Merchant atau penerima', 'Merchant or recipient')),
           ),
           const SizedBox(height: 12),
-          Row(
-            spacing: 12,
-            children: [
-              Expanded(
-                child: DropdownButtonFormField<Bank>(
-                  initialValue: _bank,
-                  isExpanded: true,
-                  decoration: InputDecoration(labelText: tr('Sumber dana', 'Paid with')),
-                  items: [
-                    for (final b in Bank.selectable) DropdownMenuItem(value: b, child: Text(b.label)),
-                  ],
-                  hint: Text(tr('Pilih', 'Choose')),
-                  onChanged: (v) => setState(() => _bank = v),
-                ),
-              ),
-              if (!_income)
-                Expanded(
-                  child: DropdownButtonFormField<TxType>(
-                    initialValue: _type,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: tr('Jenis', 'Type')),
-                    items: [
-                      for (final t in TxType.values)
-                        DropdownMenuItem(value: t, child: Text(t.label)),
-                    ],
-                    onChanged: (v) => setState(() => _type = v!),
-                  ),
-                ),
-            ],
-          ),
+          ..._sourceAndType(theme),
           if (_bank == null) ...[
             const SizedBox(height: 8),
             Text(
