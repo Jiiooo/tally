@@ -62,7 +62,7 @@ class SourceField extends StatelessWidget {
           decoration: InputDecoration(labelText: label),
           child: Row(
             children: [
-              Expanded(child: Text(value, style: Theme.of(context).textTheme.bodyLarge)),
+              Expanded(child: Text(value, style: Theme.of(context).textTheme.titleMedium)),
               const Icon(Icons.arrow_drop_down),
             ],
           ),
